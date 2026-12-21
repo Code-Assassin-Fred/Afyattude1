@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AiProviderId, AiWorkloadScope, Role } from '@afyattude/shared-types';
-import { RequestWithActor } from '../../common/request-context.js';
+import type { RequestWithActor } from '../../common/request-context.js';
 import { AuthGuard } from '../identity/auth.guard.js';
 import { AdminService, AiConfigService, PrivacyDpaService } from './admin.service.js';
 

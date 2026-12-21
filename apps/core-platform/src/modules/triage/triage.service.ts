@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { screenTriageRedFlags } from '@afyattude/clinical-math';
 import { AiWorkloadScope } from '@afyattude/shared-types';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService } from '../../db/database.service.js';
 import { AuditService, OutboxService } from '../audit/audit-outbox.service.js';
 import { AiServiceClient } from '../../common/ai-service.client.js';
 import { StorageService } from '../../common/storage.service.js';

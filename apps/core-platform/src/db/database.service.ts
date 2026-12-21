@@ -3,10 +3,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
-import { Pool, PoolClient } from 'pg';
+import { ltree } from '@electric-sql/pglite/contrib/ltree';
+import { vector } from '@electric-sql/pglite/vector';
+import pg, { type Pool as PgPool, type PoolClient } from 'pg';
+
+const { Pool, types: pgTypes } = pg;
+type Pool = PgPool;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+/** PostgreSQL DATE type OID. Returned as plain `YYYY-MM-DD` strings (never JS Date) in both modes. */
+const DATE_OID = 1082;
+pgTypes.setTypeParser(DATE_OID, (value: string) => value);
 
 export interface ActorContext {
   tenantId: string;
@@ -85,12 +94,18 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           ? new Pool({ connectionString: this.migrationDatabaseUrl })
           : this.pool;
     } else {
-      if (this.pgliteDataDir !== ':memory:' && !this.pgliteDataDir.startsWith('memory://')) {
+      const inMemory =
+        this.pgliteDataDir === ':memory:' || this.pgliteDataDir.startsWith('memory://');
+      if (!inMemory) {
         fs.mkdirSync(this.pgliteDataDir, { recursive: true });
-        this.pglite = new PGlite(this.pgliteDataDir);
-      } else {
-        this.pglite = new PGlite();
       }
+      // Load the contrib extensions the migrations rely on (ltree for org paths, pgvector
+      // for future embeddings). gen_random_uuid() is core since PG13 so pgcrypto is optional.
+      this.pglite = await PGlite.create({
+        dataDir: inMemory ? undefined : this.pgliteDataDir,
+        extensions: { ltree, vector },
+        parsers: { [DATE_OID]: (value: string) => value },
+      });
       await this.pglite.waitReady;
     }
 

@@ -9,7 +9,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { RequestWithActor } from '../../common/request-context.js';
+import type { RequestWithActor } from '../../common/request-context.js';
 import { AuthGuard } from '../identity/auth.guard.js';
 import { ActionRegistryService } from './action-registry.service.js';
 

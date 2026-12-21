@@ -10,7 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { RequestWithActor } from '../../common/request-context.js';
+import type { RequestWithActor } from '../../common/request-context.js';
 import { ReportService } from '../clinical/report.service.js';
 import { AuthGuard } from '../identity/auth.guard.js';
 import { CoachingService, SnapAndVerifyService, TriageService } from './triage.service.js';

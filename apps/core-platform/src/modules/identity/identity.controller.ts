@@ -9,7 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { GlucoseUnit } from '@afyattude/shared-types';
-import { extractTraceId, RequestWithActor } from '../../common/request-context.js';
+import { extractTraceId, type RequestWithActor } from '../../common/request-context.js';
 import { AuthGuard } from './auth.guard.js';
 import { ConsentService, IdentityService } from './identity.service.js';
 

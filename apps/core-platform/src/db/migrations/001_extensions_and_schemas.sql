@@ -1,7 +1,14 @@
 -- 001_extensions_and_schemas.sql
 -- Sets up required schemas, roles, extensions, and RLS session context helpers.
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- pgcrypto is optional: gen_random_uuid() is built into PostgreSQL 13+ (and PGlite).
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pgcrypto;
+EXCEPTION
+  WHEN OTHERS THEN NULL;
+END
+$$;
 CREATE EXTENSION IF NOT EXISTS ltree;
 
 DO $$

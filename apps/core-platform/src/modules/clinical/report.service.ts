@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { computeWeeklyCheckinAverages, round2 } from '@afyattude/clinical-math';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService } from '../../db/database.service.js';
 import { AuditService, OutboxService } from '../audit/audit-outbox.service.js';
 import { AiServiceClient } from '../../common/ai-service.client.js';
 import { StorageService } from '../../common/storage.service.js';

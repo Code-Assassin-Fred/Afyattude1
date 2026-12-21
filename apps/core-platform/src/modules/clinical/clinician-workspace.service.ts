@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { MealTrackCode } from '@afyattude/shared-types';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService } from '../../db/database.service.js';
 import { AuditService } from '../audit/audit-outbox.service.js';
 import { StorageService } from '../../common/storage.service.js';
 import { notFound } from '../../common/errors.js';

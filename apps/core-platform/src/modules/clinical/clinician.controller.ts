@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { MealTrackCode } from '@afyattude/shared-types';
-import { RequestWithActor } from '../../common/request-context.js';
+import type { RequestWithActor } from '../../common/request-context.js';
 import { AuthGuard } from '../identity/auth.guard.js';
 import { ClinicianWorkspaceService } from './clinician-workspace.service.js';
 

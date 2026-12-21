@@ -10,7 +10,7 @@ import {
   triglyceridesMgDlToMmol,
 } from '@afyattude/clinical-math';
 import { GlucoseUnit, MealTrackCode, Role } from '@afyattude/shared-types';
-import { DatabaseService, DbExecutor } from '../db/database.service.js';
+import { DatabaseService, DbExecutor } from '../../db/database.service.js';
 import { AuditService, OutboxService } from '../audit/audit-outbox.service.js';
 import { conflict, memberPendingApproval, notFound, policyDenied } from '../../common/errors.js';
 import { AuthenticatedActor } from '../../common/request-context.js';

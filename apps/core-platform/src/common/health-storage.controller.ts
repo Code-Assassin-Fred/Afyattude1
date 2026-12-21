@@ -7,7 +7,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { DatabaseService } from '../db/database.service.js';
 import { notFound, policyDenied, validationFailed } from './errors.js';
 import { extractTraceId } from './request-context.js';

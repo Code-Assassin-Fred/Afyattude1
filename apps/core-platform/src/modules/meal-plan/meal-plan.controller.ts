@@ -10,9 +10,9 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { RequestWithActor } from '../../common/request-context.js';
+import type { RequestWithActor } from '../../common/request-context.js';
 import { AuthGuard } from '../identity/auth.guard.js';
-import { WeeklyMealPlanService, WeeklyScheduleInput } from './weekly-meal-plan.service.js';
+import { WeeklyMealPlanService, type WeeklyScheduleInput } from './weekly-meal-plan.service.js';
 
 @Controller('v1')
 @UseGuards(AuthGuard)

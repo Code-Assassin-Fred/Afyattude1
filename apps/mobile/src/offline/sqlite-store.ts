@@ -1,5 +1,6 @@
 import { generateUuidV4, type NutritionSchemas } from '@afyattude/api-client';
 import type { ActionId } from '@afyattude/shared-types';
+import type { SQLiteBindValue } from 'expo-sqlite';
 import { splitActionId } from '../utils/parity';
 
 export type SyncStatus = 'pending' | 'syncing' | 'failed_retryable';
@@ -75,16 +76,28 @@ CREATE INDEX IF NOT EXISTS idx_pending_mutations_fifo
   ON pending_mutations_queue (sync_status, created_at, id);
 `;
 
+/** Narrows an arbitrary parameter to a value expo-sqlite can bind (string | number | null | boolean | Uint8Array). */
+export function toBindValue(value: unknown): SQLiteBindValue {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (value instanceof Uint8Array) return value;
+  return JSON.stringify(value);
+}
+
 export async function createExpoSqliteAdapter(
   databaseName = 'afyattude_offline.db',
 ): Promise<SQLiteAdapter> {
   const sqlite = await import('expo-sqlite');
   const db = await sqlite.openDatabaseAsync(databaseName);
+  const bind = (params: unknown[]): SQLiteBindValue[] => params.map(toBindValue);
   return {
     execAsync: (sql: string) => db.execAsync(sql),
-    runAsync: (sql: string, params: unknown[] = []) => db.runAsync(sql, ...params),
-    getAllAsync: <T>(sql: string, params: unknown[] = []) => db.getAllAsync<T>(sql, ...params),
-    getFirstAsync: <T>(sql: string, params: unknown[] = []) => db.getFirstAsync<T>(sql, ...params),
+    runAsync: (sql: string, params: unknown[] = []) => db.runAsync(sql, bind(params)),
+    getAllAsync: <T>(sql: string, params: unknown[] = []) => db.getAllAsync<T>(sql, bind(params)),
+    getFirstAsync: <T>(sql: string, params: unknown[] = []) =>
+      db.getFirstAsync<T>(sql, bind(params)),
   };
 }
 

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { DbExecutor } from '../db/database.service.js';
+import { DbExecutor } from '../../db/database.service.js';
 
 export interface AuditLogInput {
   tenantId: string;

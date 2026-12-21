@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { AiProviderId, AiWorkloadScope, Role } from '@afyattude/shared-types';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService } from '../../db/database.service.js';
 import { AuditService, OutboxService } from '../audit/audit-outbox.service.js';
 import { CryptoAuthService } from '../identity/crypto-auth.service.js';
 import { StorageService } from '../../common/storage.service.js';

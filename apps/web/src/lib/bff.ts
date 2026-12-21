@@ -74,6 +74,40 @@ export function buildBffErrorResponse(
   );
 }
 
+export interface RefreshedSession {
+  access_token: string;
+  refresh_token: string;
+  expires_in_seconds?: number;
+}
+
+/** Exchanges a refresh token for a new session at the Core API. Returns null when refresh fails. */
+export async function refreshUpstreamSession(refreshToken: string): Promise<RefreshedSession | null> {
+  try {
+    const res = await fetch(`${getCoreApiUrl()}/v1/auth/refresh`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const session = (await res.json()) as Partial<RefreshedSession> | null;
+    if (session?.access_token && session.refresh_token) {
+      return {
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+        expires_in_seconds: session.expires_in_seconds,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function parseUpstreamPayload(res: Response): Promise<{
   data: unknown;
   rawText: string;

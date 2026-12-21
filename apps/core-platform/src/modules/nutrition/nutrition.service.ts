@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { computeFoodPortionMacros, sumMealMacros } from '@afyattude/clinical-math';
-import { DatabaseService, DbExecutor } from '../db/database.service.js';
+import { DatabaseService, DbExecutor } from '../../db/database.service.js';
 import { AuditService } from '../audit/audit-outbox.service.js';
 import { CacheService } from '../../common/cache.service.js';
 import { notFound, policyDenied, validationFailed } from '../../common/errors.js';
@@ -531,7 +531,7 @@ export class HouseholdService {
   }
 }
 
-export interface SavedMealItemInput {
+export type SavedMealItemInput = {
   food_id: string;
   grams: number;
   household_qty_label?: string | null;

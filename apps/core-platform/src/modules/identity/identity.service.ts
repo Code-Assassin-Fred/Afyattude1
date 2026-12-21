@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { GlucoseUnit, Role } from '@afyattude/shared-types';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService } from '../../db/database.service.js';
 import { AuditService } from '../audit/audit-outbox.service.js';
 import { MailerService } from '../../common/mailer.service.js';
 import { conflict, notFound, policyDenied, unauthorized, validationFailed } from '../../common/errors.js';

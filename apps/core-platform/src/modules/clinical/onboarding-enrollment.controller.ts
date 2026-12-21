@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { BiologicalSex } from '@afyattude/clinical-math';
 import { GlucoseUnit, MealTrackCode } from '@afyattude/shared-types';
-import { RequestWithActor } from '../../common/request-context.js';
+import type { RequestWithActor } from '../../common/request-context.js';
 import { AuthGuard } from '../identity/auth.guard.js';
 import { EnrollmentApprovalService, OnboardingService } from './onboarding-approval.service.js';
 

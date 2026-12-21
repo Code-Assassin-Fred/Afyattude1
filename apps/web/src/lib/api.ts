@@ -6,9 +6,17 @@ import {
 } from '@afyattude/api-client';
 import type { GlucoseUnit } from '@afyattude/shared-types';
 
+/**
+ * Browser-side client. Every call goes through the BFF proxy (`/api/proxy/*`), which attaches the
+ * httpOnly session cookie as a Bearer token. Mutations get an `Idempotency-Key` from the api-client.
+ *
+ * `fetch` is resolved lazily on every call (instead of being bound once at import time) so that
+ * runtime polyfills and test doubles installed after module load are honoured.
+ */
 export const webApiClient = new AfyattudeApiClient({
   baseUrl: '/api/proxy',
   credentials: 'include',
+  fetch: (input, init) => globalThis.fetch(input, init),
 });
 
 export interface BffAuthResponse {
@@ -18,7 +26,14 @@ export interface BffAuthResponse {
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   const text = await res.text();
-  const parsed = text ? (JSON.parse(text) as unknown) : {};
+  let parsed: unknown = {};
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      parsed = { message: text };
+    }
+  }
   if (!res.ok) {
     const errObj = parsed as {
       error?: {
@@ -78,7 +93,7 @@ export const bffAuth = {
   async logout(): Promise<{ ok: boolean }> {
     const res = await fetch('/api/auth/logout', {
       method: 'POST',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', 'Idempotency-Key': generateUuidV4() },
       credentials: 'include',
     });
     return parseJsonOrThrow<{ ok: boolean }>(res);
@@ -95,12 +110,30 @@ export const bffAuth = {
   },
 };
 
+export function isApiError(err: unknown, status?: number): err is AfyattudeApiError {
+  return err instanceof AfyattudeApiError && (status === undefined || err.status === status);
+}
+
 export function extractErrorMessage(err: unknown): string {
   if (err instanceof AfyattudeApiError) {
+    if (err.code === 'member_pending_approval') {
+      return 'Your enrollment is still awaiting clinician approval, so this action is not available yet.';
+    }
     return err.message;
   }
   if (err instanceof Error) {
     return err.message;
   }
   return 'An unexpected error occurred.';
+}
+
+/** Where a signed-in user should land, based on role and enrollment status. */
+export function homeRouteFor(me: Pick<CoreSchemas['UserMeResponse'], 'user' | 'enrollment_status'>): string {
+  const role = me.user.role;
+  if (role === 'admin') return '/admin';
+  if (role === 'clinician' || role === 'coach') return '/clinician';
+  if (me.enrollment_status === 'onboarding_incomplete' || me.enrollment_status === 'changes_requested') {
+    return '/onboarding';
+  }
+  return '/member';
 }

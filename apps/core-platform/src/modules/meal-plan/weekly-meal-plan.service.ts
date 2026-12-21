@@ -1,13 +1,13 @@
 import crypto from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { MealTrackCode } from '@afyattude/shared-types';
-import { DatabaseService, DbExecutor } from '../db/database.service.js';
+import { DatabaseService, DbExecutor } from '../../db/database.service.js';
 import { AuditService } from '../audit/audit-outbox.service.js';
 import { notFound, validationFailed } from '../../common/errors.js';
 import { AuthenticatedActor } from '../../common/request-context.js';
 import { assertRoles } from '../identity/auth.guard.js';
 
-export interface ScheduleSlotInput {
+export type ScheduleSlotInput = {
   day_of_week: number;
   meal_slot: 'breakfast' | 'lunch' | 'dinner' | 'snack_1' | 'snack_2';
   saved_meal_id?: string | null;

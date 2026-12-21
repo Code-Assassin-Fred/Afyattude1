@@ -3,10 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
-import { AppModule, CoreAppModuleOptions } from './app.module.js';
+import { AppModule, type CoreAppModuleOptions } from './app.module.js';
 import { ErrorEnvelopeFilter } from './common/error-envelope.filter.js';
 import { IdempotencyInterceptor } from './common/idempotency.interceptor.js';
-import { extractTraceId, RequestWithActor } from './common/request-context.js';
+import { extractTraceId, type RequestWithActor } from './common/request-context.js';
 import { IdempotencyService } from './common/idempotency.service.js';
 
 export interface CreateCoreAppOptions extends CoreAppModuleOptions {
@@ -19,7 +19,7 @@ export async function createCoreApp(
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(options),
     new FastifyAdapter({ bodyLimit: 10 * 1024 * 1024 }),
-    { logger: options?.logger ?? ['error', 'warn'] },
+    { logger: options?.logger === false ? false : ['error', 'warn'] },
   );
 
   const fastify = app.getHttpAdapter().getInstance();
@@ -41,8 +41,9 @@ export async function createCoreApp(
     );
   }
 
-  fastify.addHook('onRequest', async (req: RequestWithActor) => {
-    req.traceId = extractTraceId(req);
+  fastify.addHook('onRequest', async (req) => {
+    const r = req as unknown as RequestWithActor;
+    r.traceId = extractTraceId(r);
   });
 
   app.enableCors({ origin: true, credentials: true });

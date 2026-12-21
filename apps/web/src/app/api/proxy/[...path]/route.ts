@@ -2,8 +2,12 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
   buildBffErrorResponse,
   getCoreApiUrl,
+  refreshUpstreamSession,
+  setAuthCookies,
+  type RefreshedSession,
 } from '@/lib/bff';
 
 export const runtime = 'nodejs';
@@ -12,10 +16,12 @@ type RouteParams = {
   params: Promise<{ path: string[] }>;
 };
 
-async function forwardProxyRequest(
-  req: NextRequest,
-  context: RouteParams,
-): Promise<NextResponse> {
+/**
+ * Thin BFF pass-through: forwards `/api/proxy/<path>` to the Core API `/v1/<path>`, attaching the
+ * session cookie as a Bearer token and preserving `Idempotency-Key`. When the access token has
+ * expired it transparently refreshes once (using the refresh cookie) and retries the request.
+ */
+async function forwardProxyRequest(req: NextRequest, context: RouteParams): Promise<NextResponse> {
   try {
     const { path } = await context.params;
     const segments = Array.isArray(path) ? path : [];
@@ -29,57 +35,60 @@ async function forwardProxyRequest(
 
     const cookieStore = await cookies();
     const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value;
+    const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
 
-    const headers: Record<string, string> = {
+    const baseHeaders: Record<string, string> = {
       Accept: req.headers.get('accept') ?? 'application/json',
     };
-
     const contentType = req.headers.get('content-type');
-    if (contentType) {
-      headers['Content-Type'] = contentType;
-    }
-
+    if (contentType) baseHeaders['Content-Type'] = contentType;
     const idempotencyKey = req.headers.get('idempotency-key');
-    if (idempotencyKey) {
-      headers['Idempotency-Key'] = idempotencyKey;
-    }
+    if (idempotencyKey) baseHeaders['Idempotency-Key'] = idempotencyKey;
+    const requestId = req.headers.get('x-request-id');
+    if (requestId) baseHeaders['X-Request-Id'] = requestId;
 
     const incomingAuth = req.headers.get('authorization');
-    if (incomingAuth) {
-      headers.Authorization = incomingAuth;
-    } else if (accessToken) {
-      headers.Authorization = `Bearer ${accessToken}`;
-    }
-
     const method = req.method.toUpperCase();
     const hasBody = method !== 'GET' && method !== 'HEAD';
-    const body = hasBody ? await req.arrayBuffer() : undefined;
+    const rawBody = hasBody ? await req.arrayBuffer() : undefined;
+    const body = rawBody && rawBody.byteLength > 0 ? rawBody : undefined;
 
-    const upstream = await fetch(targetUrl, {
-      method,
-      headers,
-      body: body && body.byteLength > 0 ? body : undefined,
-      cache: 'no-store',
-    });
+    const send = (token: string | undefined) => {
+      const headers = { ...baseHeaders };
+      if (incomingAuth) headers.Authorization = incomingAuth;
+      else if (token) headers.Authorization = `Bearer ${token}`;
+      return fetch(targetUrl, { method, headers, body, cache: 'no-store' });
+    };
+
+    let refreshed: RefreshedSession | null = null;
+    let upstream: Response;
+    if (!incomingAuth && !accessToken && refreshToken) {
+      refreshed = await refreshUpstreamSession(refreshToken);
+      upstream = await send(refreshed?.access_token);
+    } else {
+      upstream = await send(accessToken);
+      if (upstream.status === 401 && !incomingAuth && refreshToken) {
+        refreshed = await refreshUpstreamSession(refreshToken);
+        if (refreshed) upstream = await send(refreshed.access_token);
+      }
+    }
 
     const responseBuffer = await upstream.arrayBuffer();
     const responseHeaders = new Headers();
     const upstreamContentType = upstream.headers.get('content-type');
-    if (upstreamContentType) {
-      responseHeaders.set('Content-Type', upstreamContentType);
-    }
+    if (upstreamContentType) responseHeaders.set('Content-Type', upstreamContentType);
     const traceId = upstream.headers.get('x-trace-id');
-    if (traceId) {
-      responseHeaders.set('x-trace-id', traceId);
-    }
+    if (traceId) responseHeaders.set('x-trace-id', traceId);
 
-    return new NextResponse(responseBuffer, {
+    const response = new NextResponse(upstream.status === 204 ? null : responseBuffer, {
       status: upstream.status,
       headers: responseHeaders,
     });
+    if (refreshed) setAuthCookies(response, refreshed);
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Upstream proxy error';
-    return buildBffErrorResponse(502, 'policy_denied', message);
+    return buildBffErrorResponse(502, 'policy_denied', `Core API unreachable: ${message}`);
   }
 }
 

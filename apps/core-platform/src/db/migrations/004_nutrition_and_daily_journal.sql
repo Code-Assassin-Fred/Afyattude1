@@ -1,6 +1,12 @@
 -- 004_nutrition_and_daily_journal.sql
 -- Tri-layer foods catalog, fasting sessions, daily journal logs, and meal logs.
 
+-- array_to_string() is only STABLE, which generated columns reject; for TEXT[] it is safe
+-- to declare an IMMUTABLE wrapper used by the search_vector generated column.
+CREATE OR REPLACE FUNCTION nutrition.immutable_join_names(names TEXT[]) RETURNS TEXT AS $$
+  SELECT coalesce(array_to_string(names, ' '), '');
+$$ LANGUAGE SQL IMMUTABLE PARALLEL SAFE;
+
 CREATE TABLE IF NOT EXISTS nutrition.foods (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id UUID REFERENCES tenant.tenants(id) ON DELETE CASCADE,
@@ -25,7 +31,7 @@ CREATE TABLE IF NOT EXISTS nutrition.foods (
   glycemic_index INTEGER,
   is_verified BOOLEAN NOT NULL DEFAULT true,
   search_vector TSVECTOR GENERATED ALWAYS AS (
-    to_tsvector('english', coalesce(name, '') || ' ' || array_to_string(local_names, ' '))
+    to_tsvector('english'::regconfig, coalesce(name, '') || ' ' || nutrition.immutable_join_names(local_names))
   ) STORED,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

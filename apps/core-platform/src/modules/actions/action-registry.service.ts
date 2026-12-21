@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import Ajv, { ValidateFunction } from 'ajv';
-import addFormats from 'ajv-formats';
+import AjvModule, { type ValidateFunction } from 'ajv';
+import addFormatsModule from 'ajv-formats';
+
+// ajv / ajv-formats ship CommonJS with default exports; normalize for NodeNext ESM interop.
+const Ajv = ((AjvModule as unknown as { default?: unknown }).default ?? AjvModule) as unknown as typeof AjvModule.default;
+const addFormats = ((addFormatsModule as unknown as { default?: unknown }).default ?? addFormatsModule) as unknown as typeof addFormatsModule.default;
 import {
   ActionDefinition,
   ActionId,
@@ -9,7 +13,7 @@ import {
 } from '@afyattude/shared-types';
 import { policyDenied, notFound, validationFailed } from '../../common/errors.js';
 import { AuthenticatedActor } from '../../common/request-context.js';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService } from '../../db/database.service.js';
 import { assertMemberApprovedIfMember } from '../clinical/onboarding-approval.service.js';
 import { IdentityService, ConsentService } from '../identity/identity.service.js';
 import { OnboardingService, EnrollmentApprovalService } from '../clinical/onboarding-approval.service.js';

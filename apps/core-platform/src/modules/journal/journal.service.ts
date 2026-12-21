@@ -3,7 +3,7 @@ import {
   computeFastingDurationMinutes,
   computeWeeklyCheckinAverages,
 } from '@afyattude/clinical-math';
-import { DatabaseService } from '../db/database.service.js';
+import { DatabaseService } from '../../db/database.service.js';
 import { AuditService, OutboxService } from '../audit/audit-outbox.service.js';
 import { conflict, notFound, validationFailed } from '../../common/errors.js';
 import { AuthenticatedActor } from '../../common/request-context.js';
@@ -22,6 +22,7 @@ export class JournalService {
   private normalizeMealLog(row: Record<string, unknown>) {
     return {
       ...row,
+      id: String(row.id),
       log_date: String(row.log_date).slice(0, 10),
       total_kcal: Number(row.total_kcal),
       total_carbs_g: Number(row.total_carbs_g),
