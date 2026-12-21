@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://afyattude.org/schemas/events/report.released.schema.json",
+  "title": "ReportReleasedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "occurred_at", "tenant_id", "actor_id", "trace_id", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "type": "string", "const": "report.released" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "tenant_id": { "type": "string", "format": "uuid" },
+    "actor_id": { "type": "string", "format": "uuid" },
+    "trace_id": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["report_id", "member_id", "reviewed_by", "report_period", "released_at"],
+      "properties": {
+        "report_id": { "type": "string", "format": "uuid" },
+        "member_id": { "type": "string", "format": "uuid" },
+        "reviewed_by": { "type": "string", "format": "uuid" },
+        "report_period": { "type": "string", "enum": ["weekly", "monthly", "day_90", "month_6"] },
+        "released_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://afyattude.org/schemas/events/triage.requested.schema.json",
+  "title": "TriageRequestedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "occurred_at", "tenant_id", "actor_id", "trace_id", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "type": "string", "const": "triage.requested" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "tenant_id": { "type": "string", "format": "uuid" },
+    "actor_id": { "type": "string", "format": "uuid" },
+    "trace_id": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["triage_id", "member_id", "is_urgent_red_flag", "clinician_status"],
+      "properties": {
+        "triage_id": { "type": "string", "format": "uuid" },
+        "member_id": { "type": "string", "format": "uuid" },
+        "is_urgent_red_flag": { "type": "boolean" },
+        "clinician_status": { "type": "string", "const": "pending_clinician_review" }
+      }
+    }
+  }
+}

@@ -1,0 +1,901 @@
+openapi: 3.1.0
+info:
+  title: Afyattude Nutrition & Meal Planning API
+  version: 1.0.0
+  description: >
+    Tri-layer Food Database (KFCT 2018, USDA FDC, Open Food Facts, Admin Custom),
+    Households & Family Saved Meals, Weekly Meal Schedules (1-tap Confirm / Swap),
+    and Deterministic Meal Logging.
+servers:
+  - url: http://localhost:4000
+    description: Local Core Platform API
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Foods
+  - name: Households
+  - name: SavedMeals
+  - name: WeeklySchedules
+  - name: MealLogs
+
+paths:
+  /v1/nutrition/foods/search:
+    get:
+      tags: [Foods]
+      operationId: foodSearch
+      summary: Search foods across KFCT (2018), USDA FDC, Open Food Facts, and admin custom items
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, kfct_2018, usda_fdc, open_food_facts, admin_custom]
+            default: all
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 50
+      responses:
+        '200':
+          description: Matching foods with per-100g nutrition and Afyattude food group
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FoodItem'
+
+  /v1/nutrition/foods/barcode/{barcode}:
+    get:
+      tags: [Foods]
+      operationId: foodLookupBarcode
+      summary: Lookup packaged food by barcode via local DB and Open Food Facts (ke.openfoodfacts.org)
+      parameters:
+        - name: barcode
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Food item matched to barcode
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoodItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/admin/nutrition/foods:
+    put:
+      tags: [Foods]
+      operationId: adminFoodUpsert
+      summary: Admin upsert of custom Kenyan or clinic food item
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminFoodUpsertInput'
+      responses:
+        '200':
+          description: Custom food upserted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoodItem'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/nutrition/households:
+    post:
+      tags: [Households]
+      operationId: householdCreate
+      summary: Create a family household for shared saved meals and weekly meal schedules
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+      responses:
+        '201':
+          description: Household created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Household'
+
+  /v1/nutrition/households/join:
+    post:
+      tags: [Households]
+      operationId: householdJoin
+      summary: Join a household using an invite code
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invite_code]
+              properties:
+                invite_code:
+                  type: string
+      responses:
+        '200':
+          description: Joined household
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Household'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/nutrition/households/{household_id}:
+    get:
+      tags: [Households]
+      operationId: householdGet
+      summary: Get household details and member sharing flags
+      parameters:
+        - name: household_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Household details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Household'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/nutrition/saved-meals:
+    post:
+      tags: [SavedMeals]
+      operationId: savedMealCreate
+      summary: Create a reusable personal or family saved meal with deterministic precomputed macros
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedMealInput'
+      responses:
+        '201':
+          description: Saved meal created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedMeal'
+    get:
+      tags: [SavedMeals]
+      operationId: savedMealList
+      summary: List personal, family, and admin template saved meals
+      parameters:
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [all, personal, family, admin_template]
+            default: all
+      responses:
+        '200':
+          description: Saved meals list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SavedMeal'
+
+  /v1/nutrition/saved-meals/{saved_meal_id}:
+    patch:
+      tags: [SavedMeals]
+      operationId: savedMealUpdate
+      summary: Update a saved meal and recompute deterministic serving macros
+      parameters:
+        - name: saved_meal_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedMealInput'
+      responses:
+        '200':
+          description: Saved meal updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedMeal'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/meal-plans/weekly-schedules:
+    put:
+      tags: [WeeklySchedules]
+      operationId: weeklyPlanUpsert
+      summary: Create or update personal or household 7-day weekly meal schedule
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeeklyScheduleInput'
+      responses:
+        '200':
+          description: Weekly schedule saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklySchedule'
+
+  /v1/meal-plans/weekly-schedules/today:
+    get:
+      tags: [WeeklySchedules]
+      operationId: weeklyPlanGetToday
+      summary: Resolve today's planned meal slots and confirmation status
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Today's planned slots
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayPlannedMealsResponse'
+
+  /v1/meal-plans/weekly-schedules/apply-template:
+    post:
+      tags: [WeeklySchedules]
+      operationId: weeklyPlanApplyTemplate
+      summary: Clone an admin meal plan template into personal or household weekly schedule
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template_id]
+              properties:
+                template_id:
+                  type: string
+                  format: uuid
+                household_id:
+                  type: [string, 'null']
+                  format: uuid
+      responses:
+        '201':
+          description: Weekly schedule cloned from template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklySchedule'
+
+  /v1/admin/meal-plans/templates:
+    put:
+      tags: [WeeklySchedules]
+      operationId: adminTemplateUpsert
+      summary: Admin upsert of a track-specific weekly meal plan template
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeeklyScheduleInput'
+      responses:
+        '200':
+          description: Template saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklySchedule'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/nutrition/meal-logs/confirm-planned:
+    post:
+      tags: [MealLogs]
+      operationId: mealLogConfirmPlanned
+      summary: 1-tap confirm a planned weekly schedule meal slot
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weekly_slot_id, log_date]
+              properties:
+                weekly_slot_id:
+                  type: string
+                  format: uuid
+                log_date:
+                  type: string
+                  format: date
+                portion_multiplier:
+                  type: number
+                  default: 1.0
+                  minimum: 0.1
+      responses:
+        '201':
+          description: Meal log confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealLog'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/nutrition/meal-logs/manual:
+    post:
+      tags: [MealLogs]
+      operationId: mealLogCreateManual
+      summary: Log a meal manually, via saved meal, barcode, typed text, or Snap & Verify
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualMealLogInput'
+      responses:
+        '201':
+          description: Meal log saved with deterministic totals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealLog'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/nutrition/meal-logs/swap-planned:
+    post:
+      tags: [MealLogs]
+      operationId: mealLogSwapPlanned
+      summary: Swap today's planned slot for an actual meal without altering family schedule unless requested
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwapPlannedMealInput'
+      responses:
+        '201':
+          description: Swapped meal logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealLog'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+
+  responses:
+    PolicyDenied:
+      description: Policy denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    MemberPendingApproval:
+      description: Member pending clinician approval
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, trace_id]
+          properties:
+            code:
+              type: string
+              enum:
+                - policy_denied
+                - approval_required
+                - member_pending_approval
+                - validation_failed
+                - not_found
+                - conflict
+            message:
+              type: string
+            trace_id:
+              type: string
+
+    FoodSource:
+      type: string
+      enum: [kfct_2018, usda_fdc, open_food_facts, admin_custom]
+
+    AfyattudeFoodGroup:
+      type: string
+      enum: [approved, moderate_limit, avoid]
+
+    MealSlotType:
+      type: string
+      enum: [breakfast, lunch, dinner, snack_1, snack_2]
+
+    FoodItem:
+      type: object
+      required:
+        - id
+        - source
+        - name
+        - category
+        - afyattude_group
+        - serving_unit
+        - serving_grams
+        - kcal_per_100g
+        - carbs_g_per_100g
+        - fiber_g_per_100g
+        - net_carbs_g_per_100g
+        - protein_g_per_100g
+        - fat_g_per_100g
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/FoodSource'
+        external_id:
+          type: [string, 'null']
+        barcode:
+          type: [string, 'null']
+        name:
+          type: string
+        local_names:
+          type: array
+          items:
+            type: string
+        category:
+          type: string
+        afyattude_group:
+          $ref: '#/components/schemas/AfyattudeFoodGroup'
+        serving_unit:
+          type: string
+        serving_grams:
+          type: number
+        household_measure:
+          type: [string, 'null']
+        kcal_per_100g:
+          type: number
+        carbs_g_per_100g:
+          type: number
+        fiber_g_per_100g:
+          type: number
+        net_carbs_g_per_100g:
+          type: number
+        protein_g_per_100g:
+          type: number
+        fat_g_per_100g:
+          type: number
+        sugar_g_per_100g:
+          type: number
+        glycemic_index:
+          type: [integer, 'null']
+
+    AdminFoodUpsertInput:
+      type: object
+      required: [name, category, afyattude_group, kcal_per_100g, carbs_g_per_100g, fiber_g_per_100g, protein_g_per_100g, fat_g_per_100g]
+      properties:
+        id:
+          type: [string, 'null']
+          format: uuid
+        barcode:
+          type: [string, 'null']
+        name:
+          type: string
+        local_names:
+          type: array
+          items:
+            type: string
+        category:
+          type: string
+        afyattude_group:
+          $ref: '#/components/schemas/AfyattudeFoodGroup'
+        serving_unit:
+          type: string
+          default: 100g
+        serving_grams:
+          type: number
+          default: 100
+        household_measure:
+          type: [string, 'null']
+        kcal_per_100g:
+          type: number
+        carbs_g_per_100g:
+          type: number
+        fiber_g_per_100g:
+          type: number
+        protein_g_per_100g:
+          type: number
+        fat_g_per_100g:
+          type: number
+        sugar_g_per_100g:
+          type: number
+          default: 0
+        glycemic_index:
+          type: [integer, 'null']
+
+    HouseholdMember:
+      type: object
+      required: [user_id, full_name, role, share_saved_meals, share_weekly_schedule]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [creator, member]
+        share_saved_meals:
+          type: boolean
+        share_weekly_schedule:
+          type: boolean
+
+    Household:
+      type: object
+      required: [id, name, invite_code, members]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        invite_code:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdMember'
+
+    SavedMealItemInput:
+      type: object
+      required: [food_id, grams]
+      properties:
+        food_id:
+          type: string
+          format: uuid
+        grams:
+          type: number
+          exclusiveMinimum: 0
+        household_qty_label:
+          type: [string, 'null']
+
+    SavedMealInput:
+      type: object
+      required: [name, scope, items]
+      properties:
+        name:
+          type: string
+        description:
+          type: [string, 'null']
+        scope:
+          type: string
+          enum: [personal, family, admin_template]
+        household_id:
+          type: [string, 'null']
+          format: uuid
+        is_favorite:
+          type: boolean
+          default: false
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SavedMealItemInput'
+
+    SavedMeal:
+      type: object
+      required: [id, owner_user_id, scope, name, serving_kcal, serving_carbs_g, serving_fiber_g, serving_net_carbs_g, serving_protein_g, serving_fat_g, items]
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_user_id:
+          type: string
+          format: uuid
+        household_id:
+          type: [string, 'null']
+          format: uuid
+        scope:
+          type: string
+          enum: [personal, family, admin_template]
+        name:
+          type: string
+        description:
+          type: [string, 'null']
+        is_favorite:
+          type: boolean
+        serving_kcal:
+          type: number
+        serving_carbs_g:
+          type: number
+        serving_fiber_g:
+          type: number
+        serving_net_carbs_g:
+          type: number
+        serving_protein_g:
+          type: number
+        serving_fat_g:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedMealItemInput'
+
+    ScheduleSlotInput:
+      type: object
+      required: [day_of_week, meal_slot]
+      properties:
+        day_of_week:
+          type: integer
+          minimum: 1
+          maximum: 7
+        meal_slot:
+          $ref: '#/components/schemas/MealSlotType'
+        saved_meal_id:
+          type: [string, 'null']
+          format: uuid
+        custom_food_id:
+          type: [string, 'null']
+          format: uuid
+        portion_multiplier:
+          type: number
+          default: 1.0
+        notes:
+          type: [string, 'null']
+
+    WeeklyScheduleInput:
+      type: object
+      required: [name, slots]
+      properties:
+        id:
+          type: [string, 'null']
+          format: uuid
+        name:
+          type: string
+        household_id:
+          type: [string, 'null']
+          format: uuid
+        track_code:
+          type: [string, 'null']
+          enum: [liberal, moderate, strict, null]
+        auto_rollover:
+          type: boolean
+          default: true
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlotInput'
+
+    WeeklySchedule:
+      allOf:
+        - $ref: '#/components/schemas/WeeklyScheduleInput'
+        - type: object
+          required: [id, is_active, is_admin_template]
+          properties:
+            id:
+              type: string
+              format: uuid
+            is_active:
+              type: boolean
+            is_admin_template:
+              type: boolean
+
+    TodayPlannedMealsResponse:
+      type: object
+      required: [date, day_of_week, slots]
+      properties:
+        date:
+          type: string
+          format: date
+        day_of_week:
+          type: integer
+        slots:
+          type: array
+          items:
+            type: object
+            required: [weekly_slot_id, meal_slot, status]
+            properties:
+              weekly_slot_id:
+                type: string
+                format: uuid
+              meal_slot:
+                $ref: '#/components/schemas/MealSlotType'
+              status:
+                type: string
+                enum: [unconfirmed, confirmed, swapped]
+              planned_title:
+                type: [string, 'null']
+              portion_multiplier:
+                type: number
+              saved_meal:
+                oneOf:
+                  - $ref: '#/components/schemas/SavedMeal'
+                  - type: 'null'
+
+    ManualMealLogInput:
+      type: object
+      required: [log_date, meal_slot, logging_method, title, items]
+      properties:
+        log_date:
+          type: string
+          format: date
+        meal_slot:
+          $ref: '#/components/schemas/MealSlotType'
+        logging_method:
+          type: string
+          enum: [manual, saved_meal, barcode, typed_text, snap_verify]
+        saved_meal_id:
+          type: [string, 'null']
+          format: uuid
+        title:
+          type: string
+        photo_object_key:
+          type: [string, 'null']
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SavedMealItemInput'
+
+    SwapPlannedMealInput:
+      type: object
+      required: [weekly_slot_id, log_date, title, items]
+      properties:
+        weekly_slot_id:
+          type: string
+          format: uuid
+        log_date:
+          type: string
+          format: date
+        saved_meal_id:
+          type: [string, 'null']
+          format: uuid
+        title:
+          type: string
+        update_weekly_schedule:
+          type: boolean
+          default: false
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SavedMealItemInput'
+
+    MealLog:
+      type: object
+      required:
+        - id
+        - member_id
+        - log_date
+        - meal_slot
+        - logging_method
+        - title
+        - total_kcal
+        - total_carbs_g
+        - total_fiber_g
+        - total_net_carbs_g
+        - total_protein_g
+        - total_fat_g
+        - logged_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        log_date:
+          type: string
+          format: date
+        meal_slot:
+          $ref: '#/components/schemas/MealSlotType'
+        logging_method:
+          type: string
+        title:
+          type: string
+        total_kcal:
+          type: number
+        total_carbs_g:
+          type: number
+        total_fiber_g:
+          type: number
+        total_net_carbs_g:
+          type: number
+        total_protein_g:
+          type: number
+        total_fat_g:
+          type: number
+        photo_object_key:
+          type: [string, 'null']
+        logged_at:
+          type: string
+          format: date-time

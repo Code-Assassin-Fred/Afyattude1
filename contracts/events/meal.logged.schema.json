@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://afyattude.org/schemas/events/meal.logged.schema.json",
+  "title": "MealLoggedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "occurred_at", "tenant_id", "actor_id", "trace_id", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "type": "string", "const": "meal.logged" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "tenant_id": { "type": "string", "format": "uuid" },
+    "actor_id": { "type": "string", "format": "uuid" },
+    "trace_id": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meal_log_id",
+        "member_id",
+        "log_date",
+        "meal_slot",
+        "logging_method",
+        "total_kcal",
+        "total_net_carbs_g"
+      ],
+      "properties": {
+        "meal_log_id": { "type": "string", "format": "uuid" },
+        "member_id": { "type": "string", "format": "uuid" },
+        "log_date": { "type": "string", "format": "date" },
+        "meal_slot": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "snack_1", "snack_2"] },
+        "logging_method": {
+          "type": "string",
+          "enum": ["manual", "saved_meal", "weekly_plan_confirm", "weekly_plan_swap", "barcode", "typed_text", "snap_verify"]
+        },
+        "total_kcal": { "type": "number", "minimum": 0 },
+        "total_net_carbs_g": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

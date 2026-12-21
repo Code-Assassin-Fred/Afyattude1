@@ -1,0 +1,34 @@
+Metadata-Version: 2.4
+Name: afyattude-ai
+Version: 0.1.0
+Summary: Afyattude Phase 3 Python AI Service with multi-provider Model Gateway and clinical safety guardrails
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi<1.0.0,>=0.115.0
+Requires-Dist: uvicorn<1.0.0,>=0.32.0
+Requires-Dist: pydantic<3.0.0,>=2.7.0
+Requires-Dist: httpx<1.0.0,>=0.27.0
+Provides-Extra: dev
+Requires-Dist: pytest<9.0.0,>=8.3.0; extra == "dev"
+Requires-Dist: pytest-asyncio<1.0.0,>=0.24.0; extra == "dev"
+Requires-Dist: ruff<1.0.0,>=0.8.0; extra == "dev"
+
+# Afyattude AI Service (`apps/ai-service`)
+
+Internal FastAPI service providing human-gated clinical AI drafting and multimodal nutrition parsing for the Afyattude Metabolic Wellness Platform.
+
+## Safety & Architecture Invariants
+
+- **Mandatory Clinician Gate:** Triage drafts (`requires_clinician_review=True`), coaching drafts (`status="pending_review"`), and report narratives (`review_status="pending_clinician_review"`) are never released directly to members without clinician confirmation in Core Platform.
+- **No LLM Clinical Arithmetic:** Never computes BMI, WHtR, HOMA-IR, or biomarker units. Report narratives operate strictly around locked `computed_metrics` JSON.
+- **Prompt Injection Defense:** All member-supplied free text is wrapped in `<untrusted_external_input>...</untrusted_external_input>` delimiters with closing-tag sanitization.
+- **Multi-Provider Model Gateway:** Routes across OpenAI, DeepSeek, Anthropic, and Google Gemini per workload scope (`client_triage`, `admin_copilot`, `reports`) with `global` fallback and strict non-leakage of API keys in errors/logs.
+- **Snap & Verify Guardrail:** Photo analysis and English/Swahili meal text parsing enforce a strict maximum of 2 clarifying quick-taps.
+
+## Local Setup
+
+```powershell
+python -m venv apps/ai-service/.venv
+apps/ai-service/.venv/Scripts/python.exe -m pip install -e "apps/ai-service[dev]"
+apps/ai-service/.venv/Scripts/python.exe -m pytest apps/ai-service/tests
+```

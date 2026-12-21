@@ -1,0 +1,2061 @@
+openapi: 3.1.0
+info:
+  title: Afyattude Core Platform API
+  version: 1.0.0
+  description: >
+    Core kernel API for Afyattude Metabolic Wellness Platform: Identity & Auth,
+    Kenya DPA Consent, Onboarding & Clinician Enrollment Approval Gate,
+    Journal & Fasting, Clinician Workspace, Admin Console (including AI Provider Configs),
+    Privacy DPA Exports, and Governed Action Gateway.
+servers:
+  - url: http://localhost:4000
+    description: Local Core Platform API
+  - url: http://localhost:3000/api
+    description: Local Next.js BFF Proxy
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Consent
+  - name: Onboarding
+  - name: Enrollment
+  - name: Journal
+  - name: Clinician
+  - name: Admin
+  - name: Privacy
+  - name: Actions
+
+paths:
+  /v1/actions:
+    get:
+      tags: [Actions]
+      operationId: listActions
+      summary: List policy-filtered registered actions and input JSON Schemas
+      responses:
+        '200':
+          description: Action catalog for current actor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [actions]
+                properties:
+                  actions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ActionDescriptor'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/actions/{object_type}/{action}:
+    post:
+      tags: [Actions]
+      operationId: executeGovernedAction
+      summary: Execute any registered governed mutation via the Action Parity gateway
+      parameters:
+        - $ref: '#/components/parameters/ObjectTypeParam'
+        - $ref: '#/components/parameters/ActionNameParam'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Action executed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GovernedActionResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/auth/register:
+    post:
+      tags: [Auth]
+      operationId: authRegister
+      security: []
+      summary: Register a new member account
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: authLogin
+      security: []
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: authRefresh
+      security: []
+      summary: Refresh access token using refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: Refreshed session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: authLogout
+      summary: Revoke active session
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+
+  /v1/auth/request-password-reset:
+    post:
+      tags: [Auth]
+      operationId: authRequestPasswordReset
+      security: []
+      summary: Request password recovery token via email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Recovery email queued if account exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+
+  /v1/auth/reset-password:
+    post:
+      tags: [Auth]
+      operationId: authResetPassword
+      security: []
+      summary: Reset password using one-time recovery token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 8
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /v1/auth/me:
+    get:
+      tags: [Auth]
+      operationId: authMe
+      summary: Get current authenticated user and enrollment status
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMeResponse'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/consent:
+    post:
+      tags: [Consent]
+      operationId: consentRecord
+      summary: Record a versioned Kenya DPA consent decision
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentRecordInput'
+      responses:
+        '201':
+          description: Consent recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentRecord'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+    get:
+      tags: [Consent]
+      operationId: consentList
+      summary: List caller's consent records
+      responses:
+        '200':
+          description: Consent history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records]
+                properties:
+                  records:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ConsentRecord'
+
+  /v1/onboarding/baseline:
+    post:
+      tags: [Onboarding]
+      operationId: onboardingSubmitBaseline
+      summary: Submit baseline profile, track selection, and SMART goals; transitions member to pending_clinician_approval
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardingBaselineInput'
+      responses:
+        '200':
+          description: Baseline saved and queued for clinician approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /v1/onboarding/scorecard:
+    post:
+      tags: [Onboarding]
+      operationId: scorecardRecordBaseline
+      summary: Submit 7-marker biomarker assessment and receive deterministic BMI, WHtR, HOMA-IR, and risk bands
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BiomarkerAssessmentInput'
+      responses:
+        '201':
+          description: Deterministic 7-marker scorecard result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BiomarkerAssessment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+    get:
+      tags: [Onboarding]
+      operationId: scorecardGetLatest
+      summary: Retrieve latest 7-marker risk scorecard
+      responses:
+        '200':
+          description: Latest scorecard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BiomarkerAssessment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/onboarding/future-self-letter:
+    post:
+      tags: [Onboarding]
+      operationId: letterLockFutureSelf
+      summary: Lock Day-90 Letter to Future Self
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [letter_text]
+              properties:
+                letter_text:
+                  type: string
+                  minLength: 10
+                audio_object_key:
+                  type: [string, 'null']
+      responses:
+        '201':
+          description: Letter locked until Day 90
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FutureSelfLetter'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Onboarding]
+      operationId: letterGetFutureSelf
+      summary: Get Future Self Letter status (content hidden until Day 90 unlock)
+      responses:
+        '200':
+          description: Letter metadata or unlocked content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FutureSelfLetter'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/enrollment/pending:
+    get:
+      tags: [Enrollment]
+      operationId: enrollmentListPending
+      summary: Clinician queue of members awaiting enrollment approval
+      responses:
+        '200':
+          description: Pending enrollments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PendingEnrollmentItem'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/enrollment/{member_id}/approve:
+    post:
+      tags: [Enrollment]
+      operationId: enrollmentApprove
+      summary: Clinician approves member enrollment and sets final track and targets
+      parameters:
+        - $ref: '#/components/parameters/MemberIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentApproveInput'
+      responses:
+        '200':
+          description: Member approved and activated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/enrollment/{member_id}/request-changes:
+    post:
+      tags: [Enrollment]
+      operationId: enrollmentRequestChanges
+      summary: Clinician requests clarification or baseline updates before approval
+      parameters:
+        - $ref: '#/components/parameters/MemberIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clinician_review_notes]
+              properties:
+                clinician_review_notes:
+                  type: string
+                  minLength: 5
+      responses:
+        '200':
+          description: Member returned to changes_requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/journal/fasting/start:
+    post:
+      tags: [Journal]
+      operationId: fastingStart
+      summary: Start an intermittent fasting window
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocol, target_hours]
+              properties:
+                protocol:
+                  type: string
+                  enum: ['14:10', '16:8', '18:6', 'custom']
+                target_hours:
+                  type: number
+                  minimum: 8
+                  maximum: 48
+                started_at:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Fasting session started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FastingSession'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/journal/fasting/stop:
+    post:
+      tags: [Journal]
+      operationId: fastingStop
+      summary: Stop the active fasting window and compute duration deterministically
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ended_at:
+                  type: string
+                  format: date-time
+                cancel:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: Fasting session stopped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FastingSession'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/journal/fasting/active:
+    get:
+      tags: [Journal]
+      operationId: fastingGetActive
+      summary: Get active fasting session if one exists
+      responses:
+        '200':
+          description: Active fasting session or null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    oneOf:
+                      - $ref: '#/components/schemas/FastingSession'
+                      - type: 'null'
+
+  /v1/journal/daily-logs/{log_date}:
+    put:
+      tags: [Journal]
+      operationId: journalUpsertDailyLog
+      summary: Create or update daily journal entry (<60s check-in)
+      parameters:
+        - name: log_date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DailyLogInput'
+      responses:
+        '200':
+          description: Daily log saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyLog'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/journal/daily-logs:
+    get:
+      tags: [Journal]
+      operationId: journalListDailyLogs
+      summary: List member daily logs in date range
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: List of daily logs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DailyLog'
+
+  /v1/journal/weekly-checkins/prefill:
+    get:
+      tags: [Journal]
+      operationId: checkinPrefillWeekly
+      summary: Compute deterministic weekly averages to prefill weekly check-in
+      parameters:
+        - name: week_number
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 52
+      responses:
+        '200':
+          description: Deterministic prefilled weekly averages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyCheckinPrefill'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/journal/weekly-checkins:
+    post:
+      tags: [Journal]
+      operationId: checkinSubmitWeekly
+      summary: Submit weekly check-in with confirmed metrics and reflections
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeeklyCheckinInput'
+      responses:
+        '201':
+          description: Weekly check-in recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyCheckin'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/journal/weekly-themes:
+    get:
+      tags: [Journal]
+      operationId: journalListWeeklyThemes
+      summary: List 12-week Afyattude educational themes
+      responses:
+        '200':
+          description: Weekly themes list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [themes]
+                properties:
+                  themes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WeeklyTheme'
+
+  /v1/journal/progress-charts:
+    get:
+      tags: [Journal]
+      operationId: journalProgressCharts
+      summary: Deterministic longitudinal time series for weight, waist, glucose, net carbs, and fasting hours
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+            minimum: 7
+            maximum: 180
+      responses:
+        '200':
+          description: Progress chart series
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressChartsResponse'
+
+  /v1/journal/fertility-logs/{log_date}:
+    put:
+      tags: [Journal]
+      operationId: fertilityUpsertLog
+      summary: Record optional PCOS & fertility cycle entry
+      parameters:
+        - name: log_date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FertilityLogInput'
+      responses:
+        '200':
+          description: Fertility log saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FertilityLog'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/journal/fertility-logs:
+    get:
+      tags: [Journal]
+      operationId: fertilityListLogs
+      summary: List PCOS & fertility cycle entries
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Fertility logs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FertilityLog'
+
+  /v1/clinician/risk-flagged-cohort:
+    get:
+      tags: [Clinician]
+      operationId: clinicianRiskFlaggedCohort
+      summary: List prioritized members with highest-risk scorecard bands, inactivity, or urgent triage flags
+      responses:
+        '200':
+          description: Risk-flagged cohort
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RiskFlaggedMember'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/clinician/members/{member_id}/wellness-overlay:
+    get:
+      tags: [Clinician]
+      operationId: clinicianMemberWellnessOverlay
+      summary: Multi-series wellness overlay for clinician review
+      parameters:
+        - $ref: '#/components/parameters/MemberIdPath'
+      responses:
+        '200':
+          description: Member wellness overlay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressChartsResponse'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/clinician/members/{member_id}/meal-audit-stream:
+    get:
+      tags: [Clinician]
+      operationId: clinicianMealAuditStream
+      summary: View member's meal log stream with deterministic macro breakdowns
+      parameters:
+        - $ref: '#/components/parameters/MemberIdPath'
+      responses:
+        '200':
+          description: Meal audit stream
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/clinician/members/{member_id}/protocol:
+    patch:
+      tags: [Clinician]
+      operationId: clinicianUpdateProtocol
+      summary: Update member meal track, macro targets, or fasting protocol
+      parameters:
+        - $ref: '#/components/parameters/MemberIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProtocolInput'
+      responses:
+        '200':
+          description: Protocol updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfile'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/clinician/members/{member_id}/lab-followups:
+    post:
+      tags: [Clinician]
+      operationId: clinicianScheduleLabFollowup
+      summary: Schedule Day-30, Day-60, Day-90, or Month-6 lab follow-up
+      parameters:
+        - $ref: '#/components/parameters/MemberIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabFollowupInput'
+      responses:
+        '201':
+          description: Lab follow-up scheduled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabFollowup'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/clinician/members/{member_id}/consultation-pdf:
+    post:
+      tags: [Clinician]
+      operationId: clinicianGenerateConsultationPdf
+      summary: Generate deterministic Consultation PDF export for member
+      parameters:
+        - $ref: '#/components/parameters/MemberIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '201':
+          description: Consultation PDF generated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object_key, download_url]
+                properties:
+                  object_key:
+                    type: string
+                  download_url:
+                    type: string
+                    format: uri
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/admin/users:
+    put:
+      tags: [Admin]
+      operationId: adminUpsertUser
+      summary: Create or update platform user account
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserUpsertInput'
+      responses:
+        '200':
+          description: User upserted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/admin/users/{user_id}/toggle-active:
+    patch:
+      tags: [Admin]
+      operationId: adminToggleUserActive
+      summary: Activate or deactivate a user account
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active:
+                  type: boolean
+      responses:
+        '200':
+          description: User status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/admin/platform-overview:
+    get:
+      tags: [Admin]
+      operationId: adminPlatformOverview
+      summary: High-level non-PHI platform metrics overview
+      responses:
+        '200':
+          description: Platform metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformOverview'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/admin/audit-logs:
+    get:
+      tags: [Admin]
+      operationId: adminListAuditLogs
+      summary: Query append-only immutable audit log
+      parameters:
+        - name: action_id
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+      responses:
+        '200':
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLogEntry'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/admin/consent-records:
+    get:
+      tags: [Admin]
+      operationId: adminListConsentRecords
+      summary: View Kenya DPA consent registry records
+      responses:
+        '200':
+          description: Consent records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records]
+                properties:
+                  records:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ConsentRecord'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/admin/ai-provider-configs:
+    get:
+      tags: [Admin]
+      operationId: adminListAiProviderConfigs
+      summary: List configured AI providers and workload scope bindings
+      responses:
+        '200':
+          description: AI provider configs (secrets redacted)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configs]
+                properties:
+                  configs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AiProviderConfig'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+    put:
+      tags: [Admin]
+      operationId: adminUpsertAiProviderConfig
+      summary: Upsert AI provider configuration for a workload scope
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiProviderConfigInput'
+      responses:
+        '200':
+          description: AI provider configuration saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderConfig'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/admin/ai-provider-configs/{config_id}/test:
+    post:
+      tags: [Admin]
+      operationId: adminTestAiProviderConfig
+      summary: Test connectivity and zero-retention health for an AI provider config
+      parameters:
+        - name: config_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Provider test result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiProviderTestResult'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/privacy/export-my-data:
+    post:
+      tags: [Privacy]
+      operationId: privacyExportMyData
+      summary: Request Kenya DPA (2019) personal data archive (JSON + PDF)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '202':
+          description: Export job queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequest'
+
+  /v1/privacy/request-account-deletion:
+    post:
+      tags: [Privacy]
+      operationId: privacyRequestAccountDeletion
+      summary: Request Kenya DPA account deletion and 30-day anonymization workflow
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '202':
+          description: Deletion request queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequest'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+      description: Client-generated UUID for 24-hour idempotent replay
+    ObjectTypeParam:
+      name: object_type
+      in: path
+      required: true
+      schema:
+        type: string
+    ActionNameParam:
+      name: action
+      in: path
+      required: true
+      schema:
+        type: string
+    MemberIdPath:
+      name: member_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ValidationFailed:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    PolicyDenied:
+      description: Policy or authentication denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    MemberPendingApproval:
+      description: Member enrollment is pending clinician approval
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Conflict:
+      description: State conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - policy_denied
+        - approval_required
+        - member_pending_approval
+        - validation_failed
+        - not_found
+        - conflict
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, trace_id]
+          properties:
+            code:
+              $ref: '#/components/schemas/ErrorCode'
+            message:
+              type: string
+            trace_id:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+
+    OkResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+
+    Role:
+      type: string
+      enum: [member, clinician, coach, admin]
+
+    GlucoseUnit:
+      type: string
+      enum: [mmol_l, mg_dl]
+
+    EnrollmentStatus:
+      type: string
+      enum:
+        - onboarding_incomplete
+        - pending_clinician_approval
+        - changes_requested
+        - approved_active
+        - paused
+
+    MealTrackCode:
+      type: string
+      enum: [liberal, moderate, strict]
+
+    RiskBand:
+      type: string
+      enum: [low, moderate, highest]
+
+    AiProviderId:
+      type: string
+      enum: [openai, deepseek, anthropic, google]
+
+    AiWorkloadScope:
+      type: string
+      enum: [global, client_triage, admin_copilot, reports]
+
+    ActionDescriptor:
+      type: object
+      required: [action_id, object_type, action, risk_tier, allowed_roles, input_schema]
+      properties:
+        action_id:
+          type: string
+        object_type:
+          type: string
+        action:
+          type: string
+        risk_tier:
+          type: string
+          enum: [low, medium, high]
+        allowed_roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        requires_approved_enrollment:
+          type: boolean
+        input_schema:
+          type: object
+          additionalProperties: true
+
+    GovernedActionResult:
+      type: object
+      required: [action_id, trace_id, data]
+      properties:
+        action_id:
+          type: string
+        trace_id:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+
+    RegisterRequest:
+      type: object
+      required: [email, full_name, password]
+      properties:
+        email:
+          type: string
+          format: email
+        phone:
+          type: [string, 'null']
+        full_name:
+          type: string
+          minLength: 2
+        password:
+          type: string
+          minLength: 8
+        preferred_glucose_unit:
+          $ref: '#/components/schemas/GlucoseUnit'
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    UserSummary:
+      type: object
+      required: [id, tenant_id, email, full_name, role, account_status, preferred_glucose_unit]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        phone:
+          type: [string, 'null']
+        full_name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        account_status:
+          type: string
+          enum: [active, deactivated, deletion_pending, anonymized]
+        preferred_glucose_unit:
+          $ref: '#/components/schemas/GlucoseUnit'
+
+    AuthSessionResponse:
+      type: object
+      required: [access_token, refresh_token, expires_in_seconds, user]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in_seconds:
+          type: integer
+        user:
+          $ref: '#/components/schemas/UserSummary'
+
+    UserMeResponse:
+      type: object
+      required: [user, enrollment_status]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        enrollment_status:
+          $ref: '#/components/schemas/EnrollmentStatus'
+        profile:
+          oneOf:
+            - $ref: '#/components/schemas/MemberProfile'
+            - type: 'null'
+
+    ConsentRecordInput:
+      type: object
+      required: [consent_type, policy_version, granted]
+      properties:
+        consent_type:
+          type: string
+          enum: [dpa_health_data, ai_draft_processing, fertility_tracking, terms_of_service]
+        policy_version:
+          type: string
+        granted:
+          type: boolean
+
+    ConsentRecord:
+      type: object
+      required: [id, user_id, consent_type, policy_version, granted, recorded_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        consent_type:
+          type: string
+          enum: [dpa_health_data, ai_draft_processing, fertility_tracking, terms_of_service]
+        policy_version:
+          type: string
+        granted:
+          type: boolean
+        recorded_at:
+          type: string
+          format: date-time
+
+    OnboardingBaselineInput:
+      type: object
+      required: [age, biological_sex, height_cm, baseline_weight_kg, baseline_waist_cm, selected_track_code]
+      properties:
+        age:
+          type: integer
+          minimum: 13
+          maximum: 120
+        biological_sex:
+          type: string
+          enum: [female, male, other]
+        height_cm:
+          type: number
+        baseline_weight_kg:
+          type: number
+        baseline_waist_cm:
+          type: number
+        medical_conditions:
+          type: array
+          items:
+            type: string
+        medications_supplements:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        support_system:
+          type: [string, 'null']
+        fertility_module_enabled:
+          type: boolean
+        selected_track_code:
+          $ref: '#/components/schemas/MealTrackCode'
+        weekly_smart_goals:
+          type: array
+          items:
+            type: string
+
+    MemberProfile:
+      type: object
+      required: [user_id, tenant_id, enrollment_status, height_cm, baseline_weight_kg, baseline_waist_cm, selected_track_code]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        assigned_clinician_id:
+          type: [string, 'null']
+          format: uuid
+        enrollment_status:
+          $ref: '#/components/schemas/EnrollmentStatus'
+        program_start_date:
+          type: [string, 'null']
+          format: date
+        day_90_unlock_date:
+          type: [string, 'null']
+          format: date
+        age:
+          type: [integer, 'null']
+        biological_sex:
+          type: [string, 'null']
+          enum: [female, male, other, null]
+        height_cm:
+          type: number
+        baseline_weight_kg:
+          type: number
+        baseline_waist_cm:
+          type: number
+        fertility_module_enabled:
+          type: boolean
+        selected_track_code:
+          $ref: '#/components/schemas/MealTrackCode'
+        custom_carb_target_g:
+          type: [number, 'null']
+        custom_protein_target_g:
+          type: [number, 'null']
+        custom_fasting_protocol:
+          type: [string, 'null']
+        weekly_smart_goals:
+          type: array
+          items:
+            type: string
+        clinician_review_notes:
+          type: [string, 'null']
+        approved_at:
+          type: [string, 'null']
+          format: date-time
+
+    BiomarkerAssessmentInput:
+      type: object
+      required: [assessment_type]
+      properties:
+        assessment_type:
+          type: string
+          enum: [baseline, day_30, day_60, day_90, month_6, adhoc]
+        input_unit:
+          $ref: '#/components/schemas/GlucoseUnit'
+        weight_kg:
+          type: number
+        waist_cm:
+          type: number
+        systolic_bp:
+          type: integer
+        diastolic_bp:
+          type: integer
+        fasting_glucose:
+          type: number
+        hba1c_percent:
+          type: number
+        fasting_insulin_uiu_ml:
+          type: number
+        triglycerides:
+          type: number
+        hdl:
+          type: number
+
+    BiomarkerAssessment:
+      type: object
+      required: [id, member_id, assessment_type, recorded_at, risk_bands]
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        assessment_type:
+          type: string
+        recorded_at:
+          type: string
+          format: date-time
+        weight_kg:
+          type: [number, 'null']
+        waist_cm:
+          type: [number, 'null']
+        systolic_bp:
+          type: [integer, 'null']
+        diastolic_bp:
+          type: [integer, 'null']
+        fasting_glucose_mmol:
+          type: [number, 'null']
+        hba1c_percent:
+          type: [number, 'null']
+        fasting_insulin_uiu_ml:
+          type: [number, 'null']
+        triglycerides_mmol:
+          type: [number, 'null']
+        hdl_mmol:
+          type: [number, 'null']
+        computed_bmi:
+          type: [number, 'null']
+        computed_whtr:
+          type: [number, 'null']
+        computed_homa_ir:
+          type: [number, 'null']
+        risk_bands:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/RiskBand'
+
+    FutureSelfLetter:
+      type: object
+      required: [id, member_id, unlock_date, is_unlocked]
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        letter_text:
+          type: [string, 'null']
+        audio_object_key:
+          type: [string, 'null']
+        unlock_date:
+          type: string
+          format: date
+        is_unlocked:
+          type: boolean
+
+    PendingEnrollmentItem:
+      type: object
+      required: [user, profile]
+      properties:
+        user:
+          $ref: '#/components/schemas/UserSummary'
+        profile:
+          $ref: '#/components/schemas/MemberProfile'
+        latest_scorecard:
+          oneOf:
+            - $ref: '#/components/schemas/BiomarkerAssessment'
+            - type: 'null'
+
+    EnrollmentApproveInput:
+      type: object
+      required: [selected_track_code]
+      properties:
+        selected_track_code:
+          $ref: '#/components/schemas/MealTrackCode'
+        custom_carb_target_g:
+          type: [number, 'null']
+        custom_protein_target_g:
+          type: [number, 'null']
+        custom_fasting_protocol:
+          type: [string, 'null']
+        clinician_review_notes:
+          type: [string, 'null']
+
+    FastingSession:
+      type: object
+      required: [id, member_id, protocol, target_hours, started_at, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        protocol:
+          type: string
+        target_hours:
+          type: number
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: [string, 'null']
+          format: date-time
+        computed_duration_minutes:
+          type: [integer, 'null']
+        status:
+          type: string
+          enum: [active, completed, cancelled]
+
+    DailyLogInput:
+      type: object
+      properties:
+        fasting_glucose_mmol:
+          type: [number, 'null']
+        post_meal_glucose_mmol:
+          type: [number, 'null']
+        weight_kg:
+          type: [number, 'null']
+        waist_cm:
+          type: [number, 'null']
+        movement_minutes:
+          type: integer
+          default: 0
+        movement_type:
+          type: [string, 'null']
+        steps_count:
+          type: integer
+          default: 0
+        hydration_cups:
+          type: integer
+          default: 0
+        sleep_hours:
+          type: [number, 'null']
+        sleep_quality:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+        energy_level:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10
+        stress_level:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10
+        coping_strategies:
+          type: array
+          items:
+            type: string
+        digestive_notes:
+          type: [string, 'null']
+        symptoms_noticed:
+          type: array
+          items:
+            type: string
+        reflection_note:
+          type: [string, 'null']
+
+    DailyLog:
+      allOf:
+        - $ref: '#/components/schemas/DailyLogInput'
+        - type: object
+          required: [id, member_id, log_date]
+          properties:
+            id:
+              type: string
+              format: uuid
+            member_id:
+              type: string
+              format: uuid
+            log_date:
+              type: string
+              format: date
+
+    WeeklyCheckinPrefill:
+      type: object
+      required: [week_number, week_start_date]
+      properties:
+        week_number:
+          type: integer
+        week_start_date:
+          type: string
+          format: date
+        prefilled_weight_kg:
+          type: [number, 'null']
+        prefilled_waist_cm:
+          type: [number, 'null']
+        prefilled_avg_fasting_glucose_mmol:
+          type: [number, 'null']
+        prefilled_avg_daily_net_carbs_g:
+          type: [number, 'null']
+        prefilled_avg_daily_steps:
+          type: [integer, 'null']
+
+    WeeklyCheckinInput:
+      type: object
+      required: [week_number, week_start_date]
+      properties:
+        week_number:
+          type: integer
+          minimum: 1
+          maximum: 52
+        week_start_date:
+          type: string
+          format: date
+        confirmed_weight_kg:
+          type: [number, 'null']
+        confirmed_waist_cm:
+          type: [number, 'null']
+        wins:
+          type: [string, 'null']
+        challenges:
+          type: [string, 'null']
+        next_week_adjustments:
+          type: [string, 'null']
+
+    WeeklyCheckin:
+      allOf:
+        - $ref: '#/components/schemas/WeeklyCheckinPrefill'
+        - $ref: '#/components/schemas/WeeklyCheckinInput'
+        - type: object
+          required: [id, member_id, submitted_at]
+          properties:
+            id:
+              type: string
+              format: uuid
+            member_id:
+              type: string
+              format: uuid
+            submitted_at:
+              type: string
+              format: date-time
+
+    WeeklyTheme:
+      type: object
+      required: [week_number, stage_name, title, summary, reflection_prompt, daily_affirmation]
+      properties:
+        week_number:
+          type: integer
+        stage_name:
+          type: string
+          enum: [Discovery, Commitment, Level Up, Optimise, Freedom]
+        title:
+          type: string
+        summary:
+          type: string
+        reflection_prompt:
+          type: string
+        daily_affirmation:
+          type: string
+
+    ProgressChartsResponse:
+      type: object
+      required: [member_id, series]
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        series:
+          type: array
+          items:
+            type: object
+            required: [date]
+            properties:
+              date:
+                type: string
+                format: date
+              weight_kg:
+                type: [number, 'null']
+              waist_cm:
+                type: [number, 'null']
+              fasting_glucose_mmol:
+                type: [number, 'null']
+              net_carbs_g:
+                type: [number, 'null']
+              fasting_hours:
+                type: [number, 'null']
+              energy_level:
+                type: [integer, 'null']
+              stress_level:
+                type: [integer, 'null']
+
+    FertilityLogInput:
+      type: object
+      properties:
+        cycle_day:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 180
+        menstrual_flow:
+          type: [string, 'null']
+          enum: [none, spotting, light, medium, heavy, null]
+        ovulation_indicator:
+          type: [string, 'null']
+          enum: [none, lh_surge, cervical_mucus, confirmed, null]
+        basal_body_temp_c:
+          type: [number, 'null']
+        pcos_symptoms:
+          type: array
+          items:
+            type: string
+
+    FertilityLog:
+      allOf:
+        - $ref: '#/components/schemas/FertilityLogInput'
+        - type: object
+          required: [id, member_id, log_date]
+          properties:
+            id:
+              type: string
+              format: uuid
+            member_id:
+              type: string
+              format: uuid
+            log_date:
+              type: string
+              format: date
+
+    RiskFlaggedMember:
+      type: object
+      required: [member_id, full_name, highest_risk_count, urgent_triage_count, days_since_last_log]
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        selected_track_code:
+          $ref: '#/components/schemas/MealTrackCode'
+        highest_risk_count:
+          type: integer
+        urgent_triage_count:
+          type: integer
+        days_since_last_log:
+          type: integer
+
+    UpdateProtocolInput:
+      type: object
+      required: [selected_track_code]
+      properties:
+        selected_track_code:
+          $ref: '#/components/schemas/MealTrackCode'
+        custom_carb_target_g:
+          type: [number, 'null']
+        custom_protein_target_g:
+          type: [number, 'null']
+        custom_fasting_protocol:
+          type: [string, 'null']
+
+    LabFollowupInput:
+      type: object
+      required: [milestone, due_date, ordered_markers]
+      properties:
+        milestone:
+          type: string
+          enum: [day_30, day_60, day_90, month_6, custom]
+        due_date:
+          type: string
+          format: date
+        ordered_markers:
+          type: array
+          items:
+            type: string
+        notes:
+          type: [string, 'null']
+
+    LabFollowup:
+      allOf:
+        - $ref: '#/components/schemas/LabFollowupInput'
+        - type: object
+          required: [id, member_id, clinician_id, status]
+          properties:
+            id:
+              type: string
+              format: uuid
+            member_id:
+              type: string
+              format: uuid
+            clinician_id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [scheduled, completed, overdue]
+
+    AdminUserUpsertInput:
+      type: object
+      required: [email, full_name, role]
+      properties:
+        id:
+          type: [string, 'null']
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        phone:
+          type: [string, 'null']
+        role:
+          $ref: '#/components/schemas/Role'
+        password:
+          type: [string, 'null']
+
+    PlatformOverview:
+      type: object
+      required: [total_members, pending_approvals, active_members, urgent_triage_open, reports_pending_review]
+      properties:
+        total_members:
+          type: integer
+        pending_approvals:
+          type: integer
+        active_members:
+          type: integer
+        urgent_triage_open:
+          type: integer
+        reports_pending_review:
+          type: integer
+
+    AuditLogEntry:
+      type: object
+      required: [id, action_id, target_type, decision, request_id, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: [string, 'null']
+          format: uuid
+        actor_role:
+          type: [string, 'null']
+        action_id:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: [string, 'null']
+          format: uuid
+        decision:
+          type: string
+          enum: [allow, deny]
+        request_id:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+
+    AiProviderConfigInput:
+      type: object
+      required: [provider_id, workload_scope, model_name, is_enabled]
+      properties:
+        provider_id:
+          $ref: '#/components/schemas/AiProviderId'
+        workload_scope:
+          $ref: '#/components/schemas/AiWorkloadScope'
+        model_name:
+          type: string
+        base_url:
+          type: [string, 'null']
+        api_key:
+          type: [string, 'null']
+        zero_retention_verified:
+          type: boolean
+          default: true
+        is_enabled:
+          type: boolean
+
+    AiProviderConfig:
+      type: object
+      required: [id, provider_id, workload_scope, model_name, has_api_key, zero_retention_verified, is_enabled, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider_id:
+          $ref: '#/components/schemas/AiProviderId'
+        workload_scope:
+          $ref: '#/components/schemas/AiWorkloadScope'
+        model_name:
+          type: string
+        base_url:
+          type: [string, 'null']
+        has_api_key:
+          type: boolean
+        zero_retention_verified:
+          type: boolean
+        is_enabled:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+
+    AiProviderTestResult:
+      type: object
+      required: [config_id, ok, latency_ms, message]
+      properties:
+        config_id:
+          type: string
+          format: uuid
+        ok:
+          type: boolean
+        latency_ms:
+          type: integer
+        message:
+          type: string
+
+    PrivacyRequest:
+      type: object
+      required: [id, user_id, request_type, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        request_type:
+          type: string
+          enum: [data_export, account_deletion]
+        status:
+          type: string
+          enum: [queued, processing, completed, failed]
+        export_object_key:
+          type: [string, 'null']
+        download_url:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time

@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@afyattude/api-client": ["../../packages/api-client/src/index.ts"],
+      "@afyattude/clinical-math": ["../../packages/clinical-math/src/index.ts"],
+      "@afyattude/shared-types": ["../../packages/shared-types/src/index.ts"],
+      "@afyattude/ui-tokens": ["../../packages/ui-tokens/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist", ".expo"]
+}

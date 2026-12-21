@@ -1,0 +1,32 @@
+{
+  "name": "afyattude-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=9.15.0"
+  },
+  "scripts": {
+    "codegen": "pnpm codegen:ts && pnpm codegen:schemas",
+    "codegen:ts": "openapi-typescript contracts/openapi/core.yaml -o packages/shared-types/src/core.d.ts && openapi-typescript contracts/openapi/nutrition.yaml -o packages/shared-types/src/nutrition.d.ts && openapi-typescript contracts/openapi/ai.yaml -o packages/shared-types/src/ai.d.ts",
+    "codegen:schemas": "tsx infra/scripts/validate-event-schemas.ts",
+    "parity:audit": "tsx infra/scripts/parity-audit.ts",
+    "ui:opacity-audit": "tsx infra/scripts/ui-opacity-audit.ts",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test && vitest run infra/scripts",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "openapi-typescript": "^7.4.4",
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

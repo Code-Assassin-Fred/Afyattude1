@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Afyattude",
+    "slug": "afyattude",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "afyattude",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "backgroundColor": "#FAF7F2",
+    "primaryColor": "#144D36",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.afyattude.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Afyattude uses the camera to scan packaged food barcodes and capture meal photos for Snap & Verify logging."
+      }
+    },
+    "android": {
+      "package": "org.afyattude.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#144D36"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Afyattude to access your camera to scan food barcodes and snap meal photos."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "afyattude-mobile-production"
+      }
+    }
+  }
+}

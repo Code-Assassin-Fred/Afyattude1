@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://afyattude.org/schemas/events/member.onboarded.schema.json",
+  "title": "MemberOnboardedEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "occurred_at", "tenant_id", "actor_id", "trace_id", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "type": "string", "const": "member.onboarded" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "tenant_id": { "type": "string", "format": "uuid" },
+    "actor_id": { "type": "string", "format": "uuid" },
+    "trace_id": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["member_id", "enrollment_status", "selected_track_code", "highest_risk_count"],
+      "properties": {
+        "member_id": { "type": "string", "format": "uuid" },
+        "enrollment_status": { "type": "string", "const": "pending_clinician_approval" },
+        "selected_track_code": { "type": "string", "enum": ["liberal", "moderate", "strict"] },
+        "highest_risk_count": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "fertility_module_enabled": { "type": "boolean" }
+      }
+    }
+  }
+}

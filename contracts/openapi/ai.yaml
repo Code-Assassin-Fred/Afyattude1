@@ -1,0 +1,712 @@
+openapi: 3.1.0
+info:
+  title: Afyattude AI & Clinical Safety API
+  version: 1.0.0
+  description: >
+    Human-verified AI endpoints: AI Triage Assistant (deterministic red-flag screener +
+    mandatory clinician review gate), AI Coaching Copilot, Curated Progress Reports
+    (deterministic metrics + AI narrative held for clinician release), and Snap & Verify
+    multimodal food photo & English/Swahili text parsing.
+servers:
+  - url: http://localhost:4000
+    description: Local Core Platform Proxy
+  - url: http://localhost:8000
+    description: Local Python AI Service
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Triage
+  - name: CoachingCopilot
+  - name: ProgressReports
+  - name: SnapVerify
+
+paths:
+  /v1/ai/triage/requests:
+    post:
+      tags: [Triage]
+      operationId: triageSubmitRequest
+      summary: Submit symptom triage request; runs deterministic red-flag screener and queues AI draft for clinician review
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriageSubmitInput'
+      responses:
+        '201':
+          description: Triage request accepted; AI draft remains hidden until clinician review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TriageMemberView'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/ai/triage/my-requests:
+    get:
+      tags: [Triage]
+      operationId: triageListMy
+      summary: List member's triage requests (never exposes unconfirmed AI draft)
+      responses:
+        '200':
+          description: Member triage requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TriageMemberView'
+
+  /v1/ai/triage/clinician-inbox:
+    get:
+      tags: [Triage]
+      operationId: triageClinicianInbox
+      summary: List pending and urgent triage requests with AI drafts for clinician review
+      responses:
+        '200':
+          description: Clinician triage inbox
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TriageClinicianView'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/triage/requests/{triage_id}/review:
+    post:
+      tags: [Triage]
+      operationId: triageClinicianReview
+      summary: Clinician confirms, edits & confirms, or rejects an AI triage draft
+      parameters:
+        - name: triage_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriageClinicianReviewInput'
+      responses:
+        '200':
+          description: Triage reviewed and released or rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TriageClinicianView'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/ai/coaching/drafts/generate:
+    post:
+      tags: [CoachingCopilot]
+      operationId: coachDraftGenerate
+      summary: Generate an AI Coaching Copilot draft with evidence links for clinician review
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [member_id, draft_type]
+              properties:
+                member_id:
+                  type: string
+                  format: uuid
+                draft_type:
+                  type: string
+                  enum: [weekly_feedback, kenyan_meal_swap, pre_visit_summary]
+      responses:
+        '201':
+          description: Coaching draft generated in pending_review status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachingDraft'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/coaching/drafts:
+    get:
+      tags: [CoachingCopilot]
+      operationId: coachDraftList
+      summary: List AI coaching drafts awaiting clinician review or already sent
+      parameters:
+        - name: member_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Coaching drafts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CoachingDraft'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/coaching/drafts/{draft_id}/approve-send:
+    post:
+      tags: [CoachingCopilot]
+      operationId: coachDraftApproveSend
+      summary: Clinician approves or edits and sends coaching draft to member
+      parameters:
+        - name: draft_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [approve_send, discard]
+                final_sent_text:
+                  type: [string, 'null']
+      responses:
+        '200':
+          description: Coaching draft finalized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachingDraft'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/reports/generate-weekly:
+    post:
+      tags: [ProgressReports]
+      operationId: reportGenerateWeekly
+      summary: Generate weekly curated report (deterministic metrics + AI narrative) held for clinician release
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateReportInput'
+      responses:
+        '201':
+          description: Report generated in pending_clinician_review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressReport'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/reports/generate-monthly:
+    post:
+      tags: [ProgressReports]
+      operationId: reportGenerateMonthly
+      summary: Generate monthly or Day-90 curated report held for clinician release
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateReportInput'
+      responses:
+        '201':
+          description: Report generated in pending_clinician_review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressReport'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/reports/clinician-queue:
+    get:
+      tags: [ProgressReports]
+      operationId: reportClinicianQueue
+      summary: List curated progress reports awaiting clinician review
+      responses:
+        '200':
+          description: Reports awaiting clinician release
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProgressReport'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/reports/{report_id}/approve-release:
+    post:
+      tags: [ProgressReports]
+      operationId: reportClinicianApproveRelease
+      summary: Clinician approves or edits and releases curated report to member
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approved_released, rejected]
+                final_narrative:
+                  type: [string, 'null']
+      responses:
+        '200':
+          description: Report released or rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressReport'
+        '403':
+          $ref: '#/components/responses/PolicyDenied'
+
+  /v1/ai/reports/my-released:
+    get:
+      tags: [ProgressReports]
+      operationId: reportListMyReleased
+      summary: List clinician-released progress reports for authenticated member
+      responses:
+        '200':
+          description: Released member reports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProgressReport'
+
+  /v1/ai/snap-verify/presign-upload:
+    post:
+      tags: [SnapVerify]
+      operationId: snapVerifyPresignUpload
+      summary: Create pre-signed upload URL (S3 or local adapter) for meal photo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content_type, byte_size]
+              properties:
+                content_type:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+                byte_size:
+                  type: integer
+                  maximum: 8388608
+      responses:
+        '201':
+          description: Pre-signed upload details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object_key, upload_url]
+                properties:
+                  object_key:
+                    type: string
+                  upload_url:
+                    type: string
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/ai/snap-verify/analyze-meal:
+    post:
+      tags: [SnapVerify]
+      operationId: snapVerifyAnalyzeMeal
+      summary: Analyze meal photo via VLM, ground items to KFCT/USDA/OFF, and return editable candidates + up to 2 clarifying quick-taps
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [object_key]
+              properties:
+                object_key:
+                  type: string
+                caption:
+                  type: [string, 'null']
+      responses:
+        '200':
+          description: Editable grounded meal candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapVerifyResult'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+  /v1/ai/snap-verify/parse-text:
+    post:
+      tags: [SnapVerify]
+      operationId: snapVerifyParseText
+      summary: Parse natural English or Swahili meal description and ground to KFCT/USDA/OFF
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  minLength: 2
+                language:
+                  type: string
+                  enum: [auto, en, sw]
+                  default: auto
+      responses:
+        '200':
+          description: Editable grounded meal candidates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapVerifyResult'
+        '403':
+          $ref: '#/components/responses/MemberPendingApproval'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+
+  responses:
+    PolicyDenied:
+      description: Policy denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    MemberPendingApproval:
+      description: Member pending clinician approval
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, trace_id]
+          properties:
+            code:
+              type: string
+              enum:
+                - policy_denied
+                - approval_required
+                - member_pending_approval
+                - validation_failed
+                - not_found
+                - conflict
+            message:
+              type: string
+            trace_id:
+              type: string
+
+    TriageSubmitInput:
+      type: object
+      required: [symptoms_text]
+      properties:
+        symptoms_text:
+          type: string
+          minLength: 3
+        structured_vitals:
+          type: object
+          properties:
+            fasting_glucose_mmol:
+              type: [number, 'null']
+            systolic_bp:
+              type: [integer, 'null']
+            diastolic_bp:
+              type: [integer, 'null']
+            temperature_c:
+              type: [number, 'null']
+
+    TriageMemberView:
+      type: object
+      required: [id, member_id, is_urgent_red_flag, red_flag_reasons, clinician_status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        symptoms_text:
+          type: string
+        is_urgent_red_flag:
+          type: boolean
+        red_flag_reasons:
+          type: array
+          items:
+            type: string
+        emergency_notice:
+          type: [string, 'null']
+        clinician_status:
+          type: string
+          enum: [pending_clinician_review, confirmed, edited_confirmed, rejected]
+        final_member_response:
+          type: [string, 'null']
+        final_prescription_note:
+          type: [string, 'null']
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    TriageClinicianView:
+      allOf:
+        - $ref: '#/components/schemas/TriageMemberView'
+        - type: object
+          properties:
+            structured_vitals:
+              type: object
+              additionalProperties: true
+            ai_draft_assessment:
+              type: [string, 'null']
+            ai_draft_recommendations:
+              type: [string, 'null']
+            ai_draft_proposed_prescription:
+              type: [string, 'null']
+            ai_model_id:
+              type: [string, 'null']
+            clinician_internal_notes:
+              type: [string, 'null']
+
+    TriageClinicianReviewInput:
+      type: object
+      required: [clinician_status]
+      properties:
+        clinician_status:
+          type: string
+          enum: [confirmed, edited_confirmed, rejected]
+        final_member_response:
+          type: [string, 'null']
+        final_prescription_note:
+          type: [string, 'null']
+        clinician_internal_notes:
+          type: [string, 'null']
+
+    CoachingDraft:
+      type: object
+      required: [id, member_id, draft_type, evidence_refs, ai_draft_text, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        draft_type:
+          type: string
+          enum: [weekly_feedback, kenyan_meal_swap, pre_visit_summary]
+        evidence_refs:
+          type: array
+          items:
+            type: object
+            properties:
+              log_id:
+                type: string
+              date:
+                type: string
+              metric:
+                type: string
+        ai_draft_text:
+          type: string
+        status:
+          type: string
+          enum: [pending_review, approved_sent, discarded]
+        final_sent_text:
+          type: [string, 'null']
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    GenerateReportInput:
+      type: object
+      required: [member_id, period_start, period_end]
+      properties:
+        member_id:
+          type: string
+          format: uuid
+        report_period:
+          type: string
+          enum: [weekly, monthly, day_90, month_6]
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+
+    ProgressReport:
+      type: object
+      required: [id, member_id, report_period, period_start, period_end, computed_metrics, review_status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        member_id:
+          type: string
+          format: uuid
+        report_period:
+          type: string
+          enum: [weekly, monthly, day_90, month_6]
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        computed_metrics:
+          type: object
+          additionalProperties: true
+        ai_narrative_draft:
+          type: [string, 'null']
+        review_status:
+          type: string
+          enum: [pending_clinician_review, approved_released, rejected]
+        final_narrative:
+          type: [string, 'null']
+        pdf_object_key:
+          type: [string, 'null']
+        released_to_member_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    SnapVerifyCandidate:
+      type: object
+      required: [food_id, food_name, estimated_grams, confidence]
+      properties:
+        food_id:
+          type: string
+          format: uuid
+        food_name:
+          type: string
+        household_qty_label:
+          type: [string, 'null']
+        estimated_grams:
+          type: number
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    SnapVerifyClarifyingPrompt:
+      type: object
+      required: [id, question, options]
+      properties:
+        id:
+          type: string
+        question:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+
+    SnapVerifyResult:
+      type: object
+      required: [candidates, clarifying_prompts]
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/SnapVerifyCandidate'
+        clarifying_prompts:
+          type: array
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/SnapVerifyClarifyingPrompt'

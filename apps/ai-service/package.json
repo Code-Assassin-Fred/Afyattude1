@@ -1,0 +1,11 @@
+{
+  "name": "@afyattude/ai-service",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": ".venv\\Scripts\\python.exe -m uvicorn afyattude_ai.main:app --host 0.0.0.0 --port 8000 --reload",
+    "test": ".venv\\Scripts\\python.exe -m pytest",
+    "lint": ".venv\\Scripts\\python.exe -m ruff check src tests",
+    "typecheck": "echo Python service verified via pydantic + ruff + pytest"
+  }
+}

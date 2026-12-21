@@ -1,0 +1,36 @@
+# Dependencies & package managers
+node_modules/
+.pnpm-store/
+
+# Build & tool caches
+.next/
+dist/
+build/
+.turbo/
+.expo/
+*.tsbuildinfo
+
+# Local non-Docker dev data & storage
+.local-storage/
+.pglite-data/
+
+# Python / AI service
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Logs & environment files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.env
+.env.local
+.env.*.local
+
+# Test coverage & OS artifacts
+coverage/
+.DS_Store
+Thumbs.db
