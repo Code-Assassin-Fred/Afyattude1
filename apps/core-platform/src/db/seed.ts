@@ -435,8 +435,8 @@ export async function seedDatabase(
       );
     }
 
-    // 7. Demo Users (Password123!)
-    const passwordHash = await cryptoAuth.hashPassword('Password123!');
+    // 7. Demo Users
+    const passwordHash = await cryptoAuth.hashPassword('AfyattudeDemo123!');
     const demoUsers = [
       {
         key: 'admin',
@@ -447,38 +447,17 @@ export async function seedDatabase(
       },
       {
         key: 'clinician',
-        email: 'dr.joseph@afyattude.org',
-        fullName: 'Dr. Joseph Kariuki',
+        email: 'dr.wanjiku@afyattude.org',
+        fullName: 'Dr. Wanjiku',
         role: 'clinician',
         phone: '+254700000002',
       },
       {
-        key: 'coach',
-        email: 'coach@afyattude.org',
-        fullName: 'Coach Amina Ochieng',
-        role: 'coach',
-        phone: '+254700000003',
-      },
-      {
-        key: 'mwangi',
-        email: 'mwangi@afyattude.org',
-        fullName: 'Mwangi Kamau',
+        key: 'member',
+        email: 'amina.member@afyattude.org',
+        fullName: 'Amina Member',
         role: 'member',
         phone: '+254711000101',
-      },
-      {
-        key: 'grace',
-        email: 'grace@afyattude.org',
-        fullName: 'Grace Wanjiku',
-        role: 'member',
-        phone: '+254711000102',
-      },
-      {
-        key: 'pending',
-        email: 'pending@afyattude.org',
-        fullName: 'Pending Member',
-        role: 'member',
-        phone: '+254711000103',
       },
     ] as const;
 
@@ -501,9 +480,7 @@ export async function seedDatabase(
 
     const clinicianId = userIds.get('clinician')!;
     const adminId = userIds.get('admin')!;
-    const mwangiId = userIds.get('mwangi')!;
-    const graceId = userIds.get('grace')!;
-    const pendingId = userIds.get('pending')!;
+    const memberId = userIds.get('member')!;
 
     const todayStr = new Date().toISOString().slice(0, 10);
     const day90Str = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
@@ -517,60 +494,32 @@ export async function seedDatabase(
         fertility_module_enabled, weekly_smart_goals, approved_by, approved_at
       ) VALUES (
         $1, $2, $3, 'approved_active',
-        $4::date, $5::date, 38, 'male',
-        175, 88, 99, 'moderate',
-        false, '["Walk 20 min after dinner", "Hit <50g net carbs"]'::jsonb, $3, now()
-      )
-      ON CONFLICT (user_id) DO NOTHING`,
-      [mwangiId, tenantId, clinicianId, todayStr, day90Str],
-    );
-
-    await exec.query(
-      `INSERT INTO clinical.member_profiles (
-        user_id, tenant_id, assigned_clinician_id, enrollment_status,
-        program_start_date, day_90_unlock_date, age, biological_sex,
-        height_cm, baseline_weight_kg, baseline_waist_cm, selected_track_code,
-        fertility_module_enabled, weekly_smart_goals, approved_by, approved_at
-      ) VALUES (
-        $1, $2, $3, 'approved_active',
-        $4::date, $5::date, 35, 'female',
+        $4::date, $5::date, 38, 'female',
         164, 74, 86, 'moderate',
         true, '["Cook sukuma wiki with dinner", "16:8 fasting 5 days/week"]'::jsonb, $3, now()
       )
       ON CONFLICT (user_id) DO NOTHING`,
-      [graceId, tenantId, clinicianId, todayStr, day90Str],
+      [memberId, tenantId, clinicianId, todayStr, day90Str],
     );
 
-    await exec.query(
-      `INSERT INTO clinical.member_profiles (
-        user_id, tenant_id, enrollment_status, age, biological_sex,
-        height_cm, baseline_weight_kg, baseline_waist_cm, selected_track_code,
-        weekly_smart_goals
-      ) VALUES (
-        $1, $2, 'pending_clinician_approval', 42, 'female',
-        166, 82, 93, 'moderate', '["Log fasting glucose daily"]'::jsonb
-      )
-      ON CONFLICT (user_id) DO NOTHING`,
-      [pendingId, tenantId],
-    );
-
-    // Active Family Household for Mwangi & Grace
+    // Active Family Household for the demo member
     const householdId = deterministicUuid('household', `${tenantId}:kamau-family`);
     await exec.query(
       `INSERT INTO nutrition.households (id, tenant_id, name, invite_code, created_by)
-       VALUES ($1, $2, 'Kamau Family Kitchen', 'KAMAU2026', $3)
-       ON CONFLICT (invite_code) DO NOTHING`,
-      [householdId, tenantId, mwangiId],
+       VALUES ($1, $2, 'Amina Family Kitchen', 'AMINA2026', $3)
+       ON CONFLICT (id) DO UPDATE
+       SET name = EXCLUDED.name, invite_code = EXCLUDED.invite_code, created_by = EXCLUDED.created_by`,
+      [householdId, tenantId, memberId],
     );
     const hhRes = await exec.query<{ id: string }>(
-      "SELECT id FROM nutrition.households WHERE invite_code = 'KAMAU2026'",
+      "SELECT id FROM nutrition.households WHERE invite_code = 'AMINA2026'",
     );
     const resolvedHouseholdId = hhRes.rows[0]!.id;
     await exec.query(
       `INSERT INTO nutrition.household_members (household_id, user_id, role, share_saved_meals, share_weekly_schedule)
-       VALUES ($1, $2, 'creator', true, true), ($1, $3, 'member', true, true)
+       VALUES ($1, $2, 'owner', true, true)
        ON CONFLICT (household_id, user_id) DO NOTHING`,
-      [resolvedHouseholdId, mwangiId, graceId],
+      [resolvedHouseholdId, memberId],
     );
 
     // 8. Admin Saved Meals & 3 Admin Meal Plan Templates (liberal, moderate, strict, Mon-Sun)

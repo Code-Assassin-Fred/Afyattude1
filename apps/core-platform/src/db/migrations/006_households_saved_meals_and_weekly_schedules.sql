@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS nutrition.households (
 CREATE TABLE IF NOT EXISTS nutrition.household_members (
   household_id UUID NOT NULL REFERENCES nutrition.households(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES identity.users(id) ON DELETE CASCADE,
-  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('creator', 'member')),
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'member')),
   share_saved_meals BOOLEAN NOT NULL DEFAULT true,
   share_weekly_schedule BOOLEAN NOT NULL DEFAULT true,
   joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
