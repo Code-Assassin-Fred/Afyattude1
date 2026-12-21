@@ -18,6 +18,7 @@ export interface OpacityViolation {
 
 export interface OpacityAuditResult {
   scannedFiles: number;
+  scannedPaths: string[];
   violations: OpacityViolation[];
 }
 
@@ -130,11 +131,13 @@ export function runOpacityAudit(options?: {
   const repoRoot = options?.repoRoot ?? REPO_ROOT;
   const scanDirs = options?.scanDirs ?? [
     path.join(repoRoot, 'apps', 'web', 'src'),
+    path.join(repoRoot, 'apps', 'website', 'src'),
     path.join(repoRoot, 'apps', 'mobile', 'src'),
     path.join(repoRoot, 'packages', 'ui-tokens', 'src'),
   ];
 
   let scannedFiles = 0;
+  const scannedPaths: string[] = [];
   const violations: OpacityViolation[] = [];
 
   for (const dir of scanDirs) {
@@ -143,11 +146,12 @@ export function runOpacityAudit(options?: {
       scannedFiles += 1;
       const content = fs.readFileSync(file, 'utf8');
       const relPath = path.relative(repoRoot, file) || file;
+      scannedPaths.push(relPath.replace(/\\/g, '/'));
       violations.push(...scanContentForOpacityViolations(content, relPath));
     }
   }
 
-  return { scannedFiles, violations };
+  return { scannedFiles, scannedPaths, violations };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {

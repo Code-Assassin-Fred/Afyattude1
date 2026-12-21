@@ -1,0 +1,41 @@
+name: Afyattude CI
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+    branches: [develop, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+      - run: pnpm codegen
+      - run: git diff --exit-code
+      - run: pnpm parity:audit
+      - run: pnpm ui:opacity-audit
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: python -m venv apps/ai-service/.venv
+      - run: apps/ai-service/.venv/bin/python -m pip install -e "apps/ai-service[dev]"
+      - run: apps/ai-service/.venv/bin/python -m pytest
+      - run: apps/ai-service/.venv/bin/python -m ruff check src tests
+        working-directory: apps/ai-service

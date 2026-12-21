@@ -37,10 +37,12 @@ describe('ui-opacity-audit', () => {
     expect(violations).toEqual([]);
   });
 
-  it('passes across packages/ui-tokens/src in the repository', () => {
+  it('scans the website and token sources in the repository', () => {
     const result = runOpacityAudit();
     expect(result.scannedFiles).toBeGreaterThanOrEqual(1);
     expect(result.violations).toEqual([]);
+    expect(result.scannedPaths.some((file) => file.startsWith('apps/website/src/'))).toBe(true);
+    expect(result.scannedPaths.some((file) => file.startsWith('packages/ui-tokens/src/'))).toBe(true);
   });
 });
 
