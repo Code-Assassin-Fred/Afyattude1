@@ -1,14 +1,6 @@
 import { AfyattudeApiError, type AfyattudeApiClient } from '@afyattude/api-client';
-import type { ActionId, ErrorCode } from '@afyattude/shared-types';
+import type { ActionId } from '@afyattude/shared-types';
 import type { OfflineStore, PendingMutationRow } from './sqlite-store';
-
-const PERMANENT_ERROR_CODES: ReadonlySet<ErrorCode> = new Set([
-  'validation_failed',
-  'policy_denied',
-  'member_pending_approval',
-  'not_found',
-  'conflict',
-]);
 
 export interface DroppedMutationInfo {
   id: number;
@@ -18,22 +10,27 @@ export interface DroppedMutationInfo {
   message: string;
 }
 
+export interface SyncedMutationInfo {
+  idempotencyKey: string;
+  actionId: ActionId;
+  response: unknown;
+}
+
 export interface SyncDrainResult {
   attempted: number;
   succeeded: number;
   droppedPermanent: DroppedMutationInfo[];
   retryableFailed: number;
   remainingPending: number;
+  syncedMutations: SyncedMutationInfo[];
 }
 
 export function isPermanentMutationError(err: unknown): boolean {
   if (!(err instanceof AfyattudeApiError)) {
     return false;
   }
-  if (PERMANENT_ERROR_CODES.has(err.code)) {
-    return true;
-  }
-  // Treat 4xx client errors (except 408 Request Timeout and 429 Rate Limit) as permanent.
+  // Only a completed client error can be discarded. Server failures stay retryable
+  // even when their error envelope reuses a validation or policy error code.
   return err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
 }
 
@@ -63,6 +60,7 @@ export class SyncWorker {
     let succeeded = 0;
     let retryableFailed = 0;
     const droppedPermanent: DroppedMutationInfo[] = [];
+    const syncedMutations: SyncedMutationInfo[] = [];
 
     for (const row of queue) {
       attempted += 1;
@@ -72,24 +70,23 @@ export class SyncWorker {
       try {
         parsedPayload = JSON.parse(row.payload_json) as Record<string, unknown>;
       } catch {
-        // Malformed local payload is permanently unrecoverable; remove it so it doesn't poison FIFO head.
-        await this.store.removeMutation(row.id);
-        droppedPermanent.push({
-          id: row.id,
-          idempotencyKey: row.idempotency_key,
-          actionId: row.action_id,
-          code: 'validation_failed',
-          message: 'Corrupted offline payload JSON',
-        });
-        continue;
+        // Never discard a mutation without a successful response or a permanent 4xx.
+        await this.store.markMutationRetryableFailure(row.id, 'Corrupted offline payload JSON');
+        retryableFailed += 1;
+        break;
       }
 
       try {
-        await this.apiClient.executeAction(row.object_type, row.action, parsedPayload, {
+        const response = await this.apiClient.executeAction(row.object_type, row.action, parsedPayload, {
           idempotencyKey: row.idempotency_key,
         });
         await this.store.removeMutation(row.id);
         succeeded += 1;
+        syncedMutations.push({
+          idempotencyKey: row.idempotency_key,
+          actionId: row.action_id,
+          response,
+        });
       } catch (err) {
         if (isPermanentMutationError(err)) {
           const apiErr = err as AfyattudeApiError;
@@ -119,6 +116,7 @@ export class SyncWorker {
       droppedPermanent,
       retryableFailed,
       remainingPending,
+      syncedMutations,
     };
   }
 
@@ -131,7 +129,12 @@ export class SyncWorker {
     actionId: ActionId;
     payload: Record<string, unknown>;
     idempotencyKey?: string;
-  }): Promise<{ mode: 'synced' | 'queued'; row?: PendingMutationRow }> {
+  }): Promise<{
+    mode: 'synced' | 'queued';
+    row?: PendingMutationRow;
+    response?: unknown;
+    idempotencyKey: string;
+  }> {
     const queuedRow = await this.store.enqueueMutation({
       actionId: input.actionId,
       payload: input.payload,
@@ -139,7 +142,11 @@ export class SyncWorker {
     });
 
     if (!input.isOnline) {
-      return { mode: 'queued', row: queuedRow };
+      return {
+        mode: 'queued',
+        row: queuedRow,
+        idempotencyKey: queuedRow.idempotency_key,
+      };
     }
 
     const drainResult = await this.drainQueue();
@@ -153,9 +160,19 @@ export class SyncWorker {
     }
 
     if (drainResult.retryableFailed > 0 || drainResult.remainingPending > 0) {
-      return { mode: 'queued', row: queuedRow };
+      return {
+        mode: 'queued',
+        row: queuedRow,
+        idempotencyKey: queuedRow.idempotency_key,
+      };
     }
 
-    return { mode: 'synced' };
+    return {
+      mode: 'synced',
+      idempotencyKey: queuedRow.idempotency_key,
+      response: drainResult.syncedMutations.find(
+        (item) => item.idempotencyKey === queuedRow.idempotency_key,
+      )?.response,
+    };
   }
 }

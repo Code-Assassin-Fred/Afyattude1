@@ -68,21 +68,21 @@ export default function RegisterScreen() {
 
   return (
     <ScreenContainer>
-      {errorMsg ? <StatusBanner title="Registration Error" message={errorMsg} tone="danger" /> : null}
+      {errorMsg ? <StatusBanner title="Registration error" message={errorMsg} tone="danger" /> : null}
 
       <Card>
         <SectionTitle
-          title="Member Account Details"
+          title="Member account details"
           subtitle="Kenya-first metabolic wellness enrollment"
         />
         <TextField
-          label="Full Name"
+          label="Full name"
           value={fullName}
           onChangeText={setFullName}
-          placeholder="Amina Wanjiku"
+          placeholder="Member name"
         />
         <TextField
-          label="Email Address"
+          label="Email address"
           value={email}
           onChangeText={setEmail}
           placeholder="amina@example.co.ke"
@@ -90,7 +90,7 @@ export default function RegisterScreen() {
           autoCapitalize="none"
         />
         <TextField
-          label="Phone Number (optional)"
+          label="Phone number (optional)"
           value={phone}
           onChangeText={setPhone}
           placeholder="+254712345678"
@@ -109,7 +109,7 @@ export default function RegisterScreen() {
 
       <Card>
         <SectionTitle
-          title="Kenya Data Protection Act (2019) Consents"
+          title="Kenya Data Protection Act (2019) consents"
           subtitle="Explicit consent recorded immutably with policy version 2025.1"
         />
         <View style={styles.switchRow}>
@@ -169,7 +169,7 @@ export default function RegisterScreen() {
           onPress={() => router.replace('/(auth)/login')}
           variant="secondary"
         />
-        <NavButton label="Back to Login" onPress={() => router.replace('/(auth)/login')} />
+        <NavButton label="Back to login" onPress={() => router.replace('/(auth)/login')} />
       </Card>
     </ScreenContainer>
   );

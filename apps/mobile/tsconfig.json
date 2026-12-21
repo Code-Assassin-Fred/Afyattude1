@@ -10,6 +10,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
       "@afyattude/api-client": ["../../packages/api-client/src/index.ts"],
       "@afyattude/clinical-math": ["../../packages/clinical-math/src/index.ts"],
       "@afyattude/shared-types": ["../../packages/shared-types/src/index.ts"],

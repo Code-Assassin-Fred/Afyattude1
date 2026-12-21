@@ -79,17 +79,17 @@ export default function LoginScreen() {
         </Text>
       </View>
 
-      {errorMsg ? <StatusBanner title="Sign-in Notice" message={errorMsg} tone="danger" /> : null}
-      {infoMsg ? <StatusBanner title="Recovery Update" message={infoMsg} tone="info" /> : null}
+      {errorMsg ? <StatusBanner title="Sign-in notice" message={errorMsg} tone="danger" /> : null}
+      {infoMsg ? <StatusBanner title="Recovery update" message={infoMsg} tone="info" /> : null}
 
       {!resetMode ? (
         <Card>
           <SectionTitle
-            title="Member Sign In"
+            title="Member sign in"
             subtitle="Sign in with your Afyattude email and password"
           />
           <TextField
-            label="Email Address"
+            label="Email address"
             value={email}
             onChangeText={setEmail}
             placeholder="amina@example.co.ke"
@@ -106,12 +106,12 @@ export default function LoginScreen() {
           />
           <ActionButton
             actionId="auth.login"
-            label="Sign In"
+            label="Sign in"
             onPress={handleLogin}
             loading={loading}
           />
           <NavButton
-            label="Forgot Password?"
+            label="Forgot password?"
             onPress={() => setResetMode(true)}
             variant="secondary"
           />
@@ -119,11 +119,11 @@ export default function LoginScreen() {
       ) : (
         <Card>
           <SectionTitle
-            title="Password Recovery"
+            title="Password recovery"
             subtitle="Request a one-time token or enter your reset token"
           />
           <TextField
-            label="Email Address"
+            label="Email address"
             value={email}
             onChangeText={setEmail}
             placeholder="amina@example.co.ke"
@@ -132,20 +132,20 @@ export default function LoginScreen() {
           />
           <ActionButton
             actionId="auth.request_password_reset"
-            label="Send Recovery Token"
+            label="Send recovery token"
             onPress={handleRequestReset}
             variant="accent"
             loading={loading}
           />
           <TextField
-            label="Recovery Token"
+            label="Recovery token"
             value={resetToken}
             onChangeText={setResetToken}
             placeholder="Paste token from email"
             autoCapitalize="none"
           />
           <TextField
-            label="New Password (8+ chars)"
+            label="New password (8+ chars)"
             value={newPassword}
             onChangeText={setNewPassword}
             placeholder="New secure password"
@@ -154,12 +154,12 @@ export default function LoginScreen() {
           />
           <ActionButton
             actionId="auth.reset_password"
-            label="Confirm New Password"
+            label="Confirm new password"
             onPress={handleCompleteReset}
             loading={loading}
           />
           <NavButton
-            label="Back to Sign In"
+            label="Back to sign in"
             onPress={() => setResetMode(false)}
             variant="secondary"
           />
@@ -172,7 +172,7 @@ export default function LoginScreen() {
           subtitle="Register your account, record Kenya DPA consent, and submit your baseline scorecard"
         />
         <NavButton
-          label="Create Member Account"
+          label="Create member account"
           onPress={() => router.push('/(auth)/register')}
           variant="secondary"
         />

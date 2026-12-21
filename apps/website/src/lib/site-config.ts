@@ -1,7 +1,6 @@
 /**
  * Public website configuration. Every outbound link and contact detail is read
- * from the environment at call time (so tests and deployments can override it)
- * with a safe production default.
+ * from the environment at call time. Release URLs stay unset until verified.
  *
  * NEXT_PUBLIC_* values are inlined by Next.js at build time.
  */
@@ -9,8 +8,8 @@
 export const DEFAULTS = {
   siteUrl: 'https://afyattude.org',
   appUrl: 'https://app.afyattude.org',
-  apkUrl: 'https://downloads.afyattude.org/android/afyattude-latest.apk',
-  playStoreUrl: 'https://play.google.com/store/apps/details?id=org.afyattude.app',
+  apkUrl: '',
+  playStoreUrl: '',
   // TODO(client): replace placeholders with confirmed clinic details from Afya Watch Institute.
   clinicName: 'Afya Watch Institute',
   clinicAddress: 'Clinic address to be confirmed, Nairobi, Kenya',
@@ -35,18 +34,35 @@ export function getAppUrl(): string {
   return stripTrailingSlash(readEnv(process.env.NEXT_PUBLIC_APP_URL, DEFAULTS.appUrl));
 }
 
-export function getApkUrl(): string {
-  return readEnv(process.env.NEXT_PUBLIC_APK_URL, DEFAULTS.apkUrl);
+export function getApkUrl(): string | null {
+  const value = process.env.NEXT_PUBLIC_APK_URL?.trim();
+  return value || null;
 }
 
-export function getPlayStoreUrl(): string {
-  return readEnv(process.env.NEXT_PUBLIC_PLAY_STORE_URL, DEFAULTS.playStoreUrl);
+export function getPlayStoreUrl(): string | null {
+  const value = process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim();
+  return value || null;
 }
 
 /** Returns the published SHA-256 of the current APK, or null when not yet published. */
 export function getApkSha256(): string | null {
   const value = process.env.NEXT_PUBLIC_APK_SHA256?.trim().toLowerCase();
   return value && /^[a-f0-9]{64}$/.test(value) ? value : null;
+}
+
+/** An APK is publishable only when its configured URL and checksum are both present. */
+export function getPublishedApk(): { url: string; sha256: string } | null {
+  const url = getApkUrl();
+  const sha256 = getApkSha256();
+  if (!url || !sha256) return null;
+
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return null;
+  } catch {
+    return null;
+  }
+  return { url, sha256 };
 }
 
 export interface ClinicContact {

@@ -21,7 +21,7 @@ export async function POST(request: Request): Promise<Response> {
   let body: unknown;
   try {
     const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) {
+    if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) {
       return Response.json({ error: 'payload_too_large' }, { status: 413 });
     }
     body = JSON.parse(text);

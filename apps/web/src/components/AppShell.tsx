@@ -43,7 +43,7 @@ const DEFAULT_NAV: NavItem[] = [
   { href: '/onboarding', label: 'Onboarding & Scorecard', icon: 'onboarding' },
   { href: '/member', label: 'Member Workspace', icon: 'member' },
   { href: '/clinician', label: 'Clinician Console', icon: 'clinician' },
-  { href: '/admin', label: 'Admin Console', icon: 'admin' },
+  { href: '/admin', label: 'Admin console', icon: 'admin' },
 ];
 
 function renderNavIcon(icon: NavItem['icon']) {
@@ -200,7 +200,7 @@ export function AppShell({
                 <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#DFD6C7]">
                   <span className="text-xs font-semibold text-[#17211C]">{userName}</span>
                   {userRole ? (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F8EAE1] text-[#9A4A1E] uppercase">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#F8EAE1] text-[#9A4A1E] uppercase">
                       {userRole}
                     </span>
                   ) : null}

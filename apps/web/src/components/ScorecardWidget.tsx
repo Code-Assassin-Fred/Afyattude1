@@ -269,7 +269,7 @@ export function ScorecardWidget({
     },
     {
       key: 'hdl',
-      title: '7. HDL Cholesterol',
+      title: '7. HDL cholesterol',
       valueDisplay: displayHdl ? `${displayHdl} ${unitLabel}` : '—',
       targetHint:
         unit === 'mmol_l'
@@ -379,12 +379,12 @@ export function ScorecardWidget({
           </label>
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-[#17211C]">
-              Fasting Glucose ({unitLabel})
+              Fasting glucose ({unitLabel})
             </span>
             <input
               type="number"
               step="0.1"
-              aria-label="Fasting Glucose"
+              aria-label="Fasting glucose"
               value={displayGlucose}
               onChange={(e) => updateUnitConvertedField('fastingGlucoseMmol', e.target.value)}
               className="w-full rounded-lg border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm text-[#17211C]"
@@ -431,12 +431,12 @@ export function ScorecardWidget({
           </label>
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-[#17211C]">
-              HDL Cholesterol ({unitLabel})
+              HDL cholesterol ({unitLabel})
             </span>
             <input
               type="number"
               step="0.1"
-              aria-label="HDL Cholesterol"
+              aria-label="HDL cholesterol"
               value={displayHdl}
               onChange={(e) => updateUnitConvertedField('hdlMmol', e.target.value)}
               className="w-full rounded-lg border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm text-[#17211C]"
@@ -465,7 +465,7 @@ export function ScorecardWidget({
               <div className="flex items-start justify-between gap-2">
                 <span className="text-xs font-bold text-[#17211C]">{item.title}</span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${style.bg} ${style.text} ${style.border}`}
+                  className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${style.bg} ${style.text} ${style.border}`}
                 >
                   {style.label}
                 </span>

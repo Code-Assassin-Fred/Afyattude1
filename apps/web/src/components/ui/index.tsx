@@ -354,7 +354,7 @@ export function Tabs<T extends string>({
           >
             {t.label}
             {t.badge !== undefined && t.badge !== 0 ? (
-              <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold leading-none text-accent-foreground">
+              <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold leading-none text-accent-foreground">
                 {t.badge}
               </span>
             ) : null}

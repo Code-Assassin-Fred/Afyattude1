@@ -272,8 +272,8 @@ export default function OnboardingScreen() {
 
   return (
     <ScreenContainer>
-      {errorMsg ? <StatusBanner title="Onboarding Error" message={errorMsg} tone="danger" /> : null}
-      {infoMsg ? <StatusBanner title="Status Update" message={infoMsg} tone="info" /> : null}
+      {errorMsg ? <StatusBanner title="Onboarding error" message={errorMsg} tone="danger" /> : null}
+      {infoMsg ? <StatusBanner title="Status update" message={infoMsg} tone="info" /> : null}
 
       <View style={styles.stepBar}>
         {(['baseline', 'scorecard', 'letter', 'awaiting'] as const).map((s, idx) => (
@@ -331,28 +331,28 @@ export default function OnboardingScreen() {
             keyboardType="decimal-pad"
           />
           <TextField
-            label="Baseline Weight (kg)"
+            label="Baseline weight (kg)"
             value={weightKg}
             onChangeText={setWeightKg}
             keyboardType="decimal-pad"
           />
           <TextField
-            label="Baseline Waist (cm)"
+            label="Baseline waist (cm)"
             value={waistCm}
             onChangeText={setWaistCm}
             keyboardType="decimal-pad"
           />
           <TextField
-            label="Medical Conditions (comma-separated)"
+            label="Medical conditions (comma-separated)"
             value={conditions}
             onChangeText={setConditions}
             placeholder="Prediabetes, Hypertension"
           />
           <TextField
-            label="Support System"
+            label="Support system"
             value={supportSystem}
             onChangeText={setSupportSystem}
-            placeholder="Spouse / Family"
+            placeholder="Spouse or family"
           />
 
           <Text style={styles.subLabel}>Preferred Afyattude Meal Track</Text>
@@ -381,7 +381,7 @@ export default function OnboardingScreen() {
           </View>
 
           <TextField
-            label="Weekly SMART Goals"
+            label="Weekly SMART goals"
             value={smartGoals}
             onChangeText={setSmartGoals}
             multiline
@@ -399,7 +399,7 @@ export default function OnboardingScreen() {
 
           <ActionButton
             actionId="onboarding.submit_baseline"
-            label="Save Baseline & Continue"
+            label="Save baseline and continue"
             onPress={handleSubmitBaseline}
             loading={loading}
           />
@@ -439,7 +439,7 @@ export default function OnboardingScreen() {
             keyboardType="decimal-pad"
           />
           <TextField
-            label="Fasting Insulin (uIU/mL)"
+            label="Fasting insulin (uIU/mL)"
             value={fastingInsulin}
             onChangeText={setFastingInsulin}
             keyboardType="decimal-pad"
@@ -482,7 +482,7 @@ export default function OnboardingScreen() {
 
           <ActionButton
             actionId="scorecard.record_baseline"
-            label="Submit 7-Marker Scorecard"
+            label="Submit 7-marker scorecard"
             onPress={handleSubmitScorecard}
             loading={loading}
           />
@@ -496,14 +496,14 @@ export default function OnboardingScreen() {
             subtitle="Locked securely in your vault until Day 90 of your Afyattude journey"
           />
           <TextField
-            label="Your Message to Day-90 Future You"
+            label="Your message to Day-90 future you"
             value={letterText}
             onChangeText={setLetterText}
             multiline
           />
           <ActionButton
             actionId="letter.lock_future_self"
-            label="Lock Letter & Submit for Clinician Review"
+            label="Lock letter and submit for clinician review"
             onPress={handleLockLetter}
             loading={loading}
           />
@@ -513,7 +513,7 @@ export default function OnboardingScreen() {
       {step === 'awaiting' ? (
         <Card elevated>
           <SectionTitle
-            title="Awaiting Clinician Approval"
+            title="Awaiting clinician approval"
             subtitle="Your safety gate protects your metabolic protocol"
           />
           <Badge
@@ -534,19 +534,19 @@ export default function OnboardingScreen() {
           />
           <ActionButton
             actionId="onboarding.submit_baseline"
-            label="Update Baseline Details"
+            label="Update baseline details"
             onPress={() => setStep('baseline')}
             variant="secondary"
           />
           <ActionButton
             actionId="auth.login"
-            label="Check Approval Status Now"
+            label="Check approval status now"
             onPress={handleCheckApprovalStatus}
             loading={loading}
           />
           <ActionButton
             actionId="auth.logout"
-            label="Sign Out"
+            label="Sign out"
             onPress={async () => {
               await logout();
               router.replace('/(auth)/login');
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.surfaceSubtle,
     borderColor: afyattudeColors.borderStrong,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 12,
     gap: 8,
   },

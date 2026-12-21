@@ -156,7 +156,7 @@ interface OfflineContextValue {
   executeOrQueueAction: (
     actionId: ActionId,
     payload: Record<string, unknown>,
-  ) => Promise<{ mode: 'synced' | 'queued' }>;
+  ) => Promise<{ mode: 'synced' | 'queued'; response?: unknown; idempotencyKey: string }>;
   syncNow: () => Promise<SyncDrainResult>;
   refreshPendingCount: () => Promise<void>;
 }
@@ -167,6 +167,13 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const storeRef = useRef<OfflineStore | null>(null);
   if (!storeRef.current) {
     storeRef.current = new OfflineStore(createInMemorySqliteAdapter());
+  }
+  const readyResolverRef = useRef<(() => void) | null>(null);
+  const readyPromiseRef = useRef<Promise<void> | null>(null);
+  if (!readyPromiseRef.current) {
+    readyPromiseRef.current = new Promise<void>((resolve) => {
+      readyResolverRef.current = resolve;
+    });
   }
   const [store, setStore] = useState<OfflineStore>(storeRef.current);
   const workerRef = useRef<SyncWorker>(new SyncWorker(storeRef.current, mobileApiClient));
@@ -182,6 +189,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   const syncNow = useCallback(async (): Promise<SyncDrainResult> => {
+    await readyPromiseRef.current;
     setIsSyncing(true);
     try {
       const result = await workerRef.current.drainQueue();
@@ -206,12 +214,14 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         if (active) {
           setPendingCount(count);
           setIsReady(true);
+          readyResolverRef.current?.();
         }
       })
       .catch(async () => {
         await storeRef.current?.init();
         if (active) {
           setIsReady(true);
+          readyResolverRef.current?.();
         }
       });
     return () => {
@@ -246,13 +256,18 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   const executeOrQueueAction = useCallback(
     async (actionId: ActionId, payload: Record<string, unknown>) => {
+      await readyPromiseRef.current;
       const result = await workerRef.current.executeOrQueue({
         isOnline,
         actionId,
         payload,
       });
       await refreshPendingCount();
-      return { mode: result.mode };
+      return {
+        mode: result.mode,
+        response: result.response,
+        idempotencyKey: result.idempotencyKey,
+      };
     },
     [isOnline, refreshPendingCount],
   );

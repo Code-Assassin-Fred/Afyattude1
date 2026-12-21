@@ -1,0 +1,53 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import HomePage from '@/app/page';
+import MethodPage from '@/app/method/page';
+import FounderPage from '@/app/founder/page';
+import HowItWorksPage from '@/app/how-it-works/page';
+import StoriesPage from '@/app/stories/page';
+import ContactPage from '@/app/contact/page';
+import DownloadPage from '@/app/download/page';
+import sitemap from '@/app/sitemap';
+import robots from '@/app/robots';
+
+describe('public website routes', () => {
+  it.each([
+    ['home', HomePage, 'A steadier path to understanding your health.'],
+    ['method', MethodPage, 'Insulin IQ: learn, track, and review together.'],
+    ['founder', FounderPage, 'A founder profile that is still being verified.'],
+    ['how it works', HowItWorksPage, 'A guided 90-day wellness journey.'],
+    ['stories', StoriesPage, 'Stories will be shared only with permission.'],
+    ['contact', ContactPage, 'Ask the Afyattude team a question.'],
+    ['download', DownloadPage, 'Choose a verified way to get the app.'],
+  ])('renders the %s page', (_name, Page, heading) => {
+    render(<Page />);
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
+  it('keeps founder and story copy visibly pending without invented credentials or testimonials', () => {
+    const { unmount } = render(<FounderPage />);
+    expect(screen.getByText(/placeholder does not verify a job title/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\b(Dr\.|Coach)\b/)).not.toBeInTheDocument();
+    unmount();
+
+    render(<StoriesPage />);
+    expect(screen.getByText(/Placeholder page/i)).toBeInTheDocument();
+    expect(screen.getByText(/No member stories, quotations, or health outcomes/i)).toBeInTheDocument();
+    expect(screen.getByText(/fictional member profiles, invented quotations, or fabricated patient results/i)).toBeInTheDocument();
+  });
+
+  it('publishes the seven content routes in sitemap and robots metadata', () => {
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://example.test');
+    expect(sitemap().map((entry) => entry.url)).toEqual([
+      'https://example.test/',
+      'https://example.test/method',
+      'https://example.test/founder',
+      'https://example.test/how-it-works',
+      'https://example.test/stories',
+      'https://example.test/contact',
+      'https://example.test/download',
+    ]);
+    expect(robots().sitemap).toBe('https://example.test/sitemap.xml');
+    vi.unstubAllEnvs();
+  });
+});

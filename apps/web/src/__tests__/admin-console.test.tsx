@@ -1,0 +1,71 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AdminConsole from '@/components/admin/AdminConsole';
+
+const mocks = vi.hoisted(() => ({ readPortalData: vi.fn(), runPortalAction: vi.fn() }));
+vi.mock('@/lib/portal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/portal')>();
+  return { ...actual, readPortalData: mocks.readPortalData, runPortalAction: mocks.runPortalAction };
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.runPortalAction.mockResolvedValue({ data: { id: 'cfg-1' } });
+  mocks.readPortalData.mockImplementation(async (path: string) => {
+    if (path.includes('platform-overview')) return { total_members: 10, pending_approvals: 2, active_members: 8, urgent_triage_open: 1, reports_pending_review: 3 };
+    if (path.includes('ai-provider-configs')) return { configs: [] };
+    return { items: [] };
+  });
+});
+
+describe('admin console', () => {
+  it('renders platform KPIs and account create, update and status controls', async () => {
+    render(<AdminConsole />);
+    expect(await screen.findByText('Platform overview')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Users' }));
+    expect(await screen.findByText('Create or update account')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save account' })).toHaveAttribute('data-action', 'admin.user_upsert');
+    expect(screen.getByRole('button', { name: 'Deactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
+    expect(screen.getByRole('button', { name: 'Reactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
+  });
+
+  it('has four independent provider slots for each of the four workloads and never asks for secrets', async () => {
+    render(<AdminConsole />);
+    fireEvent.click(screen.getByRole('tab', { name: 'AI providers' }));
+    expect(await screen.findByText('Independent AI workload settings')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-config-key]')).toHaveLength(16);
+    expect(screen.getAllByRole('button', { name: 'Save settings' })).toHaveLength(16);
+    expect(screen.getAllByLabelText('API key environment variable')).toHaveLength(16);
+    expect(screen.queryByLabelText(/API key$/i)).not.toBeInTheDocument();
+    expect(screen.getAllByDisplayValue('OPENAI_API_KEY')).toHaveLength(4);
+    expect(screen.getAllByDisplayValue('DEEPSEEK_API_KEY')).toHaveLength(4);
+    expect(screen.getAllByDisplayValue('ANTHROPIC_API_KEY')).toHaveLength(4);
+    expect(screen.getAllByDisplayValue('GOOGLE_AI_API_KEY')).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: 'Save settings' })[0]).toHaveAttribute(
+      'data-action',
+      'admin.ai_provider_config_upsert',
+    );
+  });
+
+  it('supports food records, meal templates, append-only audit and consent inspection', async () => {
+    render(<AdminConsole />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Food database' }));
+    expect(await screen.findByText('Add or update Kenyan food')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save food record' })).toHaveAttribute('data-action', 'admin.food_upsert');
+    fireEvent.click(screen.getByRole('tab', { name: 'Templates' }));
+    expect(await screen.findByRole('button', { name: 'Publish template' })).toHaveAttribute('data-action', 'admin.template_upsert');
+    fireEvent.click(screen.getByRole('tab', { name: 'Audit & consent' }));
+    expect(await screen.findByText('Append-only audit log')).toBeInTheDocument();
+    expect(await screen.findByText('Member consents')).toBeInTheDocument();
+    expect(screen.getByText('No audit records')).toBeInTheDocument();
+    expect(screen.getByText('No consent records')).toBeInTheDocument();
+  });
+
+  it('renders a retryable error state when an admin resource fails', async () => {
+    mocks.readPortalData.mockRejectedValue(new Error('backend unavailable'));
+    render(<AdminConsole />);
+    await waitFor(() => expect(screen.getByText('backend unavailable')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});

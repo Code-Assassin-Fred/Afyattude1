@@ -16,9 +16,9 @@ export const CLINICIAN_NAV: NavItem[] = [
 export function ClinicianAreaShell({ children }: { children: React.ReactNode }) {
   return (
     <StaffAreaShell
-      areaName="Clinician Workspace"
+      areaName="Clinician workspace"
       allowedRoles={CLINICIAN_ALLOWED_ROLES}
-      title="Clinician Workspace"
+      title="Clinician workspace"
       subtitle="Every AI draft is held here until a clinician confirms it."
       navItems={CLINICIAN_NAV}
     >

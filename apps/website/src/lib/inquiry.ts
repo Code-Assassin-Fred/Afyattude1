@@ -187,5 +187,14 @@ export function createLogForwarder(log: (msg: string) => void = console.info): I
 
 export function createInquiryForwarder(env: Record<string, string | undefined> = process.env): InquiryForwarder {
   const coreUrl = env.CORE_API_URL?.trim();
-  return coreUrl ? createCoreApiForwarder(coreUrl, fetch, env.WEBSITE_SERVICE_TOKEN?.trim() || undefined) : createLogForwarder();
+  if (coreUrl) return createCoreApiForwarder(coreUrl, fetch, env.WEBSITE_SERVICE_TOKEN?.trim() || undefined);
+  if (env.NODE_ENV === 'production') {
+    return {
+      kind: 'unconfigured',
+      async forward() {
+        throw new Error('Inquiry forwarding is not configured.');
+      },
+    };
+  }
+  return createLogForwarder();
 }

@@ -186,8 +186,10 @@ export function ActionButton({
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.85}
+      testID={_actionId}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={`Action: ${_actionId}`}
     >
       {loading ? (
         <ActivityIndicator size="small" color={fg} />
@@ -376,7 +378,7 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
   },
   card: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     padding: 16,
     gap: 10,
@@ -413,7 +415,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   banner: {
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     padding: 12,
     gap: 4,
@@ -428,7 +430,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   button: {
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -451,7 +453,7 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.surfaceSubtle,
     borderColor: afyattudeColors.borderStrong,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
@@ -468,7 +470,7 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.surfaceSubtle,
     borderColor: afyattudeColors.border,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },

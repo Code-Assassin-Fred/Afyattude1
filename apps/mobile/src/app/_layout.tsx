@@ -16,9 +16,9 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)/login" options={{ title: 'Sign In' }} />
-          <Stack.Screen name="(auth)/register" options={{ title: 'Create Account' }} />
-          <Stack.Screen name="(auth)/onboarding" options={{ title: 'Member Onboarding' }} />
+          <Stack.Screen name="(auth)/login" options={{ title: 'Sign in' }} />
+          <Stack.Screen name="(auth)/register" options={{ title: 'Create account' }} />
+          <Stack.Screen name="(auth)/onboarding" options={{ title: 'Member onboarding' }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
       </OfflineProvider>

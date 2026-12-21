@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: #faf7f2;
+  color: #17241d;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: #dce8df;
+  color: #0a2b1e;
+}
+
+.form-field {
+  display: block;
+  width: 100%;
+  border: 1px solid #87958c;
+  border-radius: 0.375rem;
+  background: #ffffff;
+  padding: 0.75rem;
+  color: #17241d;
+}
+
+.form-field:focus {
+  outline: 2px solid #144d36;
+  outline-offset: 2px;
+}

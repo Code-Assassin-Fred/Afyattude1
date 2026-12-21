@@ -99,7 +99,7 @@ export default function RegisterPage() {
                 minLength={2}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Amina Wanjiru"
+                placeholder="Member name"
                 className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
               />
             </label>

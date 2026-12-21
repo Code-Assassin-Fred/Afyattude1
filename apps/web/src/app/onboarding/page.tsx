@@ -263,7 +263,7 @@ export default function OnboardingPage() {
 
   return (
     <AppShell
-      title="Member Onboarding & 7-Marker Scorecard"
+      title="Member onboarding and 7-marker scorecard"
       subtitle="Step-by-step metabolic intake before clinician enrollment sign-off"
       userName={me?.user.full_name}
       userRole={me?.user.role}

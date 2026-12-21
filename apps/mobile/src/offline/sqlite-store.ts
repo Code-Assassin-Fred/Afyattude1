@@ -1,4 +1,4 @@
-import { generateUuidV4, type NutritionSchemas } from '@afyattude/api-client';
+import { generateUuidV4, type CoreSchemas, type NutritionSchemas } from '@afyattude/api-client';
 import type { ActionId } from '@afyattude/shared-types';
 import type { SQLiteBindValue } from 'expo-sqlite';
 import { splitActionId } from '../utils/parity';
@@ -57,6 +57,11 @@ CREATE TABLE IF NOT EXISTS weekly_schedule_cache (
   day_of_week INTEGER NOT NULL,
   payload_json TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS active_fasting_cache (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  payload_json TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS pending_mutations_queue (
@@ -136,6 +141,7 @@ export function createInMemorySqliteAdapter(): SQLiteAdapter {
   const foodsCache = new Map<string, StoredFoodRow>();
   const savedMealsCache = new Map<string, StoredSavedMealRow>();
   const weeklyScheduleCache = new Map<string, StoredWeeklyScheduleRow>();
+  let activeFastingCache: CoreSchemas['FastingSession'] | null = null;
   const pendingMutations: PendingMutationRow[] = [];
   let autoIncrementId = 1;
 
@@ -209,6 +215,17 @@ export function createInMemorySqliteAdapter(): SQLiteAdapter {
         return { lastInsertRowId: 0, changes: 1 };
       }
 
+      if (normalized.startsWith('INSERT OR REPLACE INTO active_fasting_cache')) {
+        activeFastingCache = JSON.parse(String(params[0])) as CoreSchemas['FastingSession'];
+        return { lastInsertRowId: 1, changes: 1 };
+      }
+
+      if (normalized.startsWith('DELETE FROM active_fasting_cache')) {
+        const changes = activeFastingCache ? 1 : 0;
+        activeFastingCache = null;
+        return { lastInsertRowId: 0, changes };
+      }
+
       if (normalized.startsWith('INSERT INTO pending_mutations_queue')) {
         const [idempotencyKey, actionId, objectType, action, payloadJson, createdAt] = params as [
           string,
@@ -278,9 +295,9 @@ export function createInMemorySqliteAdapter(): SQLiteAdapter {
 
       if (normalized.includes('FROM pending_mutations_queue')) {
         let rows = [...pendingMutations];
-        if (normalized.includes("sync_status IN ('pending', 'failed_retryable')")) {
+        if (normalized.includes("sync_status IN ('pending', 'syncing', 'failed_retryable')")) {
           rows = rows.filter(
-            (r) => r.sync_status === 'pending' || r.sync_status === 'failed_retryable',
+            r => r.sync_status === 'pending' || r.sync_status === 'syncing' || r.sync_status === 'failed_retryable',
           );
         }
         rows.sort((a, b) => {
@@ -336,6 +353,12 @@ export function createInMemorySqliteAdapter(): SQLiteAdapter {
         return match ? ({ payload_json: match.payload_json } as unknown as T) : null;
       }
 
+      if (normalized.includes('FROM active_fasting_cache')) {
+        return activeFastingCache
+          ? ({ payload_json: JSON.stringify(activeFastingCache) } as unknown as T)
+          : null;
+      }
+
       if (normalized.includes('FROM pending_mutations_queue WHERE id = ?')) {
         const id = Number(params[0]);
         const match = pendingMutations.find((r) => r.id === id);
@@ -344,7 +367,10 @@ export function createInMemorySqliteAdapter(): SQLiteAdapter {
 
       if (normalized.includes('COUNT(*) AS count FROM pending_mutations_queue')) {
         const count = pendingMutations.filter(
-          (r) => r.sync_status === 'pending' || r.sync_status === 'failed_retryable',
+          (r) =>
+            r.sync_status === 'pending' ||
+            r.sync_status === 'syncing' ||
+            r.sync_status === 'failed_retryable',
         ).length;
         return { count } as unknown as T;
       }
@@ -478,6 +504,26 @@ export class OfflineStore {
       : null;
   }
 
+  async saveActiveFasting(session: CoreSchemas['FastingSession'] | null): Promise<void> {
+    await this.ensureInit();
+    if (!session) {
+      await this.db.runAsync('DELETE FROM active_fasting_cache');
+      return;
+    }
+    await this.db.runAsync(
+      'INSERT OR REPLACE INTO active_fasting_cache (id, payload_json) VALUES (1, ?)',
+      [JSON.stringify(session)],
+    );
+  }
+
+  async getActiveFasting(): Promise<CoreSchemas['FastingSession'] | null> {
+    await this.ensureInit();
+    const row = await this.db.getFirstAsync<{ payload_json: string }>(
+      'SELECT payload_json FROM active_fasting_cache WHERE id = 1',
+    );
+    return row ? (JSON.parse(row.payload_json) as CoreSchemas['FastingSession']) : null;
+  }
+
   async markLocalPlannedSlotStatus(
     date: string,
     weeklySlotId: string,
@@ -540,7 +586,7 @@ export class OfflineStore {
     await this.ensureInit();
     return this.db.getAllAsync<PendingMutationRow>(
       `SELECT * FROM pending_mutations_queue
-       WHERE sync_status IN ('pending', 'failed_retryable')
+       WHERE sync_status IN ('pending', 'syncing', 'failed_retryable')
        ORDER BY created_at ASC, id ASC`,
     );
   }
@@ -578,7 +624,7 @@ export class OfflineStore {
   async getPendingCount(): Promise<number> {
     await this.ensureInit();
     const row = await this.db.getFirstAsync<{ count: number }>(
-      `SELECT COUNT(*) AS count FROM pending_mutations_queue WHERE sync_status IN ('pending', 'failed_retryable')`,
+      `SELECT COUNT(*) AS count FROM pending_mutations_queue WHERE sync_status IN ('pending', 'syncing', 'failed_retryable')`,
     );
     return Number(row?.count ?? 0);
   }
