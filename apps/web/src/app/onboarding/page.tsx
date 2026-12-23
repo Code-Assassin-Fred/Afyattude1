@@ -584,7 +584,7 @@ export default function OnboardingPage() {
                 onClick={handleSaveAccountAndConsents}
                 disabled={saving}
                 data-action="consent.record"
-                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
               >
                 {saving ? 'Saving...' : 'Save & continue to health onboarding'}
               </button>
@@ -719,7 +719,7 @@ export default function OnboardingPage() {
                 type="button"
                 onClick={continueFromProfile}
                 disabled={saving}
-                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
               >
                 {saving ? 'Saving...' : 'Continue'}
               </button>
@@ -810,7 +810,7 @@ export default function OnboardingPage() {
                 onClick={handleSaveBaselineAndGoals}
                 disabled={saving}
                 data-action="onboarding.submit_baseline"
-                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
               >
                 {saving ? 'Saving Profile...' : 'Save Baseline & Continue to Day-90 Letter'}
               </button>
@@ -853,7 +853,7 @@ export default function OnboardingPage() {
                   type="submit"
                   disabled={saving}
                   data-action="letter.lock_future_self"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9A4A1E] text-[#FFFFFF] text-sm font-semibold hover:bg-[#7D3A16] disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9A4A1E] text-[#FFFFFF] text-sm font-semibold hover:bg-[#7D3A16] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
                 >
                   <Sparkles className="h-4 w-4" />
                   <span>{saving ? 'Sealing Letter...' : 'Seal Day-90 Letter & Open Dashboard'}</span>

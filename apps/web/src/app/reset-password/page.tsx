@@ -61,7 +61,7 @@ export default function ResetPasswordPage() {
             type="submit"
             disabled={loading}
             data-action="auth.request_password_reset"
-            className="w-full px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+            className="w-full px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
           >
             {loading ? 'Sending...' : 'Send Password Reset Link'}
           </button>

@@ -155,7 +155,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg bg-[#FAF7F2] border border-[#DFD6C7] text-[#17211C] focus-visible:ring-2 focus-visible:ring-[#144D36]"
+                className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg bg-[#FAF7F2] text-[#17211C] focus-visible:ring-2 focus-visible:ring-[#144D36]"
                 aria-label="Toggle navigation menu"
               >
                 {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -173,7 +173,7 @@ export function AppShell({
                 <button
                   type="button"
                   onClick={onToggleUnit}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#E3EFEA] text-[#0E3928] border border-[#9FD3B6] hover:bg-[#D4E7DE] focus-visible:ring-2 focus-visible:ring-[#144D36]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#E3EFEA] text-[#0E3928] hover:bg-[#D4E7DE] focus-visible:ring-2 focus-visible:ring-[#144D36]"
                 >
                   <Activity className="h-3.5 w-3.5" />
                   <span>{activeUnit === 'mmol_l' ? 'mmol/L' : 'mg/dL'}</span>
@@ -184,10 +184,10 @@ export function AppShell({
                 <span
                   className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${
                     enrollmentStatus === 'approved_active'
-                      ? 'bg-[#E3F3EA] text-[#176B3E] border-[#9FD3B6]'
+                      ? 'bg-transparent text-[#176B3E] border-[#9FD3B6]'
                       : enrollmentStatus === 'pending_clinician_approval'
-                        ? 'bg-[#FDF0DB] text-[#A65107] border-[#F2C57C]'
-                        : 'bg-[#ECE8DF] text-[#47544D] border-[#D5CEC0]'
+                        ? 'bg-transparent text-[#A65107] border-[#F2C57C]'
+                        : 'bg-transparent text-[#47544D] border-[#D5CEC0]'
                   }`}
                 >
                   <UserCheck className="h-3.5 w-3.5" />
@@ -198,10 +198,10 @@ export function AppShell({
               {headerRight}
 
               {userName ? (
-                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#DFD6C7]">
+                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#DFD6C7] bg-transparent">
                   <span className="text-xs font-semibold text-[#17211C]">{userName}</span>
                   {userRole ? (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#F8EAE1] text-[#9A4A1E] uppercase">
+                    <span className="text-xs font-semibold text-[#9A4A1E] uppercase">
                       {userRole}
                     </span>
                   ) : null}
@@ -213,7 +213,7 @@ export function AppShell({
                 onClick={handleLogout}
                 disabled={loggingOut}
                 data-action="auth.logout"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FAF7F2] text-[#47544D] border border-[#DFD6C7] hover:bg-[#F3EDE3] focus-visible:ring-2 focus-visible:ring-[#144D36] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FFFFFF] text-[#47544D] hover:bg-[#F3EDE3] focus-visible:ring-2 focus-visible:ring-[#144D36] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{loggingOut ? 'Signing out...' : 'Sign out'}</span>

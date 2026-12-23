@@ -10,8 +10,9 @@ Forbidden:
 
 - Tailwind opacity modifiers on backgrounds: `bg-red-500/10`, `bg-white/80`, `bg-slate-900/50`
 - `bg-opacity-*`
+- Whole-element opacity on surfaces or controls: `opacity-80`, `disabled:opacity-60`, or CSS `opacity: 0.8`
 - `backdrop-blur-*`
-- `rgba(...)` or `hsla(...)` backgrounds with alpha below 1, in CSS or in React Native styles
+- CSS color backgrounds with alpha below 1, including `rgba(...)`, modern `rgb(... / alpha)`, and alpha-channel hex colors, in CSS or React Native styles
 
 Use the solid tokens from `packages/ui-tokens` instead:
 

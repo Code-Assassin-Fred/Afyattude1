@@ -507,7 +507,7 @@ export function ScorecardWidget({
               onClick={onSubmitScorecard}
               disabled={submitting}
               data-action="scorecard.record_baseline"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
             >
               <Activity className="h-4 w-4" />
               <span>{submitting ? 'Saving Scorecard...' : 'Save Baseline Scorecard'}</span>

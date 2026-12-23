@@ -7,7 +7,7 @@ import { runOpacityAudit, scanContentForOpacityViolations } from './ui-opacity-a
 import { validateEventSchemas } from './validate-event-schemas';
 
 describe('ui-opacity-audit', () => {
-  it('detects Tailwind bg-*/opacity, bg-opacity-*, backdrop-blur-*, and translucent rgba/hsla backgrounds', () => {
+  it('detects Tailwind bg opacity, whole-element opacity, blur, and translucent color backgrounds', () => {
     const sample = `
       <div className="bg-red-500/10 bg-white/80 bg-opacity-50 backdrop-blur-md">
         <span style={{ backgroundColor: 'rgba(255, 255, 255, 0.8)' }}>Test</span>
@@ -21,8 +21,23 @@ describe('ui-opacity-audit', () => {
       'tailwind-bg-slash-opacity',
       'tailwind-bg-opacity',
       'backdrop-blur',
-      'translucent-rgba-hsla',
-      'translucent-rgba-hsla',
+      'translucent-color',
+      'translucent-color',
+    ]);
+  });
+
+  it('detects disabled opacity and modern alpha colors that can fade surfaces', () => {
+    const sample = `
+      <button className="disabled:opacity-60 bg-[#12345680]">Save</button>
+      <div style={{ backgroundColor: 'rgb(20 77 54 / 50%)', opacity: 0.8 }} />
+    `;
+
+    const violations = scanContentForOpacityViolations(sample, 'apps/web/src/Button.tsx');
+    expect(violations.map((violation) => violation.rule)).toEqual([
+      'tailwind-opacity',
+      'translucent-hex',
+      'translucent-color',
+      'css-opacity',
     ]);
   });
 
@@ -37,10 +52,12 @@ describe('ui-opacity-audit', () => {
     expect(violations).toEqual([]);
   });
 
-  it('scans the website and token sources in the repository', () => {
+  it('scans web, mobile, website, and token sources in the repository', () => {
     const result = runOpacityAudit();
     expect(result.scannedFiles).toBeGreaterThanOrEqual(1);
     expect(result.violations).toEqual([]);
+    expect(result.scannedPaths.some((file) => file.startsWith('apps/web/src/'))).toBe(true);
+    expect(result.scannedPaths.some((file) => file.startsWith('apps/mobile/src/'))).toBe(true);
     expect(result.scannedPaths.some((file) => file.startsWith('apps/website/src/'))).toBe(true);
     expect(result.scannedPaths.some((file) => file.startsWith('packages/ui-tokens/src/'))).toBe(true);
   });

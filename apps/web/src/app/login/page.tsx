@@ -104,7 +104,7 @@ export default function LoginPage() {
           disabled={loading || checkingSession}
           data-action="auth.login"
           aria-label="Continue with Google"
-          className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#17211C] hover:bg-[#F3EDE3] disabled:opacity-60"
+          className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#17211C] hover:bg-[#F3EDE3] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E] disabled:border-[#DFD6C7]"
         >
           <span className="mr-2 font-bold text-[#4285F4]">G</span>
           Continue with Google
@@ -146,7 +146,7 @@ export default function LoginPage() {
             type="submit"
             disabled={loading || checkingSession}
             data-action="auth.login"
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
           >
             <span>{checkingSession ? 'Checking session...' : loading ? 'Signing in...' : 'Sign In'}</span>
             <ArrowRight className="h-4 w-4" />
