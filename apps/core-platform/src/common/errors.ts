@@ -22,6 +22,7 @@ export class DomainError extends HttpException {
       },
     };
     super(body, status);
+    this.message = message;
     this.code = code;
     this.traceId = traceId;
     this.details = details;
