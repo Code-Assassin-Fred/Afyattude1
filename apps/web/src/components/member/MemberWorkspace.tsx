@@ -2,8 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarDays, HeartPulse, Utensils } from 'lucide-react';
-import { AppShell } from '@/components/AppShell';
-import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Select, StatTile, Tabs, TextArea, TextInput } from '@/components/ui';
+import { AppShell, type NavItem } from '@/components/AppShell';
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Select, StatTile, TextArea, TextInput } from '@/components/ui';
 import { PortalState, RecordList, TrendChart } from '@/components/PortalStates';
 import { bffAuth, extractErrorMessage } from '@/lib/api';
 import { errorMessage, isRecord, PortalRecord, readPortalData, rowsFrom, runPortalAction, textValue, todayIso } from '@/lib/portal';
@@ -58,6 +58,16 @@ const TABS = [
   { id: 'privacy', label: 'Privacy & fertility' },
 ] as const;
 type MemberTab = (typeof TABS)[number]['id'];
+const MEMBER_NAV: NavItem[] = [
+  { href: '/member', label: 'Today', icon: 'member' },
+  { href: '/member#meals', label: 'Meals & schedule', icon: 'home' },
+  { href: '/member#progress', label: 'Weekly progress', icon: 'onboarding' },
+  { href: '/member#care', label: 'Care & reports', icon: 'clinician' },
+  { href: '/member#privacy', label: 'Privacy & fertility', icon: 'admin' },
+];
+const MEMBER_ENROLLMENT_NAV: NavItem[] = [
+  { href: '/member', label: 'Enrollment status', icon: 'member' },
+];
 
 export default function MemberWorkspace() {
   const [session, setSession] = useState<Awaited<ReturnType<typeof bffAuth.me>>>();
@@ -65,6 +75,15 @@ export default function MemberWorkspace() {
   const [tab, setTab] = useState<MemberTab>('today');
   useEffect(() => {
     bffAuth.me().then(setSession).catch((cause: unknown) => setAuthError(extractErrorMessage(cause)));
+  }, []);
+  useEffect(() => {
+    const syncTabToHash = () => {
+      const hash = window.location.hash.slice(1);
+      setTab(TABS.some((item) => item.id === hash) ? (hash as MemberTab) : 'today');
+    };
+    syncTabToHash();
+    window.addEventListener('hashchange', syncTabToHash);
+    return () => window.removeEventListener('hashchange', syncTabToHash);
   }, []);
 
   if (!session && !authError) {
@@ -79,7 +98,7 @@ export default function MemberWorkspace() {
   }
   if (enrollmentStatus !== 'approved_active') {
     return (
-      <AppShell title="Member enrollment" subtitle="Your care starts after clinician review." userName={user.full_name} userRole={user.role}>
+      <AppShell title="Member enrollment" subtitle="Your care starts after clinician review." userName={user.full_name} userRole={user.role} navItems={MEMBER_ENROLLMENT_NAV}>
         <section className="mx-auto max-w-2xl space-y-4" aria-labelledby="approval-heading">
           <Alert tone="warning" title="Approval pending" role="status">
             Your enrollment is awaiting clinician approval. Daily logging and clinical features remain unavailable until approval.
@@ -93,10 +112,9 @@ export default function MemberWorkspace() {
     );
   }
   return (
-    <AppShell title="Member workspace" subtitle="Small daily actions, grounded in your care plan." userName={user.full_name} userRole={user.role} enrollmentStatus={enrollmentStatus}>
+    <AppShell title="Member workspace" subtitle="Small daily actions, grounded in your care plan." userName={user.full_name} userRole={user.role} enrollmentStatus={enrollmentStatus} navItems={MEMBER_NAV}>
       <div className="space-y-5">
         <div className="flex items-center gap-2 text-sm text-ink-secondary"><HeartPulse className="h-4 w-4" aria-hidden /> Your clinician-approved wellness plan</div>
-        <Tabs tabs={TABS} value={tab} onChange={setTab} label="Member workspace sections" />
         {tab === 'today' ? <TodayPanel /> : null}
         {tab === 'meals' ? <MealsPanel /> : null}
         {tab === 'progress' ? <ProgressPanel /> : null}

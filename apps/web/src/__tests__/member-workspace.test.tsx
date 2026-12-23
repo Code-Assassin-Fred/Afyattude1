@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MemberWorkspace from '@/components/member/MemberWorkspace';
 
@@ -25,6 +25,7 @@ const member = (enrollment_status = 'approved_active') => ({
 });
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/member');
   vi.clearAllMocks();
   mocks.runPortalAction.mockResolvedValue({ data: {} });
   mocks.readPortalData.mockImplementation(async (path: string) => {
@@ -35,6 +36,13 @@ beforeEach(() => {
     return { items: [] };
   });
 });
+
+function openMemberSection(section: string) {
+  act(() => {
+    window.location.hash = section === 'today' ? '' : `#${section}`;
+    window.dispatchEvent(new Event('hashchange'));
+  });
+}
 
 describe('member workspace', () => {
   it('holds every daily feature behind the clinician approval gate', async () => {
@@ -78,17 +86,23 @@ describe('member workspace', () => {
     mocks.me.mockResolvedValue(member());
     render(<MemberWorkspace />);
     expect(await screen.findByText("Today's planned meals")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Meals & schedule' }));
+    const navigation = screen.getByRole('navigation', { name: 'Primary navigation' });
+    expect(navigation).toHaveTextContent('Today');
+    expect(navigation).not.toHaveTextContent('Platform Hub');
+    expect(navigation).not.toHaveTextContent('Clinician Console');
+    expect(navigation).not.toHaveTextContent('Admin console');
+    expect(screen.getByRole('link', { name: 'Meals & schedule' })).toHaveAttribute('href', '/member#meals');
+    openMemberSection('meals');
     expect(await screen.findByText('Food search & meal logging')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Search' })).toHaveAttribute('data-action', 'food.search');
     expect(screen.getByRole('button', { name: 'Create household' })).toHaveAttribute('data-action', 'household.create');
     expect(screen.getByRole('button', { name: 'Save weekly schedule' })).toHaveAttribute('data-action', 'weekly_plan.upsert');
-    fireEvent.click(screen.getByRole('tab', { name: 'Weekly progress' }));
+    openMemberSection('progress');
     expect(await screen.findByText('12-week learning themes')).toBeInTheDocument();
     expect(screen.getByText(/Progress charts/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Care & reports' }));
+    openMemberSection('care');
     expect(await screen.findByText('Released progress reports')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Privacy & fertility' }));
+    openMemberSection('privacy');
     expect(await screen.findByRole('button', { name: 'Request data export' })).toHaveAttribute('data-action', 'privacy.export_my_data');
     expect(screen.getByText('Optional fertility & cycle tracking')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save cycle entry' })).toHaveAttribute('data-action', 'fertility.log_cycle');
@@ -103,7 +117,7 @@ describe('member workspace', () => {
     settle?.({ active: false });
     expect(await screen.findByText(/No active fast/)).toBeInTheDocument();
     mocks.readPortalData.mockRejectedValue(new Error('offline'));
-    fireEvent.click(screen.getByRole('tab', { name: 'Meals & schedule' }));
+    openMemberSection('meals');
     await waitFor(() => expect(screen.getByText('Could not load saved meals')).toBeInTheDocument());
     expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBeGreaterThan(0);
   });

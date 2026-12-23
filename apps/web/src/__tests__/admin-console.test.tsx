@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminConsole from '@/components/admin/AdminConsole';
 
@@ -10,6 +10,7 @@ vi.mock('@/lib/portal', async (importOriginal) => {
 });
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   vi.clearAllMocks();
   mocks.runPortalAction.mockResolvedValue({ data: { id: 'cfg-1' } });
   mocks.readPortalData.mockImplementation(async (path: string) => {
@@ -19,11 +20,18 @@ beforeEach(() => {
   });
 });
 
+function openPanel(panel: string) {
+  act(() => {
+    window.location.hash = `#${panel}`;
+    window.dispatchEvent(new Event('hashchange'));
+  });
+}
+
 describe('admin console', () => {
   it('renders platform KPIs and account create, update and status controls', async () => {
     render(<AdminConsole />);
     expect(await screen.findByText('Platform overview')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Users' }));
+    openPanel('users');
     expect(await screen.findByText('Create or update account')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save account' })).toHaveAttribute('data-action', 'admin.user_upsert');
     expect(screen.getByRole('button', { name: 'Deactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
@@ -32,7 +40,7 @@ describe('admin console', () => {
 
   it('has four independent provider slots for each of the four workloads and never asks for secrets', async () => {
     render(<AdminConsole />);
-    fireEvent.click(screen.getByRole('tab', { name: 'AI providers' }));
+    openPanel('ai');
     expect(await screen.findByText('Independent AI workload settings')).toBeInTheDocument();
     expect(document.querySelectorAll('[data-config-key]')).toHaveLength(16);
     expect(screen.getAllByRole('button', { name: 'Save settings' })).toHaveLength(16);
@@ -50,12 +58,12 @@ describe('admin console', () => {
 
   it('supports food records, meal templates, append-only audit and consent inspection', async () => {
     render(<AdminConsole />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Food database' }));
+    openPanel('foods');
     expect(await screen.findByText('Add or update Kenyan food')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save food record' })).toHaveAttribute('data-action', 'admin.food_upsert');
-    fireEvent.click(screen.getByRole('tab', { name: 'Templates' }));
+    openPanel('templates');
     expect(await screen.findByRole('button', { name: 'Publish template' })).toHaveAttribute('data-action', 'admin.template_upsert');
-    fireEvent.click(screen.getByRole('tab', { name: 'Audit & consent' }));
+    openPanel('audit');
     expect(await screen.findByText('Append-only audit log')).toBeInTheDocument();
     expect(await screen.findByText('Member consents')).toBeInTheDocument();
     expect(screen.getByText('No audit records')).toBeInTheDocument();

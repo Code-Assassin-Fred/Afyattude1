@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Select, StatTile, Tabs, TextArea, TextInput } from '@/components/ui';
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Select, StatTile, TextArea, TextInput } from '@/components/ui';
 import { PortalState, RecordList } from '@/components/PortalStates';
 import { errorMessage, PortalRecord, readPortalData, rowsFrom, runPortalAction, textValue } from '@/lib/portal';
 import { useResource } from '@/components/clinician/shared';
@@ -43,8 +43,16 @@ function Feedback({ action }: { action: ReturnType<typeof useAction> }) {
 
 export default function AdminConsole() {
   const [panel, setPanel] = useState<PanelId>('overview');
+  useEffect(() => {
+    const syncPanelToHash = () => {
+      const hash = window.location.hash.slice(1);
+      setPanel(PANELS.some((item) => item.id === hash) ? (hash as PanelId) : 'overview');
+    };
+    syncPanelToHash();
+    window.addEventListener('hashchange', syncPanelToHash);
+    return () => window.removeEventListener('hashchange', syncPanelToHash);
+  }, []);
   return <div className="space-y-5">
-    <Tabs tabs={PANELS} value={panel} onChange={setPanel} label="Admin console sections" />
     {panel === 'overview' ? <OverviewPanel /> : null}
     {panel === 'users' ? <UsersPanel /> : null}
     {panel === 'foods' ? <FoodPanel /> : null}

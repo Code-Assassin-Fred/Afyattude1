@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -33,18 +33,10 @@ interface AppShellProps {
   enrollmentStatus?: string;
   activeUnit?: 'mmol_l' | 'mg_dl';
   onToggleUnit?: () => void;
-  navItems?: NavItem[];
+  navItems: NavItem[];
   headerRight?: React.ReactNode;
   children: React.ReactNode;
 }
-
-const DEFAULT_NAV: NavItem[] = [
-  { href: '/', label: 'Platform Hub', icon: 'home' },
-  { href: '/onboarding', label: 'Onboarding & Scorecard', icon: 'onboarding' },
-  { href: '/member', label: 'Member Workspace', icon: 'member' },
-  { href: '/clinician', label: 'Clinician Console', icon: 'clinician' },
-  { href: '/admin', label: 'Admin console', icon: 'admin' },
-];
 
 function renderNavIcon(icon: NavItem['icon']) {
   switch (icon) {
@@ -69,14 +61,22 @@ export function AppShell({
   enrollmentStatus,
   activeUnit,
   onToggleUnit,
-  navItems = DEFAULT_NAV,
+  navItems,
   headerRight,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [locationHash, setLocationHash] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    const updateHash = () => setLocationHash(window.location.hash);
+    updateHash();
+    window.addEventListener('hashchange', updateHash);
+    return () => window.removeEventListener('hashchange', updateHash);
+  }, []);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -109,7 +109,8 @@ export function AppShell({
 
         <nav className="flex-1 px-4 py-5 space-y-1.5" aria-label="Primary navigation">
           {navItems.map((item) => {
-            const active = pathname === item.href;
+            const [itemPath, itemHash] = item.href.split('#');
+            const active = pathname === itemPath && locationHash === (itemHash ? `#${itemHash}` : '');
             return (
               <Link
                 key={item.href}
@@ -227,7 +228,8 @@ export function AppShell({
               aria-label="Mobile navigation"
             >
               {navItems.map((item) => {
-                const active = pathname === item.href;
+                const [itemPath, itemHash] = item.href.split('#');
+                const active = pathname === itemPath && locationHash === (itemHash ? `#${itemHash}` : '');
                 return (
                   <Link
                     key={item.href}
