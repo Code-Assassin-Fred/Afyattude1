@@ -226,6 +226,11 @@ export class AfyattudeApiClient {
       }),
     me: (options?: RequestOptions) =>
       this.request<CoreSchemas['UserMeResponse']>('GET', '/v1/auth/me', { options }),
+    updateMe: (input: CoreSchemas['UserProfileUpdateInput'], options?: RequestOptions) =>
+      this.request<CoreSchemas['UserSummary']>('PATCH', '/v1/auth/me', {
+        body: input,
+        options,
+      }),
   };
 
   readonly consent = {

@@ -29,6 +29,7 @@ import {
 import { ReportService } from './modules/clinical/report.service.js';
 import { AuthGuard } from './modules/identity/auth.guard.js';
 import { CryptoAuthService } from './modules/identity/crypto-auth.service.js';
+import { FirebaseTokenVerifierService } from './modules/identity/firebase-token-verifier.service.js';
 import { IdentityController } from './modules/identity/identity.controller.js';
 import { ConsentService, IdentityService } from './modules/identity/identity.service.js';
 import { JournalController } from './modules/journal/journal.controller.js';
@@ -103,6 +104,7 @@ export class AppModule {
         { provide: AuditService, useFactory: () => new AuditService() },
         { provide: OutboxService, useFactory: () => new OutboxService() },
         { provide: CryptoAuthService, useFactory: () => new CryptoAuthService() },
+        { provide: FirebaseTokenVerifierService, useFactory: () => new FirebaseTokenVerifierService() },
         {
           provide: IdempotencyService,
           useFactory: (db: DatabaseService, cache: CacheService) =>

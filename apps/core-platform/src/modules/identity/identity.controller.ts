@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Inject,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -11,6 +12,7 @@ import {
 import { GlucoseUnit } from '@afyattude/shared-types';
 import { extractTraceId, type RequestWithActor } from '../../common/request-context.js';
 import { AuthGuard } from './auth.guard.js';
+import { FirebaseTokenVerifierService } from './firebase-token-verifier.service.js';
 import { ConsentService, IdentityService } from './identity.service.js';
 
 @Controller('v1')
@@ -18,6 +20,7 @@ export class IdentityController {
   constructor(
     @Inject(IdentityService) private readonly identity: IdentityService,
     @Inject(ConsentService) private readonly consent: ConsentService,
+    @Inject(FirebaseTokenVerifierService) private readonly firebaseTokens: FirebaseTokenVerifierService,
   ) {}
 
   @Post('auth/register')
@@ -49,6 +52,31 @@ export class IdentityController {
     return this.identity.login({
       ...body,
       traceId: extractTraceId(req),
+    });
+  }
+
+  @Post('auth/firebase/exchange')
+  @HttpCode(200)
+  async exchangeFirebaseIdentity(
+    @Req() req: RequestWithActor,
+    @Body()
+    body: {
+      id_token: string;
+      full_name?: string;
+      phone?: string | null;
+      preferred_glucose_unit?: GlucoseUnit;
+      create_account?: boolean;
+    },
+  ) {
+    const traceId = extractTraceId(req);
+    const claims = await this.firebaseTokens.verify(body?.id_token, traceId);
+    return this.identity.exchangeFirebaseIdentity({
+      ...claims,
+      full_name: body.full_name,
+      phone: body.phone,
+      preferred_glucose_unit: body.preferred_glucose_unit,
+      create_account: Boolean(body.create_account),
+      traceId,
     });
   }
 
@@ -100,6 +128,20 @@ export class IdentityController {
   @UseGuards(AuthGuard)
   getMe(@Req() req: RequestWithActor) {
     return this.identity.getMe(req.actor!);
+  }
+
+  @Patch('auth/me')
+  @UseGuards(AuthGuard)
+  updateMe(
+    @Req() req: RequestWithActor,
+    @Body()
+    body: {
+      full_name: string;
+      phone?: string | null;
+      preferred_glucose_unit: GlucoseUnit;
+    },
+  ) {
+    return this.identity.updateMyProfile(req.actor!, body);
   }
 
   @Post('consent')

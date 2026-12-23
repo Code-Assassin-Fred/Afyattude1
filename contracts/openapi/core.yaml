@@ -129,6 +129,30 @@ paths:
         '401':
           $ref: '#/components/responses/PolicyDenied'
 
+  /v1/auth/firebase/exchange:
+    post:
+      tags: [Auth]
+      operationId: authFirebaseExchange
+      security: []
+      summary: Verify a Firebase ID token and issue an Afyattude session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FirebaseExchangeRequest'
+      responses:
+        '200':
+          description: Firebase identity exchanged for an Afyattude session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /v1/auth/refresh:
     post:
       tags: [Auth]
@@ -243,6 +267,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserMeResponse'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
+    patch:
+      tags: [Auth]
+      operationId: authUpdateMe
+      summary: Update current user's profile details during onboarding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdateInput'
+      responses:
+        '200':
+          description: Updated user profile details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
         '401':
           $ref: '#/components/responses/PolicyDenied'
 
@@ -1317,6 +1362,21 @@ components:
         password:
           type: string
 
+    FirebaseExchangeRequest:
+      type: object
+      required: [id_token, create_account]
+      properties:
+        id_token:
+          type: string
+        full_name:
+          type: string
+        phone:
+          type: [string, 'null']
+        preferred_glucose_unit:
+          $ref: '#/components/schemas/GlucoseUnit'
+        create_account:
+          type: boolean
+
     UserSummary:
       type: object
       required: [id, tenant_id, email, full_name, role, account_status, preferred_glucose_unit]
@@ -1367,6 +1427,18 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MemberProfile'
             - type: 'null'
+
+    UserProfileUpdateInput:
+      type: object
+      required: [full_name, preferred_glucose_unit]
+      properties:
+        full_name:
+          type: string
+          minLength: 2
+        phone:
+          type: [string, 'null']
+        preferred_glucose_unit:
+          $ref: '#/components/schemas/GlucoseUnit'
 
     ConsentRecordInput:
       type: object

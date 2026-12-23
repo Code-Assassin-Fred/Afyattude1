@@ -3,75 +3,59 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, UserPlus } from 'lucide-react';
-import type { GlucoseUnit } from '@afyattude/shared-types';
-import { bffAuth, extractErrorMessage, webApiClient } from '@/lib/api';
+import { ArrowRight, UserPlus } from 'lucide-react';
+import { bffAuth, extractErrorMessage, homeRouteFor } from '@/lib/api';
+import {
+  firebaseAuthErrorMessage,
+  registerWithEmail,
+  signInWithGoogle,
+} from '@/lib/firebase';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [unit, setUnit] = useState<GlucoseUnit>('mmol_l');
-
-  const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
-  const [aiDraftConsent, setAiDraftConsent] = useState(false);
-  const [tosConsent, setTosConsent] = useState(false);
-  const [fertilityConsent, setFertilityConsent] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  async function completeRegistration(firebaseUser: Awaited<ReturnType<typeof registerWithEmail>>) {
+    await bffAuth.exchangeFirebase({
+      id_token: await firebaseUser.getIdToken(),
+      create_account: true,
+    });
+    router.push(homeRouteFor(await bffAuth.me()));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!dpaHealthConsent || !aiDraftConsent || !tosConsent) {
-      setError('Please accept all required Kenya Data Protection Act (2019) & Terms consents.');
-      return;
-    }
-
     setLoading(true);
     setError(null);
     try {
-      await bffAuth.register({
-        full_name: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim() || null,
-        password,
-        preferred_glucose_unit: unit,
-      });
-
-      const consents: Array<{
-        consent_type: 'dpa_health_data' | 'ai_draft_processing' | 'fertility_tracking' | 'terms_of_service';
-        granted: boolean;
-      }> = [
-        { consent_type: 'dpa_health_data', granted: dpaHealthConsent },
-        { consent_type: 'ai_draft_processing', granted: aiDraftConsent },
-        { consent_type: 'terms_of_service', granted: tosConsent },
-        { consent_type: 'fertility_tracking', granted: fertilityConsent },
-      ];
-
-      await Promise.all(
-        consents.map((item) =>
-          webApiClient.consent.record({
-            consent_type: item.consent_type,
-            policy_version: '2026-ke-dpa-v1',
-            granted: item.granted,
-          }),
-        ),
-      );
-
-      router.push('/onboarding');
+      const firebaseUser = await registerWithEmail(email.trim(), password);
+      await completeRegistration(firebaseUser);
     } catch (err) {
-      setError(extractErrorMessage(err));
+      setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleRegister() {
+    setLoading(true);
+    setError(null);
+    try {
+      const firebaseUser = await signInWithGoogle();
+      await completeRegistration(firebaseUser);
+    } catch (err) {
+      setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#17211C] flex items-center justify-center p-4 py-10">
-      <div className="w-full max-w-lg rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-6 sm:p-8 space-y-6">
+    <div className="min-h-screen bg-[#FAF7F2] text-[#17211C] flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-6 sm:p-8 space-y-6">
         <div className="space-y-2">
           <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-[#144D36]">
             <span>&larr; Back to Afyattude Hub</span>
@@ -81,134 +65,50 @@ export default function RegisterPage() {
               <UserPlus className="h-4 w-4" />
             </span>
             <div>
-              <h1 className="text-xl font-bold text-[#17211C]">Create Afyattude Account</h1>
-              <p className="text-xs text-[#47544D]">
-                Includes Kenya Data Protection Act (2019) explicit consent registry
-              </p>
+              <h1 className="text-xl font-bold text-[#17211C]">Create your Afyattude account</h1>
+              <p className="text-xs text-[#47544D]">Sign up first; we’ll guide you through onboarding next.</p>
             </div>
           </div>
         </div>
 
+        <button
+          type="button"
+          onClick={handleGoogleRegister}
+          disabled={loading}
+          data-action="auth.register"
+          className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#17211C] hover:bg-[#F3EDE3] disabled:opacity-60"
+        >
+          Continue with Google
+        </button>
+        <div className="text-center text-xs text-[#47544D]">or sign up with email</div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1 sm:col-span-2">
-              <span className="text-xs font-semibold text-[#17211C]">Full Name</span>
-              <input
-                type="text"
-                required
-                minLength={2}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Member name"
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-[#17211C]">Email address</span>
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
+            />
+          </label>
 
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#17211C]">Email</span>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="amina@example.co.ke"
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#17211C]">Phone (Optional)</span>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+254 712 345 678"
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#17211C]">Password (min 8 chars)</span>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#17211C]">Preferred Glucose Unit</span>
-              <select
-                value={unit}
-                onChange={(e) => setUnit(e.target.value as GlucoseUnit)}
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              >
-                <option value="mmol_l">mmol/L (Kenya Standard)</option>
-                <option value="mg_dl">mg/dL</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] p-4 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#144D36] uppercase tracking-wide">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Kenya DPA (2019) Explicit Consents</span>
-            </div>
-
-            <label className="flex items-start gap-2.5 text-xs text-[#17211C]">
-              <input
-                type="checkbox"
-                checked={dpaHealthConsent}
-                onChange={(e) => setDpaHealthConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#144D36]"
-              />
-              <span>
-                <strong>Required:</strong> I consent to Afyattude processing my sensitive metabolic
-                health &amp; lab data under the Kenya Data Protection Act (2019).
-              </span>
-            </label>
-
-            <label className="flex items-start gap-2.5 text-xs text-[#17211C]">
-              <input
-                type="checkbox"
-                checked={aiDraftConsent}
-                onChange={(e) => setAiDraftConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#144D36]"
-              />
-              <span>
-                <strong>Required:</strong> I consent to zero-retention AI drafting for clinician
-                triage and curated progress reports (all clinical outputs require clinician sign-off).
-              </span>
-            </label>
-
-            <label className="flex items-start gap-2.5 text-xs text-[#17211C]">
-              <input
-                type="checkbox"
-                checked={tosConsent}
-                onChange={(e) => setTosConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#144D36]"
-              />
-              <span>
-                <strong>Required:</strong> I accept the Afyattude Terms of Service &amp; Clinical
-                Safety Notice.
-              </span>
-            </label>
-
-            <label className="flex items-start gap-2.5 text-xs text-[#47544D]">
-              <input
-                type="checkbox"
-                checked={fertilityConsent}
-                onChange={(e) => setFertilityConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#144D36]"
-              />
-              <span>
-                <strong>Optional:</strong> Enable PCOS &amp; Fertility cycle tracking module.
-              </span>
-            </label>
-          </div>
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-[#17211C]">Password (minimum 8 characters)</span>
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Create a password"
+              className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
+            />
+          </label>
 
           {error ? (
             <div className="rounded-xl bg-[#FCE8E6] border border-[#F2B2AD] px-3.5 py-2.5 text-xs text-[#B3261E]">
@@ -220,12 +120,11 @@ export default function RegisterPage() {
             type="submit"
             disabled={loading}
             data-action="auth.register"
-            data-consent-action="consent.record"
-            className="w-full px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
           >
-            {loading ? 'Creating Account & Recording Consents...' : 'Register & Continue to Onboarding'}
+            <span>{loading ? 'Creating account...' : 'Create account & continue'}</span>
+            <ArrowRight className="h-4 w-4" />
           </button>
-          <span className="sr-only" data-action="consent.record" />
         </form>
 
         <div className="text-center text-xs text-[#47544D] border-t border-[#DFD6C7] pt-4">

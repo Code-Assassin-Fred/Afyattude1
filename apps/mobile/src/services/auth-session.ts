@@ -1,12 +1,24 @@
 import type { AfyattudeApiClient, CoreSchemas } from '@afyattude/api-client';
 import type { EnrollmentStatus, GlucoseUnit } from '@afyattude/shared-types';
 import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
   expoSecureTokenStorage,
   mobileApiClient,
+  resolveMobileApiBaseUrl,
   type TokenStorage,
 } from './mobile-api';
+import { firebaseAuth } from './firebase';
 
 export interface AuthSessionState {
   isAuthenticated: boolean;
@@ -16,7 +28,13 @@ export interface AuthSessionState {
   glucoseUnit: GlucoseUnit;
 }
 
-export const CURRENT_KENYA_DPA_POLICY_VERSION = '2025.1';
+export const CURRENT_KENYA_DPA_POLICY_VERSION = '2026-ke-dpa-v1';
+
+interface FirebaseRegistrationProfile {
+  full_name: string;
+  phone?: string | null;
+  preferred_glucose_unit?: GlucoseUnit;
+}
 
 export function isEnrollmentApproved(status: EnrollmentStatus | null | undefined): boolean {
   return status === 'approved_active';
@@ -58,6 +76,9 @@ export class AuthSessionService {
   async restoreSession(): Promise<AuthSessionState> {
     const token = await this.storage.getItem(ACCESS_TOKEN_KEY);
     if (!token) {
+      if (firebaseAuth.currentUser) {
+        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
+      }
       return {
         isAuthenticated: false,
         user: null,
@@ -94,6 +115,13 @@ export class AuthSessionService {
           await this.clearSessionTokens();
         }
       }
+      if (firebaseAuth.currentUser) {
+        try {
+          return await this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
+        } catch {
+          await this.clearSessionTokens();
+        }
+      }
       return {
         isAuthenticated: false,
         user: null,
@@ -105,59 +133,57 @@ export class AuthSessionService {
   }
 
   async login(input: CoreSchemas['LoginRequest']): Promise<AuthSessionState> {
-    const session = await this.apiClient.auth.login(input);
-    await this.persistSessionTokens(session);
-    const me = await this.apiClient.auth.me();
-    return {
-      isAuthenticated: true,
-      user: me.user,
-      enrollmentStatus: me.enrollment_status,
-      profile: me.profile ?? null,
-      glucoseUnit: me.user.preferred_glucose_unit ?? 'mmol_l',
-    };
+    const result = await signInWithEmailAndPassword(firebaseAuth, input.email.trim(), input.password);
+    return this.exchangeFirebaseUser(result.user, {}, false);
   }
 
-  async registerWithKenyaDpaConsent(
-    input: CoreSchemas['RegisterRequest'],
-    consents: { dpaHealthData: boolean; aiDraftProcessing: boolean; fertilityTracking?: boolean },
+  async loginWithGoogleIdToken(idToken: string): Promise<AuthSessionState> {
+    const credential = GoogleAuthProvider.credential(idToken);
+    const result = await signInWithCredential(firebaseAuth, credential);
+    return this.exchangeFirebaseUser(result.user, {}, false);
+  }
+
+  async registerWithEmail(email: string, password: string): Promise<AuthSessionState> {
+    const user = (
+      await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password)
+    ).user;
+    await sendEmailVerification(user);
+    return this.exchangeFirebaseUser(user, {}, true);
+  }
+
+  async registerWithGoogleIdToken(idToken: string): Promise<AuthSessionState> {
+    const credential = GoogleAuthProvider.credential(idToken);
+    const result = await signInWithCredential(firebaseAuth, credential);
+    return this.exchangeFirebaseUser(result.user, {}, true);
+  }
+
+  private async exchangeFirebaseUser(
+    user: User,
+    input: Partial<FirebaseRegistrationProfile>,
+    createAccount: boolean,
   ): Promise<AuthSessionState> {
-    if (!consents.dpaHealthData) {
+    const response = await fetch(`${resolveMobileApiBaseUrl()}/v1/auth/firebase/exchange`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        id_token: await user.getIdToken(),
+        full_name: input.full_name ?? user.displayName ?? undefined,
+        phone: input.phone,
+        preferred_glucose_unit: input.preferred_glucose_unit,
+        create_account: createAccount,
+      }),
+    });
+    const payload = (await response.json()) as
+      | CoreSchemas['AuthSessionResponse']
+      | { error?: { message?: string } };
+    if (!response.ok || !('access_token' in payload)) {
       throw new Error(
-        'Kenya Data Protection Act (2019) health data consent is required to register.',
+        'error' in payload
+          ? payload.error?.message ?? 'Could not link Firebase account to Afyattude.'
+          : 'Could not link Firebase account to Afyattude.',
       );
     }
-
-    const session = await this.apiClient.auth.register(input);
-    await this.persistSessionTokens(session);
-
-    await this.apiClient.consent.record({
-      consent_type: 'dpa_health_data',
-      policy_version: CURRENT_KENYA_DPA_POLICY_VERSION,
-      granted: true,
-    });
-
-    await this.apiClient.consent.record({
-      consent_type: 'terms_of_service',
-      policy_version: CURRENT_KENYA_DPA_POLICY_VERSION,
-      granted: true,
-    });
-
-    if (consents.aiDraftProcessing) {
-      await this.apiClient.consent.record({
-        consent_type: 'ai_draft_processing',
-        policy_version: CURRENT_KENYA_DPA_POLICY_VERSION,
-        granted: true,
-      });
-    }
-
-    if (consents.fertilityTracking) {
-      await this.apiClient.consent.record({
-        consent_type: 'fertility_tracking',
-        policy_version: CURRENT_KENYA_DPA_POLICY_VERSION,
-        granted: true,
-      });
-    }
-
+    await this.persistSessionTokens(payload);
     const me = await this.apiClient.auth.me();
     return {
       isAuthenticated: true,
@@ -169,13 +195,8 @@ export class AuthSessionService {
   }
 
   async requestPasswordReset(email: string): Promise<boolean> {
-    const res = await this.apiClient.auth.requestPasswordReset({ email });
-    return res.ok;
-  }
-
-  async resetPassword(token: string, newPassword: string): Promise<boolean> {
-    const res = await this.apiClient.auth.resetPassword({ token, new_password: newPassword });
-    return res.ok;
+    await sendPasswordResetEmail(firebaseAuth, email.trim());
+    return true;
   }
 
   async recordConsent(
@@ -197,6 +218,7 @@ export class AuthSessionService {
       );
     } finally {
       await this.clearSessionTokens();
+      await signOut(firebaseAuth);
     }
   }
 }

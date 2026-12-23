@@ -11,18 +11,18 @@ import {
   StatusBanner,
   TextField,
 } from '../../components/ThemeComponents';
+import { GoogleAuthButton } from '../../components/GoogleAuthButton';
 import { useAuthSession } from '../../services/app-providers';
+import { firebaseAuthErrorMessage } from '../../services/firebase';
 import { authSessionService, getPostAuthRoute } from '../../services/auth-session';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { login } = useAuthSession();
+  const { login, loginWithGoogleIdToken } = useAuthSession();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetMode, setResetMode] = useState(false);
-  const [resetToken, setResetToken] = useState('');
-  const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -35,7 +35,20 @@ export default function LoginScreen() {
       const next = await login(email.trim(), password);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in.');
+      setErrorMsg(firebaseAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async (idToken: string) => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const next = await loginWithGoogleIdToken(idToken);
+      router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
+    } catch (err) {
+      setErrorMsg(firebaseAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -47,24 +60,9 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await authSessionService.requestPasswordReset(email.trim());
-      setInfoMsg('If an account exists for that email, a reset token has been sent.');
+      setInfoMsg('Password reset link sent. Check your email and follow the Firebase reset instructions.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to request password reset.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCompleteReset = async () => {
-    setErrorMsg(null);
-    setInfoMsg(null);
-    setLoading(true);
-    try {
-      await authSessionService.resetPassword(resetToken.trim(), newPassword);
-      setInfoMsg('Password updated. You can now sign in.');
-      setResetMode(false);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Password reset failed.');
     } finally {
       setLoading(false);
     }
@@ -86,7 +84,13 @@ export default function LoginScreen() {
         <Card>
           <SectionTitle
             title="Member sign in"
-            subtitle="Sign in with your Afyattude email and password"
+            subtitle="Sign in with Google or your email and password"
+          />
+          <GoogleAuthButton
+            actionId="auth.login"
+            label="Continue with Google"
+            loading={loading}
+            onIdToken={handleGoogleSignIn}
           />
           <TextField
             label="Email address"
@@ -120,7 +124,7 @@ export default function LoginScreen() {
         <Card>
           <SectionTitle
             title="Password recovery"
-            subtitle="Request a one-time token or enter your reset token"
+            subtitle="Send a secure password reset link to your email"
           />
           <TextField
             label="Email address"
@@ -132,30 +136,9 @@ export default function LoginScreen() {
           />
           <ActionButton
             actionId="auth.request_password_reset"
-            label="Send recovery token"
+            label="Send password reset link"
             onPress={handleRequestReset}
             variant="accent"
-            loading={loading}
-          />
-          <TextField
-            label="Recovery token"
-            value={resetToken}
-            onChangeText={setResetToken}
-            placeholder="Paste token from email"
-            autoCapitalize="none"
-          />
-          <TextField
-            label="New password (8+ chars)"
-            value={newPassword}
-            onChangeText={setNewPassword}
-            placeholder="New secure password"
-            secureTextEntry
-            autoCapitalize="none"
-          />
-          <ActionButton
-            actionId="auth.reset_password"
-            label="Confirm new password"
-            onPress={handleCompleteReset}
             loading={loading}
           />
           <NavButton

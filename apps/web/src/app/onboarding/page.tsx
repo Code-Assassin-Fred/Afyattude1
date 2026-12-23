@@ -7,6 +7,7 @@ import {
   Clock,
   HeartHandshake,
   Lock,
+  ShieldCheck,
   Sparkles,
   Target,
 } from 'lucide-react';
@@ -16,6 +17,13 @@ import type { EnrollmentStatus, GlucoseUnit, MealTrackCode } from '@afyattude/sh
 import { AppShell } from '@/components/AppShell';
 import { ScorecardFormValues, ScorecardWidget } from '@/components/ScorecardWidget';
 import { bffAuth, extractErrorMessage, webApiClient } from '@/lib/api';
+
+const CURRENT_KENYA_DPA_POLICY_VERSION = '2026-ke-dpa-v1';
+const REQUIRED_ONBOARDING_CONSENTS = [
+  'dpa_health_data',
+  'ai_draft_processing',
+  'terms_of_service',
+] as const;
 
 const TRACK_DETAILS: Array<{
   code: MealTrackCode;
@@ -44,10 +52,16 @@ const TRACK_DETAILS: Array<{
 ];
 
 export default function OnboardingPage() {
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [me, setMe] = useState<CoreSchemas['UserMeResponse'] | null>(null);
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus>('onboarding_incomplete');
   const [unit, setUnit] = useState<GlucoseUnit>('mmol_l');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
+  const [aiDraftConsent, setAiDraftConsent] = useState(false);
+  const [tosConsent, setTosConsent] = useState(false);
+  const [fertilityConsent, setFertilityConsent] = useState(false);
 
   // Step 1: Baseline Profile
   const [age, setAge] = useState('38');
@@ -89,11 +103,26 @@ export default function OnboardingPage() {
     let active = true;
     bffAuth
       .me()
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
         setMe(res);
         setEnrollmentStatus(res.enrollment_status);
         setUnit(res.user.preferred_glucose_unit);
+        setFullName(res.user.full_name);
+        setPhone(res.user.phone ?? '');
+        const consentResponse = await webApiClient.consent.list();
+        const granted = new Set(
+          consentResponse.records
+            .filter(
+              (record) =>
+                record.policy_version === CURRENT_KENYA_DPA_POLICY_VERSION && record.granted,
+            )
+            .map((record) => record.consent_type),
+        );
+        if (REQUIRED_ONBOARDING_CONSENTS.every((consentType) => granted.has(consentType))) {
+          setStep(1);
+        }
+        setFertilityConsent(granted.has('fertility_tracking'));
         if (res.profile) {
           if (res.profile.age) setAge(String(res.profile.age));
           if (res.profile.biological_sex) setSex(res.profile.biological_sex);
@@ -108,13 +137,56 @@ export default function OnboardingPage() {
           setFertilityOptIn(Boolean(res.profile.fertility_module_enabled));
         }
       })
-      .catch(() => {
-        // User may still be previewing onboarding before sign-in
+      .catch((err) => {
+        if (active) {
+          setError(extractErrorMessage(err));
+        }
       });
     return () => {
       active = false;
     };
   }, []);
+
+  async function handleSaveAccountAndConsents() {
+    if (fullName.trim().length < 2) {
+      setError('Enter your full name to continue.');
+      return;
+    }
+    if (!dpaHealthConsent || !aiDraftConsent || !tosConsent) {
+      setError('Please accept all required health data, AI processing, and Terms consents.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      await webApiClient.auth.updateMe({
+        full_name: fullName.trim(),
+        phone: phone.trim() || null,
+        preferred_glucose_unit: unit,
+      });
+      await Promise.all(
+        [
+          { consent_type: 'dpa_health_data' as const, granted: dpaHealthConsent },
+          { consent_type: 'ai_draft_processing' as const, granted: aiDraftConsent },
+          { consent_type: 'terms_of_service' as const, granted: tosConsent },
+          { consent_type: 'fertility_tracking' as const, granted: fertilityConsent },
+        ].map((consent) =>
+          webApiClient.consent.record({
+            ...consent,
+            policy_version: CURRENT_KENYA_DPA_POLICY_VERSION,
+          }),
+        ),
+      );
+      setMe(await bffAuth.me());
+      setStatusMessage('Account details and consent preferences saved.');
+      setStep(1);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function handleSaveBaselineAndGoals() {
     setSaving(true);
@@ -279,17 +351,19 @@ export default function OnboardingPage() {
         ) : null}
 
         {/* Stepper Bar */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           {[
-            { num: 1 as const, label: '1. Baseline Profile' },
-            { num: 2 as const, label: '2. 7-Marker Scorecard' },
-            { num: 3 as const, label: '3. Track & SMART Goals' },
-            { num: 4 as const, label: '4. Day-90 Letter Lock' },
+            { num: 0 as const, label: '1. Account & Consents' },
+            { num: 1 as const, label: '2. Baseline Profile' },
+            { num: 2 as const, label: '3. 7-Marker Scorecard' },
+            { num: 3 as const, label: '4. Track & SMART Goals' },
+            { num: 4 as const, label: '5. Day-90 Letter Lock' },
           ].map((item) => (
             <button
               key={item.num}
               type="button"
               onClick={() => setStep(item.num)}
+              disabled={step === 0 && item.num !== 0}
               className={`px-4 py-3 rounded-xl text-left text-xs sm:text-sm font-semibold border transition-colors ${
                 step === item.num
                   ? 'bg-[#144D36] text-[#FFFFFF] border-[#144D36]'
@@ -314,11 +388,89 @@ export default function OnboardingPage() {
           </div>
         ) : null}
 
+        {step === 0 ? (
+          <section className="rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-6 space-y-5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-[#144D36]" />
+              <h2 className="text-lg font-bold text-[#17211C]">Step 1: Account details &amp; consent</h2>
+            </div>
+            <p className="text-sm text-[#47544D]">
+              Your account is ready. Set your profile and review these choices before starting health onboarding.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#17211C]">Full name</span>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#17211C]">Phone (optional)</span>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+254 712 345 678"
+                  className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-[#17211C]">Preferred glucose unit</span>
+                <select
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value as GlucoseUnit)}
+                  className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm"
+                >
+                  <option value="mmol_l">mmol/L (Kenya Standard)</option>
+                  <option value="mg_dl">mg/dL</option>
+                </select>
+              </label>
+            </div>
+            <div className="rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] p-4 space-y-3">
+              <p className="text-xs font-bold text-[#144D36] uppercase tracking-wide">
+                Kenya DPA (2019) and Terms consents
+              </p>
+              <label className="flex items-start gap-2.5 text-xs text-[#17211C]">
+                <input type="checkbox" checked={dpaHealthConsent} onChange={(e) => setDpaHealthConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#144D36]" />
+                <span><strong>Required:</strong> I consent to processing my sensitive metabolic health and lab data under the Kenya Data Protection Act (2019).</span>
+              </label>
+              <label className="flex items-start gap-2.5 text-xs text-[#17211C]">
+                <input type="checkbox" checked={aiDraftConsent} onChange={(e) => setAiDraftConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#144D36]" />
+                <span><strong>Required:</strong> I consent to zero-retention AI drafting for clinician triage and curated reports; clinical outputs require clinician sign-off.</span>
+              </label>
+              <label className="flex items-start gap-2.5 text-xs text-[#17211C]">
+                <input type="checkbox" checked={tosConsent} onChange={(e) => setTosConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#144D36]" />
+                <span><strong>Required:</strong> I accept the Afyattude Terms of Service and Clinical Safety Notice.</span>
+              </label>
+              <label className="flex items-start gap-2.5 text-xs text-[#47544D]">
+                <input type="checkbox" checked={fertilityConsent} onChange={(e) => setFertilityConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#144D36]" />
+                <span><strong>Optional:</strong> Enable PCOS and fertility cycle tracking.</span>
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleSaveAccountAndConsents}
+                disabled={saving}
+                data-action="consent.record"
+                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
+              >
+                {saving ? 'Saving...' : 'Save & continue to health onboarding'}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         {step === 1 ? (
           <section className="rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-6 space-y-5">
             <div className="flex items-center gap-2">
               <HeartHandshake className="h-5 w-5 text-[#144D36]" />
-              <h2 className="text-lg font-bold text-[#17211C]">Step 1: Clinical &amp; Anthropometric Baseline</h2>
+              <h2 className="text-lg font-bold text-[#17211C]">Step 2: Clinical &amp; Anthropometric Baseline</h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

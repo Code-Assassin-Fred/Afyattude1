@@ -3,13 +3,11 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { KeyRound } from 'lucide-react';
-import { extractErrorMessage, webApiClient } from '@/lib/api';
+import { firebaseAuthErrorMessage } from '@/lib/firebase';
+import { requestFirebasePasswordReset } from '@/lib/firebase';
 
 export default function ResetPasswordPage() {
-  const [step, setStep] = useState<'request' | 'confirm'>('request');
   const [email, setEmail] = useState('');
-  const [token, setToken] = useState('');
-  const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,29 +18,10 @@ export default function ResetPasswordPage() {
     setError(null);
     setStatusMessage(null);
     try {
-      await webApiClient.auth.requestPasswordReset({ email: email.trim() });
-      setStatusMessage('If the email exists, a recovery token has been sent. Enter it below.');
-      setStep('confirm');
+      await requestFirebasePasswordReset(email.trim());
+      setStatusMessage('Password reset link sent. Check your email and follow the Firebase reset instructions.');
     } catch (err) {
-      setError(extractErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleConfirmReset(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      await webApiClient.auth.resetPassword({
-        token: token.trim(),
-        new_password: newPassword,
-      });
-      setStatusMessage('Password updated successfully. You may now sign in.');
-    } catch (err) {
-      setError(extractErrorMessage(err));
+      setError(firebaseAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -66,84 +45,27 @@ export default function ResetPasswordPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F3EDE3] p-1 border border-[#DFD6C7]">
+        <form onSubmit={handleRequestReset} className="space-y-4">
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-[#17211C]">Account Email</span>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
+            />
+          </label>
           <button
-            type="button"
-            onClick={() => setStep('request')}
-            className={`py-2 rounded-lg text-xs font-semibold ${
-              step === 'request' ? 'bg-[#144D36] text-[#FFFFFF]' : 'bg-[#F3EDE3] text-[#47544D]'
-            }`}
+            type="submit"
+            disabled={loading}
+            data-action="auth.request_password_reset"
+            className="w-full px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
           >
-            1. Request Token
+            {loading ? 'Sending...' : 'Send Password Reset Link'}
           </button>
-          <button
-            type="button"
-            onClick={() => setStep('confirm')}
-            className={`py-2 rounded-lg text-xs font-semibold ${
-              step === 'confirm' ? 'bg-[#144D36] text-[#FFFFFF]' : 'bg-[#F3EDE3] text-[#47544D]'
-            }`}
-          >
-            2. Reset Password
-          </button>
-        </div>
-
-        {step === 'request' ? (
-          <form onSubmit={handleRequestReset} className="space-y-4">
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#17211C]">Account Email</span>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={loading}
-              data-action="auth.request_password_reset"
-              className="w-full px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
-            >
-              {loading ? 'Sending...' : 'Send Recovery Link'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleConfirmReset} className="space-y-4">
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#17211C]">Reset Token</span>
-              <input
-                type="text"
-                required
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="Paste recovery token"
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-[#17211C]">New Password</span>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={loading}
-              data-action="auth.reset_password"
-              className="w-full px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
-            >
-              {loading ? 'Updating...' : 'Confirm New Password'}
-            </button>
-          </form>
-        )}
+        </form>
 
         {statusMessage ? (
           <div className="rounded-xl bg-[#E3F3EA] border border-[#9FD3B6] px-3.5 py-2.5 text-xs text-[#176B3E]">

@@ -11,7 +11,7 @@ import {
 import type { MealTrackCode, RiskBand } from '@afyattude/shared-types';
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import {
   ActionButton,
@@ -25,7 +25,10 @@ import {
   type ToneVariant,
 } from '../../components/ThemeComponents';
 import { useAuthSession } from '../../services/app-providers';
-import { isAwaitingClinicianApproval } from '../../services/auth-session';
+import {
+  CURRENT_KENYA_DPA_POLICY_VERSION,
+  isAwaitingClinicianApproval,
+} from '../../services/auth-session';
 import { mobileApiClient } from '../../services/mobile-api';
 import { convertDisplayGlucoseToMmol, getGlucoseUnitLabel } from '../../utils/glucose';
 
@@ -51,6 +54,7 @@ export default function OnboardingScreen() {
   const {
     enrollmentStatus,
     profile,
+    user,
     glucoseUnit,
     setGlucoseUnit,
     refreshSession,
@@ -58,12 +62,20 @@ export default function OnboardingScreen() {
     logout,
   } = useAuthSession();
 
-  const [step, setStep] = useState<'baseline' | 'scorecard' | 'letter' | 'awaiting'>(() =>
+  const [step, setStep] = useState<'account' | 'baseline' | 'scorecard' | 'letter' | 'awaiting'>(() =>
     isAwaitingClinicianApproval(enrollmentStatus) || enrollmentStatus === 'changes_requested'
       ? 'awaiting'
-      : 'baseline',
+      : 'account',
   );
 
+  const [fullName, setFullName] = useState(user?.full_name ?? '');
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
+  const [aiDraftConsent, setAiDraftConsent] = useState(false);
+  const [termsConsent, setTermsConsent] = useState(false);
+  const [fertilityConsent, setFertilityConsent] = useState(
+    Boolean(profile?.fertility_module_enabled),
+  );
   // Step 1: Baseline & Track
   const [age, setAge] = useState(profile?.age ? String(profile.age) : '34');
   const [biologicalSex, setBiologicalSex] = useState<BiologicalSex>(
@@ -109,6 +121,86 @@ export default function OnboardingScreen() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      setFullName(user.full_name);
+      setPhone(user.phone ?? '');
+    }
+  }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    mobileApiClient.consent
+      .list()
+      .then(({ records }) => {
+        if (!active) return;
+        const granted = new Set(
+          records
+            .filter(
+              (record) =>
+                record.policy_version === CURRENT_KENYA_DPA_POLICY_VERSION && record.granted,
+            )
+            .map((record) => record.consent_type),
+        );
+        if (
+          granted.has('dpa_health_data') &&
+          granted.has('ai_draft_processing') &&
+          granted.has('terms_of_service')
+        ) {
+          setStep('baseline');
+        }
+        setFertilityConsent(granted.has('fertility_tracking'));
+      })
+      .catch((err) => {
+        if (active) {
+          setErrorMsg(err instanceof Error ? err.message : 'Unable to load consent history.');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSaveAccountAndConsents = async () => {
+    setErrorMsg(null);
+    if (fullName.trim().length < 2) {
+      setErrorMsg('Enter your full name to continue.');
+      return;
+    }
+    if (!dpaHealthConsent || !aiDraftConsent || !termsConsent) {
+      setErrorMsg('Accept the required health data, AI processing, and Terms consents to continue.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await mobileApiClient.auth.updateMe({
+        full_name: fullName.trim(),
+        phone: phone.trim() || null,
+        preferred_glucose_unit: glucoseUnit,
+      });
+      await Promise.all(
+        [
+          { consent_type: 'dpa_health_data' as const, granted: dpaHealthConsent },
+          { consent_type: 'ai_draft_processing' as const, granted: aiDraftConsent },
+          { consent_type: 'terms_of_service' as const, granted: termsConsent },
+          { consent_type: 'fertility_tracking' as const, granted: fertilityConsent },
+        ].map((consent) =>
+          mobileApiClient.consent.record({
+            ...consent,
+            policy_version: CURRENT_KENYA_DPA_POLICY_VERSION,
+          }),
+        ),
+      );
+      await refreshSession();
+      setStep('baseline');
+      setInfoMsg('Account details and consent preferences saved.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save account details and consent.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const liveScorecard = useMemo(() => {
     try {
@@ -276,11 +368,12 @@ export default function OnboardingScreen() {
       {infoMsg ? <StatusBanner title="Status update" message={infoMsg} tone="info" /> : null}
 
       <View style={styles.stepBar}>
-        {(['baseline', 'scorecard', 'letter', 'awaiting'] as const).map((s, idx) => (
+        {(['account', 'baseline', 'scorecard', 'letter', 'awaiting'] as const).map((s, idx) => (
           <TouchableOpacity
             key={s}
             style={[styles.stepChip, step === s ? styles.stepChipActive : styles.stepChipInactive]}
             onPress={() => setStep(s)}
+            disabled={step === 'account' && s !== 'account'}
           >
             <Text
               style={[
@@ -288,16 +381,68 @@ export default function OnboardingScreen() {
                 step === s ? styles.stepChipTextActive : styles.stepChipTextInactive,
               ]}
             >
-              {idx + 1}. {s === 'awaiting' ? 'Review' : s.charAt(0).toUpperCase() + s.slice(1)}
+              {`${idx + 1}. ${s === 'account' ? 'Profile & Consents' : s === 'awaiting' ? 'Review' : s.charAt(0).toUpperCase() + s.slice(1)}`}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
+      {step === 'account' ? (
+        <Card>
+          <SectionTitle
+            title="Step 1: Account details & consent"
+            subtitle="Your account is ready. Set your profile and review these choices before health onboarding."
+          />
+          <TextField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Your name" />
+          <TextField
+            label="Phone number (optional)"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="+254712345678"
+            keyboardType="phone-pad"
+          />
+          <UnitToggle unit={glucoseUnit} onChange={setGlucoseUnit} />
+          <View style={styles.switchRow}>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.switchLabel}>Health data processing (Required)</Text>
+              <Text style={styles.switchHint}>I consent to processing my sensitive metabolic health and lab data under the Kenya Data Protection Act (2019).</Text>
+            </View>
+            <Switch value={dpaHealthConsent} onValueChange={setDpaHealthConsent} />
+          </View>
+          <View style={styles.switchRow}>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.switchLabel}>Clinician-gated AI drafting (Required)</Text>
+              <Text style={styles.switchHint}>AI drafts support clinician triage and reports; clinical outputs require clinician sign-off.</Text>
+            </View>
+            <Switch value={aiDraftConsent} onValueChange={setAiDraftConsent} />
+          </View>
+          <View style={styles.switchRow}>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.switchLabel}>Terms of Service (Required)</Text>
+              <Text style={styles.switchHint}>I accept the Afyattude Terms of Service and Clinical Safety Notice.</Text>
+            </View>
+            <Switch value={termsConsent} onValueChange={setTermsConsent} />
+          </View>
+          <View style={styles.switchRow}>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.switchLabel}>PCOS & fertility tracking (Optional)</Text>
+              <Text style={styles.switchHint}>Enable optional cycle tracking and PCOS symptom correlation.</Text>
+            </View>
+            <Switch value={fertilityConsent} onValueChange={setFertilityConsent} />
+          </View>
+          <ActionButton
+            actionId="consent.record"
+            label="Save & continue to health onboarding"
+            onPress={handleSaveAccountAndConsents}
+            loading={loading}
+          />
+        </Card>
+      ) : null}
+
       {step === 'baseline' ? (
         <Card>
           <SectionTitle
-            title="Step 1: Baseline & Meal Track"
+            title="Step 2: Baseline & Meal Track"
             subtitle="Used for deterministic BMI, WHtR, and clinician-approved targets"
           />
           <TextField label="Age" value={age} onChangeText={setAge} keyboardType="numeric" />
@@ -629,6 +774,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 4,
+  },
+  switchTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  switchLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: afyattudeColors.inkPrimary,
+  },
+  switchHint: {
+    fontSize: 11,
+    color: afyattudeColors.inkSecondary,
+    lineHeight: 15,
   },
   previewBox: {
     backgroundColor: afyattudeColors.surfaceSubtle,

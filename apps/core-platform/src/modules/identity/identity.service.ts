@@ -181,6 +181,111 @@ export class IdentityService {
     return this.issueSession(user, input.traceId, 'auth.register');
   }
 
+  async exchangeFirebaseIdentity(input: {
+    uid: string;
+    email: string;
+    emailVerified: boolean;
+    full_name?: string;
+    phone?: string | null;
+    preferred_glucose_unit?: GlucoseUnit;
+    create_account: boolean;
+    traceId: string;
+  }): Promise<AuthSessionDto> {
+    const email = input.email.trim().toLowerCase();
+    if (!input.uid || !email) {
+      throw unauthorized('Firebase identity is missing a user ID or email', input.traceId);
+    }
+
+    const tenantId = await this.resolveDefaultTenantId();
+    const generatedPasswordHash = input.create_account
+      ? await this.cryptoAuth.hashPassword(crypto.randomBytes(32).toString('hex'))
+      : null;
+
+    const user = await this.db.withSystemContext(async (exec) => {
+      const linked = await exec.query<UserRow>(
+        `SELECT id, tenant_id, email, phone, full_name, password_hash, role, account_status,
+                preferred_glucose_unit
+         FROM identity.users
+         WHERE tenant_id = $1 AND firebase_uid = $2`,
+        [tenantId, input.uid],
+      );
+      if (linked.rows[0]) {
+        if (linked.rows[0].email !== email) {
+          if (!input.emailVerified) {
+            throw unauthorized('Verify your Firebase email before changing account email', input.traceId);
+          }
+          const updated = await exec.query<UserRow>(
+            `UPDATE identity.users SET email = $1, updated_at = now()
+             WHERE id = $2 AND tenant_id = $3
+             RETURNING id, tenant_id, email, phone, full_name, password_hash, role,
+                       account_status, preferred_glucose_unit`,
+            [email, linked.rows[0].id, tenantId],
+          );
+          return updated.rows[0]!;
+        }
+        return linked.rows[0];
+      }
+
+      const existing = await exec.query<UserRow>(
+        `SELECT id, tenant_id, email, phone, full_name, password_hash, role, account_status,
+                preferred_glucose_unit
+         FROM identity.users
+         WHERE tenant_id = $1 AND email = $2`,
+        [tenantId, email],
+      );
+      if (existing.rows[0]) {
+        if (!input.emailVerified) {
+          throw unauthorized('Verify your Firebase email before linking this existing account', input.traceId);
+        }
+        const linkedExisting = await exec.query<UserRow>(
+          `UPDATE identity.users SET firebase_uid = $1, updated_at = now()
+           WHERE id = $2 AND tenant_id = $3
+           RETURNING id, tenant_id, email, phone, full_name, password_hash, role,
+                     account_status, preferred_glucose_unit`,
+          [input.uid, existing.rows[0].id, tenantId],
+        );
+        return linkedExisting.rows[0]!;
+      }
+
+      if (!input.create_account || !generatedPasswordHash) {
+        throw notFound('No Afyattude account exists for this Firebase identity', input.traceId);
+      }
+
+      const suppliedName = input.full_name?.trim();
+      const fullName = suppliedName && suppliedName.length >= 2 ? suppliedName : email.split('@')[0]!;
+      const inserted = await exec.query<UserRow>(
+        `INSERT INTO identity.users
+          (tenant_id, firebase_uid, email, phone, full_name, password_hash, role, preferred_glucose_unit)
+         VALUES ($1, $2, $3, $4, $5, $6, 'member', $7)
+         RETURNING id, tenant_id, email, phone, full_name, password_hash, role,
+                   account_status, preferred_glucose_unit`,
+        [
+          tenantId,
+          input.uid,
+          email,
+          input.phone ?? null,
+          fullName,
+          generatedPasswordHash,
+          input.preferred_glucose_unit ?? 'mmol_l',
+        ],
+      );
+      const createdUser = inserted.rows[0]!;
+      await exec.query(
+        `INSERT INTO clinical.member_profiles
+          (user_id, tenant_id, enrollment_status, height_cm, baseline_weight_kg, baseline_waist_cm)
+         VALUES ($1, $2, 'onboarding_incomplete', 170, 75, 90)
+         ON CONFLICT (user_id) DO NOTHING`,
+        [createdUser.id, tenantId],
+      );
+      return createdUser;
+    });
+
+    if (user.account_status !== 'active') {
+      throw policyDenied(`Account is ${user.account_status}`, input.traceId);
+    }
+    return this.issueSession(user, input.traceId, 'auth.firebase_exchange');
+  }
+
   async login(input: {
     email: string;
     password: string;
@@ -443,6 +548,49 @@ export class IdentityService {
           enrollment_status: enrollmentStatus,
           profile,
         };
+      },
+    );
+  }
+
+  async updateMyProfile(
+    actor: { tenantId: string; actorId: string; role: Role; traceId: string },
+    input: { full_name: string; phone?: string | null; preferred_glucose_unit: GlucoseUnit },
+  ) {
+    const fullName = input.full_name.trim();
+    if (fullName.length < 2) {
+      throw validationFailed('full_name must contain at least 2 characters', actor.traceId);
+    }
+    if (!['mmol_l', 'mg_dl'].includes(input.preferred_glucose_unit)) {
+      throw validationFailed('preferred_glucose_unit must be mmol_l or mg_dl', actor.traceId);
+    }
+
+    return this.db.withActorContext(
+      { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
+      async (exec) => {
+        const updated = await exec.query<UserRow>(
+          `UPDATE identity.users
+           SET full_name = $1, phone = $2, preferred_glucose_unit = $3, updated_at = now()
+           WHERE id = $4 AND tenant_id = $5
+           RETURNING id, tenant_id, email, phone, full_name, password_hash, role,
+                     account_status, preferred_glucose_unit`,
+          [fullName, input.phone?.trim() || null, input.preferred_glucose_unit, actor.actorId, actor.tenantId],
+        );
+        const user = updated.rows[0];
+        if (!user) {
+          throw notFound('User not found', actor.traceId);
+        }
+
+        await this.audit.record(exec, {
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: actor.role,
+          actionId: 'auth.profile.update',
+          targetType: 'user',
+          targetId: actor.actorId,
+          decision: 'allow',
+          requestId: actor.traceId,
+        });
+        return this.toUserSummary(user);
       },
     );
   }

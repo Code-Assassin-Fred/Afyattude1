@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
-import { bffAuth, extractErrorMessage } from '@/lib/api';
+import { bffAuth, extractErrorMessage, homeRouteFor } from '@/lib/api';
+import { firebaseAuthErrorMessage, signInWithEmail, signInWithGoogle } from '@/lib/firebase';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,16 +19,33 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await bffAuth.login({ email, password });
-      if (res.user.role === 'admin') {
-        router.push('/admin');
-      } else if (res.user.role === 'clinician' || res.user.role === 'coach') {
-        router.push('/clinician');
-      } else {
-        router.push('/member');
-      }
+      const firebaseUser = await signInWithEmail(email.trim(), password);
+      await bffAuth.exchangeFirebase({
+        id_token: await firebaseUser.getIdToken(),
+        create_account: false,
+      });
+      const me = await bffAuth.me();
+      router.push(homeRouteFor(me));
     } catch (err) {
-      setError(extractErrorMessage(err));
+      setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setLoading(true);
+    setError(null);
+    try {
+      const firebaseUser = await signInWithGoogle();
+      await bffAuth.exchangeFirebase({
+        id_token: await firebaseUser.getIdToken(),
+        create_account: false,
+      });
+      const me = await bffAuth.me();
+      router.push(homeRouteFor(me));
+    } catch (err) {
+      setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -50,6 +68,17 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={loading}
+          data-action="auth.login"
+          className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#17211C] hover:bg-[#F3EDE3] disabled:opacity-60"
+        >
+          Continue with Google
+        </button>
+        <div className="text-center text-xs text-[#47544D]">or sign in with email</div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block space-y-1">

@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/firebase/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a Firebase ID token and issue an Afyattude session */
+        post: operations["authFirebaseExchange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -154,7 +171,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update current user's profile details during onboarding */
+        patch: operations["authUpdateMe"];
         trace?: never;
     };
     "/v1/consent": {
@@ -787,6 +805,13 @@ export interface components {
             email: string;
             password: string;
         };
+        FirebaseExchangeRequest: {
+            id_token: string;
+            full_name?: string;
+            phone?: string | null;
+            preferred_glucose_unit?: components["schemas"]["GlucoseUnit"];
+            create_account: boolean;
+        };
         UserSummary: {
             /** Format: uuid */
             id: string;
@@ -811,6 +836,11 @@ export interface components {
             user: components["schemas"]["UserSummary"];
             enrollment_status: components["schemas"]["EnrollmentStatus"];
             profile?: components["schemas"]["MemberProfile"] | null;
+        };
+        UserProfileUpdateInput: {
+            full_name: string;
+            phone?: string | null;
+            preferred_glucose_unit: components["schemas"]["GlucoseUnit"];
         };
         ConsentRecordInput: {
             /** @enum {string} */
@@ -1335,6 +1365,32 @@ export interface operations {
             401: components["responses"]["PolicyDenied"];
         };
     };
+    authFirebaseExchange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirebaseExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Firebase identity exchanged for an Afyattude session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionResponse"];
+                };
+            };
+            401: components["responses"]["PolicyDenied"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     authRefresh: {
         parameters: {
             query?: never;
@@ -1461,6 +1517,32 @@ export interface operations {
                     "application/json": components["schemas"]["UserMeResponse"];
                 };
             };
+            401: components["responses"]["PolicyDenied"];
+        };
+    };
+    authUpdateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserProfileUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description Updated user profile details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSummary"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["PolicyDenied"];
         };
     };

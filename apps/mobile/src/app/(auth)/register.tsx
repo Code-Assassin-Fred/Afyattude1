@@ -1,8 +1,7 @@
-import type { GlucoseUnit } from '@afyattude/shared-types';
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import {
   ActionButton,
   Card,
@@ -11,56 +10,41 @@ import {
   SectionTitle,
   StatusBanner,
   TextField,
-  UnitToggle,
 } from '../../components/ThemeComponents';
+import { GoogleAuthButton } from '../../components/GoogleAuthButton';
 import { useAuthSession } from '../../services/app-providers';
+import { firebaseAuthErrorMessage } from '../../services/firebase';
 import { getPostAuthRoute } from '../../services/auth-session';
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { register } = useAuthSession();
-
-  const [fullName, setFullName] = useState('');
+  const { register, registerWithGoogleIdToken } = useAuthSession();
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [preferredUnit, setPreferredUnit] = useState<GlucoseUnit>('mmol_l');
-
-  // Kenya DPA (2019) explicit consent switches
-  const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
-  const [aiDraftConsent, setAiDraftConsent] = useState(true);
-  const [fertilityConsent, setFertilityConsent] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleRegister = async () => {
     setErrorMsg(null);
-    if (!dpaHealthConsent) {
-      setErrorMsg(
-        'Please accept the Kenya Data Protection Act (2019) health data processing consent to proceed.',
-      );
-      return;
-    }
     setLoading(true);
     try {
-      const next = await register(
-        {
-          full_name: fullName.trim(),
-          email: email.trim(),
-          phone: phone.trim() ? phone.trim() : null,
-          password,
-          preferred_glucose_unit: preferredUnit,
-        },
-        {
-          dpaHealthData: dpaHealthConsent,
-          aiDraftProcessing: aiDraftConsent,
-          fertilityTracking: fertilityConsent,
-        },
-      );
+      const next = await register(email.trim(), password);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Registration failed.');
+      setErrorMsg(firebaseAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleRegister = async (idToken: string) => {
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const next = await registerWithGoogleIdToken(idToken);
+      router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
+    } catch (err) {
+      setErrorMsg(firebaseAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -68,19 +52,22 @@ export default function RegisterScreen() {
 
   return (
     <ScreenContainer>
-      {errorMsg ? <StatusBanner title="Registration error" message={errorMsg} tone="danger" /> : null}
+      <View style={styles.brandHeader}>
+        <Text style={styles.brandName}>Afyattude</Text>
+        <Text style={styles.brandTagline}>Create your account, then complete onboarding.</Text>
+      </View>
+
+      {errorMsg ? <StatusBanner title="Sign-up error" message={errorMsg} tone="danger" /> : null}
 
       <Card>
-        <SectionTitle
-          title="Member account details"
-          subtitle="Kenya-first metabolic wellness enrollment"
+        <SectionTitle title="Create your account" subtitle="Choose Google or sign up with email and password" />
+        <GoogleAuthButton
+          actionId="auth.register"
+          label="Continue with Google"
+          loading={loading}
+          onIdToken={handleGoogleRegister}
         />
-        <TextField
-          label="Full name"
-          value={fullName}
-          onChangeText={setFullName}
-          placeholder="Member name"
-        />
+        <Text style={styles.orText}>or sign up with email</Text>
         <TextField
           label="Email address"
           value={email}
@@ -90,113 +77,47 @@ export default function RegisterScreen() {
           autoCapitalize="none"
         />
         <TextField
-          label="Phone number (optional)"
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="+254712345678"
-          keyboardType="phone-pad"
-        />
-        <TextField
           label="Password (8+ characters)"
           value={password}
           onChangeText={setPassword}
-          placeholder="Create strong password"
+          placeholder="Create a password"
           secureTextEntry
           autoCapitalize="none"
         />
-        <UnitToggle unit={preferredUnit} onChange={setPreferredUnit} />
-      </Card>
-
-      <Card>
-        <SectionTitle
-          title="Kenya Data Protection Act (2019) consents"
-          subtitle="Explicit consent recorded immutably with policy version 2025.1"
-        />
-        <View style={styles.switchRow}>
-          <View style={styles.switchTextWrap}>
-            <Text style={styles.switchLabel}>Health & Metabolic Data Processing (Required)</Text>
-            <Text style={styles.switchHint}>
-              Allows clinicians and the Afyattude care team to review your biomarkers, meals, and daily logs.
-            </Text>
-          </View>
-          <Switch
-            value={dpaHealthConsent}
-            onValueChange={setDpaHealthConsent}
-            trackColor={{ false: afyattudeColors.mutedBorder, true: afyattudeColors.primary }}
-            thumbColor={afyattudeColors.card}
-          />
-        </View>
-
-        <View style={styles.switchRow}>
-          <View style={styles.switchTextWrap}>
-            <Text style={styles.switchLabel}>Clinician-Gated AI Draft Assistance</Text>
-            <Text style={styles.switchHint}>
-              AI drafts for triage and reports are never shown without clinician confirmation.
-            </Text>
-          </View>
-          <Switch
-            value={aiDraftConsent}
-            onValueChange={setAiDraftConsent}
-            trackColor={{ false: afyattudeColors.mutedBorder, true: afyattudeColors.primary }}
-            thumbColor={afyattudeColors.card}
-          />
-        </View>
-
-        <View style={styles.switchRow}>
-          <View style={styles.switchTextWrap}>
-            <Text style={styles.switchLabel}>Optional PCOS & Fertility Module</Text>
-            <Text style={styles.switchHint}>
-              Enable optional cycle tracking and PCOS symptom correlation.
-            </Text>
-          </View>
-          <Switch
-            value={fertilityConsent}
-            onValueChange={setFertilityConsent}
-            trackColor={{ false: afyattudeColors.mutedBorder, true: afyattudeColors.primary }}
-            thumbColor={afyattudeColors.card}
-          />
-        </View>
-
         <ActionButton
           actionId="auth.register"
-          label="Register & Record DPA Consent"
+          label="Create account & continue"
           onPress={handleRegister}
           loading={loading}
         />
-        <ActionButton
-          actionId="consent.record"
-          label="Already have an account? Sign In"
+        <NavButton
+          label="Already have an account? Sign in"
           onPress={() => router.replace('/(auth)/login')}
           variant="secondary"
         />
-        <NavButton label="Back to login" onPress={() => router.replace('/(auth)/login')} />
       </Card>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: afyattudeColors.border,
+  brandHeader: {
+    paddingVertical: 12,
+    gap: 4,
   },
-  switchTextWrap: {
-    flex: 1,
-    gap: 2,
+  brandName: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: afyattudeColors.primary,
   },
-  switchLabel: {
+  brandTagline: {
     fontSize: 14,
-    fontWeight: '600',
-    color: afyattudeColors.inkPrimary,
-  },
-  switchHint: {
-    fontSize: 12,
     color: afyattudeColors.inkSecondary,
-    lineHeight: 16,
+  },
+  orText: {
+    textAlign: 'center',
+    color: afyattudeColors.inkSecondary,
+    fontSize: 12,
+    marginVertical: 8,
   },
 });

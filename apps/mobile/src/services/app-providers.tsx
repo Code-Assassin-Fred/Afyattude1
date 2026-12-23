@@ -25,10 +25,9 @@ interface AuthContextValue extends AuthSessionState {
   setGlucoseUnit: (unit: GlucoseUnit) => void;
   refreshSession: () => Promise<AuthSessionState>;
   login: (email: string, password: string) => Promise<AuthSessionState>;
-  register: (
-    input: CoreSchemas['RegisterRequest'],
-    consents: { dpaHealthData: boolean; aiDraftProcessing: boolean; fertilityTracking?: boolean },
-  ) => Promise<AuthSessionState>;
+  loginWithGoogleIdToken: (idToken: string) => Promise<AuthSessionState>;
+  register: (email: string, password: string) => Promise<AuthSessionState>;
+  registerWithGoogleIdToken: (idToken: string) => Promise<AuthSessionState>;
   logout: () => Promise<void>;
   applyEnrollmentStatus: (
     status: EnrollmentStatus,
@@ -79,16 +78,21 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     return next;
   }, []);
 
-  const register = useCallback(
-    async (
-      input: CoreSchemas['RegisterRequest'],
-      consents: {
-        dpaHealthData: boolean;
-        aiDraftProcessing: boolean;
-        fertilityTracking?: boolean;
-      },
-    ) => {
-      const next = await authSessionService.registerWithKenyaDpaConsent(input, consents);
+  const loginWithGoogleIdToken = useCallback(async (idToken: string) => {
+    const next = await authSessionService.loginWithGoogleIdToken(idToken);
+    setState(next);
+    return next;
+  }, []);
+
+  const register = useCallback(async (email: string, password: string) => {
+    const next = await authSessionService.registerWithEmail(email, password);
+    setState(next);
+    return next;
+  }, []);
+
+  const registerWithGoogleIdToken = useCallback(
+    async (idToken: string) => {
+      const next = await authSessionService.registerWithGoogleIdToken(idToken);
       setState(next);
       return next;
     },
@@ -128,11 +132,24 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       setGlucoseUnit,
       refreshSession,
       login,
+      loginWithGoogleIdToken,
       register,
+      registerWithGoogleIdToken,
       logout,
       applyEnrollmentStatus,
     }),
-    [state, isLoading, setGlucoseUnit, refreshSession, login, register, logout, applyEnrollmentStatus],
+    [
+      state,
+      isLoading,
+      setGlucoseUnit,
+      refreshSession,
+      login,
+      loginWithGoogleIdToken,
+      register,
+      registerWithGoogleIdToken,
+      logout,
+      applyEnrollmentStatus,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

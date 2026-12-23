@@ -17,6 +17,12 @@
       "@afyattude/ui-tokens": ["../../packages/ui-tokens/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vitest.config.ts"],
-  "exclude": ["node_modules", "dist", ".expo"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vitest.config.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
 }

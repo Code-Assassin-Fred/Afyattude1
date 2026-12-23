@@ -56,6 +56,25 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
 }
 
 export const bffAuth = {
+  async exchangeFirebase(input: {
+    id_token: string;
+    full_name?: string;
+    phone?: string | null;
+    preferred_glucose_unit?: GlucoseUnit;
+    create_account: boolean;
+  }): Promise<BffAuthResponse> {
+    const res = await fetch('/api/auth/firebase', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify(input),
+    });
+    return parseJsonOrThrow<BffAuthResponse>(res);
+  },
+
   async login(input: { email: string; password: string }): Promise<BffAuthResponse> {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
@@ -91,12 +110,19 @@ export const bffAuth = {
   },
 
   async logout(): Promise<{ ok: boolean }> {
-    const res = await fetch('/api/auth/logout', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Idempotency-Key': generateUuidV4() },
-      credentials: 'include',
-    });
-    return parseJsonOrThrow<{ ok: boolean }>(res);
+    try {
+      const res = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Idempotency-Key': generateUuidV4() },
+        credentials: 'include',
+      });
+      return await parseJsonOrThrow<{ ok: boolean }>(res);
+    } finally {
+      if (typeof window !== 'undefined') {
+        const { signOutFirebase } = await import('./firebase');
+        await signOutFirebase();
+      }
+    }
   },
 
   async me(): Promise<CoreSchemas['UserMeResponse']> {

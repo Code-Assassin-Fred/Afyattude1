@@ -5,7 +5,9 @@ import { IdempotencyService } from '../common/idempotency.service.js';
 import { DatabaseService } from '../db/database.service.js';
 import { seedDatabase } from '../db/seed.js';
 import { CryptoAuthService } from '../modules/identity/crypto-auth.service.js';
+import { IdentityService } from '../modules/identity/identity.service.js';
 import { assertMemberApprovedIfMember } from '../modules/clinical/onboarding-approval.service.js';
+import { MailerService } from '../common/mailer.service.js';
 import { TriageService } from '../modules/triage/triage.service.js';
 import { AuditService, OutboxService } from '../modules/audit/audit-outbox.service.js';
 
@@ -56,7 +58,89 @@ describe('PGlite core integration', () => {
       const migrationCount = await exec.query<{ count: string }>(
         'SELECT COUNT(*)::text AS count FROM public._schema_migrations',
       );
-      expect(Number(migrationCount.rows[0]!.count)).toBe(10);
+      expect(Number(migrationCount.rows[0]!.count)).toBe(11);
+    });
+  });
+
+  it('creates and links Firebase identities without replacing existing account roles', async () => {
+    const identity = new IdentityService(
+      db,
+      new CryptoAuthService(),
+      new AuditService(),
+      new MailerService(),
+    );
+
+    const created = await identity.exchangeFirebaseIdentity({
+      uid: 'firebase-new-member',
+      email: 'firebase.new@afyattude.org',
+      emailVerified: false,
+      full_name: 'Firebase Member',
+      create_account: true,
+      traceId: 'firebase-create-test',
+    });
+    const repeat = await identity.exchangeFirebaseIdentity({
+      uid: 'firebase-new-member',
+      email: 'firebase.new@afyattude.org',
+      emailVerified: false,
+      create_account: false,
+      traceId: 'firebase-login-test',
+    });
+
+    expect(repeat.user.id).toBe(created.user.id);
+    const updatedProfile = await identity.updateMyProfile(
+      {
+        tenantId: created.user.tenant_id,
+        actorId: created.user.id,
+        role: created.user.role,
+        traceId: 'firebase-profile-update-test',
+      },
+      {
+        full_name: 'Updated Firebase Member',
+        phone: '+254700000000',
+        preferred_glucose_unit: 'mg_dl',
+      },
+    );
+    expect(updatedProfile).toMatchObject({
+      full_name: 'Updated Firebase Member',
+      phone: '+254700000000',
+      preferred_glucose_unit: 'mg_dl',
+    });
+    await expect(
+      identity.updateMyProfile(
+        {
+          tenantId: created.user.tenant_id,
+          actorId: created.user.id,
+          role: created.user.role,
+          traceId: 'firebase-invalid-profile-update-test',
+        },
+        { full_name: ' ', preferred_glucose_unit: 'mmol_l' },
+      ),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(
+      identity.exchangeFirebaseIdentity({
+        uid: 'firebase-unverified-link',
+        email: 'amina.member@afyattude.org',
+        emailVerified: false,
+        create_account: true,
+        traceId: 'firebase-unverified-link-test',
+      }),
+    ).rejects.toMatchObject({ code: 'policy_denied' });
+
+    const linked = await identity.exchangeFirebaseIdentity({
+      uid: 'firebase-verified-link',
+      email: 'amina.member@afyattude.org',
+      emailVerified: true,
+      create_account: true,
+      traceId: 'firebase-verified-link-test',
+    });
+    expect(linked.user.id).toBe(memberId);
+    expect(linked.user.role).toBe('member');
+    await db.withSystemContext(async (exec) => {
+      const profile = await exec.query<{ enrollment_status: string }>(
+        'SELECT enrollment_status FROM clinical.member_profiles WHERE user_id = $1',
+        [created.user.id],
+      );
+      expect(profile.rows[0]!.enrollment_status).toBe('onboarding_incomplete');
     });
   });
 

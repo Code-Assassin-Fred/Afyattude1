@@ -1,0 +1,45 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { getDefaultConfig } = require('expo/metro-config');
+
+const config = getDefaultConfig(__dirname);
+const workspacePackagesPath = path.resolve(__dirname, '../../packages');
+const workspacePackageEntrypoints = new Map([
+  ['@afyattude/api-client', 'api-client'],
+  ['@afyattude/clinical-math', 'clinical-math'],
+  ['@afyattude/shared-types', 'shared-types'],
+  ['@afyattude/ui-tokens', 'ui-tokens'],
+]);
+
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const packageName = workspacePackageEntrypoints.get(moduleName);
+  if (packageName) {
+    return {
+      type: 'sourceFile',
+      filePath: path.join(workspacePackagesPath, packageName, 'dist/index.js'),
+    };
+  }
+
+  const packagePath = path.relative(workspacePackagesPath, context.originModulePath);
+  if (
+    !packagePath.startsWith('..') &&
+    !path.isAbsolute(packagePath) &&
+    moduleName.startsWith('.') &&
+    moduleName.endsWith('.js')
+  ) {
+    const sourcePath = path.resolve(
+      path.dirname(context.originModulePath),
+      moduleName.slice(0, -3),
+    );
+    for (const extension of ['.ts', '.tsx']) {
+      const filePath = `${sourcePath}${extension}`;
+      if (fs.existsSync(filePath)) {
+        return { type: 'sourceFile', filePath };
+      }
+    }
+  }
+
+  return context.resolveRequest(context, moduleName, platform);
+};
+
+module.exports = config;
