@@ -91,7 +91,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#17211C] flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-68 lg:flex-col lg:shrink-0 bg-[#144D36] text-[#FFFFFF] border-r border-[#0E3928]">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:shrink-0 bg-[#144D36] text-[#FFFFFF] border-r border-[#0E3928]">
         <div className="px-6 py-6 border-b border-[#0E3928]">
           <Link
             href="/"
@@ -115,7 +115,7 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#FFFFFF] ${
+                className={`flex min-h-11 items-center justify-between gap-3 px-3.5 py-3 rounded-lg text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#FFFFFF] ${
                   active
                     ? 'bg-[#FFFFFF] text-[#144D36]'
                     : 'bg-[#144D36] text-[#E3EFEA] hover:bg-[#0E3928] hover:text-[#FFFFFF]'
@@ -235,7 +235,7 @@ export function AppShell({
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium ${
+                    className={`flex min-h-11 items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium ${
                       active
                         ? 'bg-[#144D36] text-[#FFFFFF]'
                         : 'bg-[#FAF7F2] text-[#17211C] border border-[#DFD6C7]'
