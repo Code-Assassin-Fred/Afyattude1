@@ -202,8 +202,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit baseline profile, track selection, and SMART goals; transitions member to pending_clinician_approval */
+        /** Save baseline details and optionally save track selection and SMART goals */
         post: operations["onboardingSubmitBaseline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/onboarding/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return completion state derived from the caller's persisted onboarding records */
+        get: operations["onboardingGetProgress"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -873,8 +890,16 @@ export interface components {
             }[];
             support_system?: string | null;
             fertility_module_enabled?: boolean;
-            selected_track_code: components["schemas"]["MealTrackCode"];
+            selected_track_code?: components["schemas"]["MealTrackCode"];
             weekly_smart_goals?: string[];
+        };
+        OnboardingProgress: {
+            account_completed: boolean;
+            profile_completed: boolean;
+            scorecard_completed: boolean;
+            plan_completed: boolean;
+            letter_completed: boolean;
+            enrollment_status: components["schemas"]["EnrollmentStatus"];
         };
         MemberProfile: {
             /** Format: uuid */
@@ -894,6 +919,13 @@ export interface components {
             height_cm: number;
             baseline_weight_kg: number;
             baseline_waist_cm: number;
+            medical_conditions?: string[];
+            medications_supplements?: ({
+                name: string;
+            } & {
+                [key: string]: unknown;
+            })[];
+            support_system?: string | null;
             fertility_module_enabled?: boolean;
             selected_track_code: components["schemas"]["MealTrackCode"];
             custom_carb_target_g?: number | null;
@@ -1612,7 +1644,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Baseline saved and queued for clinician approval */
+            /** @description Baseline profile saved */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1622,6 +1654,27 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationFailed"];
+        };
+    };
+    onboardingGetProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per-step onboarding completion state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingProgress"];
+                };
+            };
+            401: components["responses"]["PolicyDenied"];
         };
     };
     scorecardGetLatest: {

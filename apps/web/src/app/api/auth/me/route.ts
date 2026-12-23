@@ -4,6 +4,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
   buildBffErrorResponse,
+  buildCoreUnavailableResponse,
   clearAuthCookies,
   getCoreApiUrl,
   parseUpstreamPayload,
@@ -102,7 +103,7 @@ export async function GET(): Promise<NextResponse> {
 
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to reach Core API';
-    return buildBffErrorResponse(502, 'policy_denied', message);
+    console.error('Unable to reach Core API while loading the session.', error);
+    return buildCoreUnavailableResponse();
   }
 }

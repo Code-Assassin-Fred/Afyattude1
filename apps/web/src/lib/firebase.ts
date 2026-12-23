@@ -7,8 +7,10 @@ import {
   GoogleAuthProvider,
   sendEmailVerification,
   sendPasswordResetEmail,
+  getRedirectResult,
   signInWithEmailAndPassword,
-  signInWithPopup,
+  signInWithRedirect,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 
@@ -29,9 +31,14 @@ function getClientAuth() {
   return getAuth(app);
 }
 
-export async function registerWithEmail(email: string, password: string): Promise<User> {
+export async function registerWithEmail(
+  email: string,
+  password: string,
+  fullName: string,
+): Promise<User> {
   const auth = getClientAuth();
   const user = (await createUserWithEmailAndPassword(auth, email, password)).user;
+  await updateProfile(user, { displayName: fullName.trim() });
   await sendEmailVerification(user);
   return user;
 }
@@ -41,11 +48,15 @@ export async function signInWithEmail(email: string, password: string): Promise<
   return credential.user;
 }
 
-export async function signInWithGoogle(): Promise<User> {
+export async function signInWithGoogle(): Promise<void> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const credential = await signInWithPopup(getClientAuth(), provider);
-  return credential.user;
+  await signInWithRedirect(getClientAuth(), provider);
+}
+
+export async function consumeGoogleRedirect(): Promise<User | null> {
+  const result = await getRedirectResult(getClientAuth());
+  return result?.user ?? null;
 }
 
 export async function signOutFirebase(): Promise<void> {

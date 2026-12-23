@@ -5,8 +5,11 @@ import { IdempotencyService } from '../common/idempotency.service.js';
 import { DatabaseService } from '../db/database.service.js';
 import { seedDatabase } from '../db/seed.js';
 import { CryptoAuthService } from '../modules/identity/crypto-auth.service.js';
-import { IdentityService } from '../modules/identity/identity.service.js';
-import { assertMemberApprovedIfMember } from '../modules/clinical/onboarding-approval.service.js';
+import { ConsentService, IdentityService } from '../modules/identity/identity.service.js';
+import {
+  assertMemberApprovedIfMember,
+  OnboardingService,
+} from '../modules/clinical/onboarding-approval.service.js';
 import { MailerService } from '../common/mailer.service.js';
 import { TriageService } from '../modules/triage/triage.service.js';
 import { AuditService, OutboxService } from '../modules/audit/audit-outbox.service.js';
@@ -78,6 +81,7 @@ describe('PGlite core integration', () => {
       create_account: true,
       traceId: 'firebase-create-test',
     });
+
     const repeat = await identity.exchangeFirebaseIdentity({
       uid: 'firebase-new-member',
       email: 'firebase.new@afyattude.org',
@@ -141,6 +145,103 @@ describe('PGlite core integration', () => {
         [created.user.id],
       );
       expect(profile.rows[0]!.enrollment_status).toBe('onboarding_incomplete');
+    });
+  });
+
+  it('derives onboarding step completion from persisted records and gates final submission', async () => {
+    const audit = new AuditService();
+    const outbox = new OutboxService();
+    const identity = new IdentityService(db, new CryptoAuthService(), audit, new MailerService());
+    const created = await identity.exchangeFirebaseIdentity({
+      uid: 'firebase-onboarding-progress-test',
+      email: 'firebase.onboarding.progress@afyattude.org',
+      emailVerified: false,
+      full_name: 'Onboarding Progress Member',
+      create_account: true,
+      traceId: 'onboarding-progress-create',
+    });
+    const actor = {
+      tenantId: created.user.tenant_id,
+      actorId: created.user.id,
+      role: created.user.role,
+      email: created.user.email,
+      traceId: 'onboarding-progress-test',
+      requestIp: '127.0.0.1',
+      userAgent: 'vitest',
+    };
+    const onboarding = new OnboardingService(db, audit, outbox);
+    const baseline = {
+      age: 36,
+      biological_sex: 'female' as const,
+      height_cm: 165,
+      baseline_weight_kg: 78,
+      baseline_waist_cm: 92,
+      medical_conditions: [],
+    };
+    const consent = new ConsentService(db, audit);
+    await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
+      account_completed: false,
+      profile_completed: false,
+    });
+    await expect(onboarding.submitBaseline(actor, baseline)).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
+
+    for (const consentType of [
+      'dpa_health_data',
+      'ai_draft_processing',
+      'terms_of_service',
+    ] as const) {
+      await consent.recordConsent(actor, {
+        consent_type: consentType,
+        policy_version: '2026-ke-dpa-v1',
+        granted: true,
+      });
+    }
+
+    await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
+      account_completed: true,
+      profile_completed: false,
+      scorecard_completed: false,
+      plan_completed: false,
+      letter_completed: false,
+      enrollment_status: 'onboarding_incomplete',
+    });
+    await expect(
+      onboarding.lockFutureSelfLetter(actor, { letter_text: 'A note for my future self.' }),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
+
+    await onboarding.submitBaseline(actor, baseline);
+    await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
+      profile_completed: true,
+      plan_completed: false,
+    });
+    await onboarding.recordScorecard(actor, {
+      assessment_type: 'baseline',
+      input_unit: 'mmol_l',
+      weight_kg: 78,
+      waist_cm: 92,
+    });
+    await onboarding.submitBaseline(actor, {
+      ...baseline,
+      selected_track_code: 'moderate',
+      weekly_smart_goals: ['Walk after dinner three times this week.'],
+    });
+    await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
+      account_completed: true,
+      profile_completed: true,
+      scorecard_completed: true,
+      plan_completed: true,
+      letter_completed: false,
+      enrollment_status: 'onboarding_incomplete',
+    });
+
+    await onboarding.lockFutureSelfLetter(actor, {
+      letter_text: 'A note for my future self.',
+    });
+    await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
+      letter_completed: true,
+      enrollment_status: 'pending_clinician_approval',
     });
   });
 

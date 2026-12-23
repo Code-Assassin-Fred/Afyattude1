@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   buildBffErrorResponse,
+  buildCoreUnavailableResponse,
   getCoreApiUrl,
   parseUpstreamPayload,
   setAuthCookies,
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to reach auth service';
-    return buildBffErrorResponse(502, 'policy_denied', message);
+    console.error('Unable to reach Core API during sign-in.', error);
+    return buildCoreUnavailableResponse();
   }
 }

@@ -1,6 +1,6 @@
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   ActionButton,
@@ -18,17 +18,46 @@ import { getPostAuthRoute } from '../../services/auth-session';
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { register, registerWithGoogleIdToken } = useAuthSession();
+  const {
+    isAuthenticated,
+    isLoading: authLoading,
+    sessionError,
+    enrollmentStatus,
+    register,
+    registerWithGoogleIdToken,
+  } = useAuthSession();
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!authLoading && sessionError) {
+      router.replace('/');
+    } else if (!authLoading && isAuthenticated) {
+      router.replace(getPostAuthRoute(isAuthenticated, enrollmentStatus));
+    }
+  }, [authLoading, enrollmentStatus, isAuthenticated, router, sessionError]);
+
   const handleRegister = async () => {
     setErrorMsg(null);
+    if (fullName.trim().length < 2) {
+      setErrorMsg('Enter your full name to continue.');
+      return;
+    }
+    if (password.length < 8) {
+      setErrorMsg('Use a password with at least 8 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg('Passwords do not match.');
+      return;
+    }
     setLoading(true);
     try {
-      const next = await register(email.trim(), password);
+      const next = await register(email.trim(), password, fullName);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
     } catch (err) {
       setErrorMsg(firebaseAuthErrorMessage(err));
@@ -64,16 +93,31 @@ export default function RegisterScreen() {
         <GoogleAuthButton
           actionId="auth.register"
           label="Continue with Google"
-          loading={loading}
+          loading={loading || authLoading}
           onIdToken={handleGoogleRegister}
         />
         <Text style={styles.orText}>or sign up with email</Text>
+        <TextField
+          label="Full name"
+          value={fullName}
+          onChangeText={setFullName}
+          placeholder="Your full name"
+          autoCapitalize="words"
+        />
         <TextField
           label="Email address"
           value={email}
           onChangeText={setEmail}
           placeholder="amina@example.co.ke"
           keyboardType="email-address"
+          autoCapitalize="none"
+        />
+        <TextField
+          label="Confirm password"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          placeholder="Confirm your password"
+          secureTextEntry
           autoCapitalize="none"
         />
         <TextField
@@ -88,7 +132,7 @@ export default function RegisterScreen() {
           actionId="auth.register"
           label="Create account & continue"
           onPress={handleRegister}
-          loading={loading}
+          loading={loading || authLoading}
         />
         <NavButton
           label="Already have an account? Sign in"

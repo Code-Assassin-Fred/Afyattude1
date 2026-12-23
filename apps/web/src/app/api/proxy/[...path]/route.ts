@@ -4,6 +4,7 @@ import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
   buildBffErrorResponse,
+  buildCoreUnavailableResponse,
   getCoreApiUrl,
   refreshUpstreamSession,
   setAuthCookies,
@@ -87,8 +88,8 @@ async function forwardProxyRequest(req: NextRequest, context: RouteParams): Prom
     if (refreshed) setAuthCookies(response, refreshed);
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Upstream proxy error';
-    return buildBffErrorResponse(502, 'policy_denied', `Core API unreachable: ${message}`);
+    console.error('Unable to reach Core API through the BFF proxy.', error);
+    return buildCoreUnavailableResponse();
   }
 }
 

@@ -1,6 +1,6 @@
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   ActionButton,
@@ -18,7 +18,14 @@ import { authSessionService, getPostAuthRoute } from '../../services/auth-sessio
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { login, loginWithGoogleIdToken } = useAuthSession();
+  const {
+    isAuthenticated,
+    isLoading: authLoading,
+    sessionError,
+    enrollmentStatus,
+    login,
+    loginWithGoogleIdToken,
+  } = useAuthSession();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +33,14 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && sessionError) {
+      router.replace('/');
+    } else if (!authLoading && isAuthenticated) {
+      router.replace(getPostAuthRoute(isAuthenticated, enrollmentStatus));
+    }
+  }, [authLoading, enrollmentStatus, isAuthenticated, router, sessionError]);
 
   const handleLogin = async () => {
     setErrorMsg(null);
@@ -89,7 +104,7 @@ export default function LoginScreen() {
           <GoogleAuthButton
             actionId="auth.login"
             label="Continue with Google"
-            loading={loading}
+            loading={loading || authLoading}
             onIdToken={handleGoogleSignIn}
           />
           <TextField
@@ -112,11 +127,16 @@ export default function LoginScreen() {
             actionId="auth.login"
             label="Sign in"
             onPress={handleLogin}
-            loading={loading}
+            loading={loading || authLoading}
           />
           <NavButton
             label="Forgot password?"
             onPress={() => setResetMode(true)}
+            variant="secondary"
+          />
+          <NavButton
+            label="Create member account"
+            onPress={() => router.push('/(auth)/register')}
             variant="secondary"
           />
         </Card>
@@ -139,7 +159,7 @@ export default function LoginScreen() {
             label="Send password reset link"
             onPress={handleRequestReset}
             variant="accent"
-            loading={loading}
+            loading={loading || authLoading}
           />
           <NavButton
             label="Back to sign in"
@@ -149,17 +169,6 @@ export default function LoginScreen() {
         </Card>
       )}
 
-      <Card>
-        <SectionTitle
-          title="New to Afyattude?"
-          subtitle="Register your account, record Kenya DPA consent, and submit your baseline scorecard"
-        />
-        <NavButton
-          label="Create member account"
-          onPress={() => router.push('/(auth)/register')}
-          variant="secondary"
-        />
-      </Card>
     </ScreenContainer>
   );
 }

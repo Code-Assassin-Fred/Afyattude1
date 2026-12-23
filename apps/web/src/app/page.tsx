@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
   Stethoscope,
 } from 'lucide-react';
-import { bffAuth, extractErrorMessage } from '@/lib/api';
+import { bffAuth, extractErrorMessage, homeRouteFor, isApiError } from '@/lib/api';
 
 const QUICK_ROLES = [
   {
@@ -55,20 +55,30 @@ export default function HomePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    bffAuth
+      .me()
+      .then((me) => {
+        if (active) router.replace(homeRouteFor(me));
+      })
+      .catch((cause: unknown) => {
+        if (active && !isApiError(cause, 401)) {
+          setError(extractErrorMessage(cause));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
   async function handleQuickSignIn(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      const res = await bffAuth.login({ email, password });
-      const role = res.user.role;
-      if (role === 'admin') {
-        router.push('/admin');
-      } else if (role === 'clinician' || role === 'coach') {
-        router.push('/clinician');
-      } else {
-        router.push(targetRoute || '/member');
-      }
+      await bffAuth.login({ email, password });
+      router.push(homeRouteFor(await bffAuth.me()));
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {

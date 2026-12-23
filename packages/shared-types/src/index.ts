@@ -15,6 +15,8 @@ export type EnrollmentStatus =
 
 export type GlucoseUnit = 'mmol_l' | 'mg_dl';
 
+export const CURRENT_KENYA_DPA_POLICY_VERSION = '2026-ke-dpa-v1';
+
 export type MealTrackCode = 'liberal' | 'moderate' | 'strict';
 
 export type RiskBand = 'low' | 'moderate' | 'highest';

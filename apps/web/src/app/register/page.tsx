@@ -1,38 +1,76 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, UserPlus } from 'lucide-react';
-import { bffAuth, extractErrorMessage, homeRouteFor } from '@/lib/api';
+import { bffAuth, extractErrorMessage, homeRouteFor, isApiError } from '@/lib/api';
 import {
   firebaseAuthErrorMessage,
+  consumeGoogleRedirect,
   registerWithEmail,
   signInWithGoogle,
 } from '@/lib/firebase';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const redirectResult = useRef<ReturnType<typeof consumeGoogleRedirect> | null>(null);
 
-  async function completeRegistration(firebaseUser: Awaited<ReturnType<typeof registerWithEmail>>) {
+  async function completeRegistration(
+    firebaseUser: Awaited<ReturnType<typeof registerWithEmail>>,
+    name = firebaseUser.displayName ?? '',
+  ) {
     await bffAuth.exchangeFirebase({
       id_token: await firebaseUser.getIdToken(),
+      full_name: name.trim() || undefined,
       create_account: true,
     });
-    router.push(homeRouteFor(await bffAuth.me()));
+    router.replace(homeRouteFor(await bffAuth.me()));
   }
+
+  useEffect(() => {
+    let active = true;
+    redirectResult.current ??= consumeGoogleRedirect();
+    redirectResult.current
+      .then(async (firebaseUser) => {
+        if (firebaseUser) {
+          await completeRegistration(firebaseUser);
+        } else if (active) {
+          router.replace(homeRouteFor(await bffAuth.me()));
+        }
+      })
+      .catch((err: unknown) => {
+        if (active && !isApiError(err, 401)) {
+          setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (checkingSession) return;
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const firebaseUser = await registerWithEmail(email.trim(), password);
-      await completeRegistration(firebaseUser);
+      const firebaseUser = await registerWithEmail(email.trim(), password, fullName);
+      await completeRegistration(firebaseUser, fullName);
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
@@ -41,11 +79,11 @@ export default function RegisterPage() {
   }
 
   async function handleGoogleRegister() {
+    if (checkingSession) return;
     setLoading(true);
     setError(null);
     try {
-      const firebaseUser = await signInWithGoogle();
-      await completeRegistration(firebaseUser);
+      await signInWithGoogle();
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
@@ -65,8 +103,10 @@ export default function RegisterPage() {
               <UserPlus className="h-4 w-4" />
             </span>
             <div>
-              <h1 className="text-xl font-bold text-[#17211C]">Create your Afyattude account</h1>
-              <p className="text-xs text-[#47544D]">Sign up first; we’ll guide you through onboarding next.</p>
+                  <h1 className="text-xl font-bold text-[#17211C]">Create your account</h1>
+                  <p className="text-xs text-[#47544D]">
+                    A few steps now, then you can begin your Afyattude journey.
+                  </p>
             </div>
           </div>
         </div>
@@ -74,15 +114,30 @@ export default function RegisterPage() {
         <button
           type="button"
           onClick={handleGoogleRegister}
-          disabled={loading}
+          disabled={loading || checkingSession}
           data-action="auth.register"
+          aria-label="Continue with Google"
           className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#17211C] hover:bg-[#F3EDE3] disabled:opacity-60"
         >
+          <span className="mr-2 font-bold text-[#4285F4]">G</span>
           Continue with Google
         </button>
         <div className="text-center text-xs text-[#47544D]">or sign up with email</div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-[#17211C]">Full name</span>
+            <input
+              type="text"
+              required
+              minLength={2}
+              autoComplete="name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Your full name"
+              className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
+            />
+          </label>
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-[#17211C]">Email address</span>
             <input
@@ -110,6 +165,20 @@ export default function RegisterPage() {
             />
           </label>
 
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-[#17211C]">Confirm password</span>
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirm your password"
+              className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
+            />
+          </label>
+
           {error ? (
             <div className="rounded-xl bg-[#FCE8E6] border border-[#F2B2AD] px-3.5 py-2.5 text-xs text-[#B3261E]">
               {error}
@@ -118,11 +187,13 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || checkingSession}
             data-action="auth.register"
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
           >
-            <span>{loading ? 'Creating account...' : 'Create account & continue'}</span>
+            <span>
+              {checkingSession ? 'Checking session...' : loading ? 'Creating account...' : 'Create account & continue'}
+            </span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>

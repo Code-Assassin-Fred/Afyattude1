@@ -74,6 +74,14 @@ export function buildBffErrorResponse(
   );
 }
 
+export function buildCoreUnavailableResponse(): NextResponse {
+  return buildBffErrorResponse(
+    503,
+    'policy_denied',
+    'Afyattude Core is unavailable. Check that the Core API is running, then retry.',
+  );
+}
+
 export interface RefreshedSession {
   access_token: string;
   refresh_token: string;

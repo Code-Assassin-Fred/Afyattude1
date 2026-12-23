@@ -1,21 +1,55 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
-import { bffAuth, extractErrorMessage, homeRouteFor } from '@/lib/api';
-import { firebaseAuthErrorMessage, signInWithEmail, signInWithGoogle } from '@/lib/firebase';
+import { bffAuth, extractErrorMessage, homeRouteFor, isApiError } from '@/lib/api';
+import {
+  consumeGoogleRedirect,
+  firebaseAuthErrorMessage,
+  signInWithEmail,
+  signInWithGoogle,
+} from '@/lib/firebase';
 
 export default function LoginPage() {
   const router = useRouter();
+  const redirectResult = useRef<ReturnType<typeof consumeGoogleRedirect> | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    redirectResult.current ??= consumeGoogleRedirect();
+    redirectResult.current
+      .then(async (firebaseUser) => {
+        if (firebaseUser) {
+          await bffAuth.exchangeFirebase({
+            id_token: await firebaseUser.getIdToken(),
+            create_account: false,
+          });
+        }
+        if (active) router.replace(homeRouteFor(await bffAuth.me()));
+      })
+      .catch((err: unknown) => {
+        if (active && !isApiError(err, 401)) {
+          setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (checkingSession) return;
     setLoading(true);
     setError(null);
     try {
@@ -25,7 +59,7 @@ export default function LoginPage() {
         create_account: false,
       });
       const me = await bffAuth.me();
-      router.push(homeRouteFor(me));
+      router.replace(homeRouteFor(me));
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
@@ -34,16 +68,11 @@ export default function LoginPage() {
   }
 
   async function handleGoogleSignIn() {
+    if (checkingSession) return;
     setLoading(true);
     setError(null);
     try {
-      const firebaseUser = await signInWithGoogle();
-      await bffAuth.exchangeFirebase({
-        id_token: await firebaseUser.getIdToken(),
-        create_account: false,
-      });
-      const me = await bffAuth.me();
-      router.push(homeRouteFor(me));
+      await signInWithGoogle();
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
@@ -64,7 +93,7 @@ export default function LoginPage() {
             </span>
             <div>
               <h1 className="text-xl font-bold text-[#17211C]">Sign in to Afyattude</h1>
-              <p className="text-xs text-[#47544D]">Protected BFF session with httpOnly cookies</p>
+              <p className="text-xs text-[#47544D]">Welcome back. Sign in to continue.</p>
             </div>
           </div>
         </div>
@@ -72,10 +101,12 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={handleGoogleSignIn}
-          disabled={loading}
+          disabled={loading || checkingSession}
           data-action="auth.login"
+          aria-label="Continue with Google"
           className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#17211C] hover:bg-[#F3EDE3] disabled:opacity-60"
         >
+          <span className="mr-2 font-bold text-[#4285F4]">G</span>
           Continue with Google
         </button>
         <div className="text-center text-xs text-[#47544D]">or sign in with email</div>
@@ -113,11 +144,11 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || checkingSession}
             data-action="auth.login"
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:opacity-60"
           >
-            <span>{loading ? 'Signing in...' : 'Sign In'}</span>
+            <span>{checkingSession ? 'Checking session...' : loading ? 'Signing in...' : 'Sign In'}</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>

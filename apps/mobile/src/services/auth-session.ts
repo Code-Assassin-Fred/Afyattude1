@@ -1,5 +1,13 @@
-import type { AfyattudeApiClient, CoreSchemas } from '@afyattude/api-client';
-import type { EnrollmentStatus, GlucoseUnit } from '@afyattude/shared-types';
+import {
+  AfyattudeApiError,
+  type AfyattudeApiClient,
+  type CoreSchemas,
+} from '@afyattude/api-client';
+import {
+  CURRENT_KENYA_DPA_POLICY_VERSION,
+  type EnrollmentStatus,
+  type GlucoseUnit,
+} from '@afyattude/shared-types';
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -8,6 +16,7 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   signOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import {
@@ -28,8 +37,6 @@ export interface AuthSessionState {
   glucoseUnit: GlucoseUnit;
 }
 
-export const CURRENT_KENYA_DPA_POLICY_VERSION = '2026-ke-dpa-v1';
-
 interface FirebaseRegistrationProfile {
   full_name: string;
   phone?: string | null;
@@ -42,6 +49,20 @@ export function isEnrollmentApproved(status: EnrollmentStatus | null | undefined
 
 export function isAwaitingClinicianApproval(status: EnrollmentStatus | null | undefined): boolean {
   return status === 'pending_clinician_approval';
+}
+
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof AfyattudeApiError && error.status === 401;
+}
+
+function sessionFromMe(me: CoreSchemas['UserMeResponse']): AuthSessionState {
+  return {
+    isAuthenticated: true,
+    user: me.user,
+    enrollmentStatus: me.enrollment_status,
+    profile: me.profile ?? null,
+    glucoseUnit: me.user.preferred_glucose_unit ?? 'mmol_l',
+  };
 }
 
 export function getPostAuthRoute(
@@ -89,38 +110,58 @@ export class AuthSessionService {
     }
 
     try {
-      const me = await this.apiClient.auth.me();
-      return {
-        isAuthenticated: true,
-        user: me.user,
-        enrollmentStatus: me.enrollment_status,
-        profile: me.profile ?? null,
-        glucoseUnit: me.user.preferred_glucose_unit ?? 'mmol_l',
-      };
-    } catch {
-      const refreshToken = await this.storage.getItem(REFRESH_TOKEN_KEY);
-      if (refreshToken) {
-        try {
-          const refreshed = await this.apiClient.auth.refresh({ refresh_token: refreshToken });
-          await this.persistSessionTokens(refreshed);
-          const me = await this.apiClient.auth.me();
-          return {
-            isAuthenticated: true,
-            user: me.user,
-            enrollmentStatus: me.enrollment_status,
-            profile: me.profile ?? null,
-            glucoseUnit: me.user.preferred_glucose_unit ?? 'mmol_l',
-          };
-        } catch {
-          await this.clearSessionTokens();
-        }
+      return sessionFromMe(await this.apiClient.auth.me());
+    } catch (error) {
+      if (!isUnauthorized(error)) {
+        throw error;
       }
+    }
+
+    const refreshToken = await this.storage.getItem(REFRESH_TOKEN_KEY);
+    if (!refreshToken) {
+      await this.clearSessionTokens();
       if (firebaseAuth.currentUser) {
-        try {
-          return await this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
-        } catch {
-          await this.clearSessionTokens();
-        }
+        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
+      }
+      return {
+        isAuthenticated: false,
+        user: null,
+        enrollmentStatus: null,
+        profile: null,
+        glucoseUnit: 'mmol_l',
+      };
+    }
+
+    let refreshed: CoreSchemas['AuthSessionResponse'];
+    try {
+      refreshed = await this.apiClient.auth.refresh({ refresh_token: refreshToken });
+    } catch (error) {
+      if (!isUnauthorized(error)) {
+        throw error;
+      }
+      await this.clearSessionTokens();
+      if (firebaseAuth.currentUser) {
+        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
+      }
+      return {
+        isAuthenticated: false,
+        user: null,
+        enrollmentStatus: null,
+        profile: null,
+        glucoseUnit: 'mmol_l',
+      };
+    }
+
+    await this.persistSessionTokens(refreshed);
+    try {
+      return sessionFromMe(await this.apiClient.auth.me());
+    } catch (error) {
+      if (!isUnauthorized(error)) {
+        throw error;
+      }
+      await this.clearSessionTokens();
+      if (firebaseAuth.currentUser) {
+        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
       }
       return {
         isAuthenticated: false,
@@ -143,12 +184,17 @@ export class AuthSessionService {
     return this.exchangeFirebaseUser(result.user, {}, false);
   }
 
-  async registerWithEmail(email: string, password: string): Promise<AuthSessionState> {
+  async registerWithEmail(
+    email: string,
+    password: string,
+    fullName: string,
+  ): Promise<AuthSessionState> {
     const user = (
       await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password)
     ).user;
+    await updateProfile(user, { displayName: fullName.trim() });
     await sendEmailVerification(user);
-    return this.exchangeFirebaseUser(user, {}, true);
+    return this.exchangeFirebaseUser(user, { full_name: fullName.trim() }, true);
   }
 
   async registerWithGoogleIdToken(idToken: string): Promise<AuthSessionState> {

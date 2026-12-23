@@ -9,10 +9,11 @@ import {
   type ScorecardMarker,
 } from '@afyattude/clinical-math';
 import type { MealTrackCode, RiskBand } from '@afyattude/shared-types';
+import { CURRENT_KENYA_DPA_POLICY_VERSION } from '@afyattude/shared-types';
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import {
   ActionButton,
   Badge,
@@ -26,7 +27,6 @@ import {
 } from '../../components/ThemeComponents';
 import { useAuthSession } from '../../services/app-providers';
 import {
-  CURRENT_KENYA_DPA_POLICY_VERSION,
   isAwaitingClinicianApproval,
 } from '../../services/auth-session';
 import { mobileApiClient } from '../../services/mobile-api';
@@ -42,6 +42,14 @@ const MARKER_LABELS: Record<ScorecardMarker, string> = {
   hdl: 'HDL Cholesterol',
 };
 
+const WIZARD_STEPS = [
+  { key: 'account', title: 'Account & consent' },
+  { key: 'baseline', title: 'About you' },
+  { key: 'scorecard', title: 'Health markers' },
+  { key: 'plan', title: 'Your plan' },
+  { key: 'letter', title: 'Future-self note' },
+] as const;
+
 function riskBandTone(band: RiskBand | null): ToneVariant {
   if (band === 'highest') return 'danger';
   if (band === 'moderate') return 'warning';
@@ -52,6 +60,9 @@ function riskBandTone(band: RiskBand | null): ToneVariant {
 export default function OnboardingScreen() {
   const router = useRouter();
   const {
+    isAuthenticated,
+    isLoading: authLoading,
+    sessionError,
     enrollmentStatus,
     profile,
     user,
@@ -62,7 +73,9 @@ export default function OnboardingScreen() {
     logout,
   } = useAuthSession();
 
-  const [step, setStep] = useState<'account' | 'baseline' | 'scorecard' | 'letter' | 'awaiting'>(() =>
+  const [step, setStep] = useState<
+    'account' | 'baseline' | 'scorecard' | 'plan' | 'letter' | 'awaiting'
+  >(() =>
     isAwaitingClinicianApproval(enrollmentStatus) || enrollmentStatus === 'changes_requested'
       ? 'awaiting'
       : 'account',
@@ -77,50 +90,44 @@ export default function OnboardingScreen() {
     Boolean(profile?.fertility_module_enabled),
   );
   // Step 1: Baseline & Track
-  const [age, setAge] = useState(profile?.age ? String(profile.age) : '34');
-  const [biologicalSex, setBiologicalSex] = useState<BiologicalSex>(
-    profile?.biological_sex ?? 'female',
-  );
-  const [heightCm, setHeightCm] = useState(profile?.height_cm ? String(profile.height_cm) : '165');
-  const [weightKg, setWeightKg] = useState(
-    profile?.baseline_weight_kg ? String(profile.baseline_weight_kg) : '78',
-  );
-  const [waistCm, setWaistCm] = useState(
-    profile?.baseline_waist_cm ? String(profile.baseline_waist_cm) : '92',
-  );
+  const [age, setAge] = useState('');
+  const [biologicalSex, setBiologicalSex] = useState<BiologicalSex | null>(null);
+  const [heightCm, setHeightCm] = useState('');
+  const [weightKg, setWeightKg] = useState('');
+  const [waistCm, setWaistCm] = useState('');
   const [conditions, setConditions] = useState('');
-  const [supportSystem, setSupportSystem] = useState('Family household');
-  const [fertilityEnabled, setFertilityEnabled] = useState(
-    Boolean(profile?.fertility_module_enabled),
-  );
-  const [selectedTrack, setSelectedTrack] = useState<MealTrackCode>(
-    profile?.selected_track_code ?? 'moderate',
-  );
-  const [smartGoals, setSmartGoals] = useState(
-    'Walk 30 mins daily after dinner, swap white ugali for millet or cauliflower rice',
-  );
+  const [medications, setMedications] = useState('');
+  const [supportSystem, setSupportSystem] = useState('');
+  const [fertilityEnabled, setFertilityEnabled] = useState(false);
+  const [selectedTrack, setSelectedTrack] = useState<MealTrackCode | null>(null);
+  const [smartGoals, setSmartGoals] = useState('');
 
   // Step 2: 7-Marker Scorecard
-  const [systolicBp, setSystolicBp] = useState('126');
-  const [diastolicBp, setDiastolicBp] = useState('82');
-  const [fastingGlucoseInput, setFastingGlucoseInput] = useState(
-    glucoseUnit === 'mg_dl' ? '108' : '6.0',
-  );
-  const [hba1c, setHba1c] = useState('5.9');
-  const [fastingInsulin, setFastingInsulin] = useState('11.2');
-  const [triglyceridesInput, setTriglyceridesInput] = useState(
-    glucoseUnit === 'mg_dl' ? '155' : '1.75',
-  );
-  const [hdlInput, setHdlInput] = useState(glucoseUnit === 'mg_dl' ? '44' : '1.14');
+  const [systolicBp, setSystolicBp] = useState('');
+  const [diastolicBp, setDiastolicBp] = useState('');
+  const [fastingGlucoseInput, setFastingGlucoseInput] = useState('');
+  const [hba1c, setHba1c] = useState('');
+  const [fastingInsulin, setFastingInsulin] = useState('');
+  const [triglyceridesInput, setTriglyceridesInput] = useState('');
+  const [hdlInput, setHdlInput] = useState('');
 
   // Step 3: Day-90 Future Self Letter
-  const [letterText, setLetterText] = useState(
-    'Dear Future Self, I committed to 90 days of steady energy, lower fasting glucose, and nourishing Kenyan whole foods.',
-  );
+  const [letterText, setLetterText] = useState('');
 
   const [loading, setLoading] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(true);
+  const [profileCompleted, setProfileCompleted] = useState(false);
+  const [progressLoadFailed, setProgressLoadFailed] = useState(false);
+  const [progressRetry, setProgressRetry] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const currentStepIndex = WIZARD_STEPS.findIndex((item) => item.key === step);
+
+  useEffect(() => {
+    if (!authLoading && !sessionError && !isAuthenticated) {
+      router.replace('/(auth)/login');
+    }
+  }, [authLoading, isAuthenticated, router, sessionError]);
 
   useEffect(() => {
     if (user) {
@@ -130,37 +137,76 @@ export default function OnboardingScreen() {
   }, [user]);
 
   useEffect(() => {
+    if (!profile || !profileCompleted) return;
+    if (profile.age != null) setAge(String(profile.age));
+    if (profile.biological_sex) setBiologicalSex(profile.biological_sex);
+    setHeightCm(String(profile.height_cm));
+    setWeightKg(String(profile.baseline_weight_kg));
+    setWaistCm(String(profile.baseline_waist_cm));
+    setConditions(profile.medical_conditions?.join(', ') ?? '');
+    setMedications(
+      profile.medications_supplements?.map((item) => item.name ?? '').filter(Boolean).join(', ') ?? '',
+    );
+    setSupportSystem(profile.support_system ?? '');
+    setFertilityEnabled(Boolean(profile.fertility_module_enabled));
+    setSelectedTrack(profile.selected_track_code);
+    setSmartGoals(profile.weekly_smart_goals?.join('\n') ?? '');
+  }, [profile, profileCompleted]);
+
+  useEffect(() => {
+    if (authLoading || sessionError || !isAuthenticated) return;
     let active = true;
-    mobileApiClient.consent
-      .list()
-      .then(({ records }) => {
+    Promise.all([mobileApiClient.onboarding.getProgress(), mobileApiClient.consent.list()])
+      .then(([progress, consentResponse]) => {
         if (!active) return;
         const granted = new Set(
-          records
+          consentResponse.records
             .filter(
               (record) =>
                 record.policy_version === CURRENT_KENYA_DPA_POLICY_VERSION && record.granted,
             )
             .map((record) => record.consent_type),
         );
-        if (
-          granted.has('dpa_health_data') &&
-          granted.has('ai_draft_processing') &&
-          granted.has('terms_of_service')
-        ) {
-          setStep('baseline');
-        }
         setFertilityConsent(granted.has('fertility_tracking'));
+        setProfileCompleted(progress.profile_completed);
+        if (progress.enrollment_status === 'approved_active') {
+          router.replace('/(tabs)/today');
+        } else if (
+          progress.account_completed &&
+          progress.profile_completed &&
+          progress.scorecard_completed &&
+          progress.plan_completed &&
+          progress.letter_completed &&
+          progress.enrollment_status === 'pending_clinician_approval'
+        ) {
+          setStep('awaiting');
+        } else if (!progress.account_completed) {
+          setStep('account');
+        } else if (progress.enrollment_status === 'changes_requested') {
+          setStep('baseline');
+        } else if (!progress.profile_completed) {
+          setStep('baseline');
+        } else if (!progress.scorecard_completed) {
+          setStep('scorecard');
+        } else if (!progress.plan_completed) {
+          setStep('plan');
+        } else {
+          setStep('letter');
+        }
       })
       .catch((err) => {
         if (active) {
-          setErrorMsg(err instanceof Error ? err.message : 'Unable to load consent history.');
+          setProgressLoadFailed(true);
+          setErrorMsg(err instanceof Error ? err.message : 'Unable to load onboarding progress.');
         }
+      })
+      .finally(() => {
+        if (active) setLoadingProgress(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [authLoading, isAuthenticated, progressRetry, router, sessionError]);
 
   const handleSaveAccountAndConsents = async () => {
     setErrorMsg(null);
@@ -214,6 +260,8 @@ export default function OnboardingScreen() {
       const a1c = Number(hba1c);
       const sbp = Number(systolicBp);
       const dbp = Number(diastolicBp);
+
+      if (!biologicalSex) return null;
 
       const fbgMmol =
         Number.isFinite(fbgRaw) && fbgRaw > 0
@@ -272,13 +320,31 @@ export default function OnboardingScreen() {
     biologicalSex,
   ]);
 
-  const handleSubmitBaseline = async () => {
+  const handleSaveBaselineAndPlan = async () => {
     setErrorMsg(null);
+    const baselineValues = [Number(age), Number(heightCm), Number(weightKg), Number(waistCm)];
+    if (
+      !biologicalSex ||
+      baselineValues.some((value) => !Number.isFinite(value) || value <= 0)
+    ) {
+      setErrorMsg('Complete your age, biological sex, height, weight, and waist measurements.');
+      return;
+    }
+    if (!selectedTrack) {
+      setErrorMsg('Choose a meal track to continue.');
+      return;
+    }
+    if (!smartGoals.trim()) {
+      setErrorMsg('Add at least one weekly goal to continue.');
+      return;
+    }
+    const profileSex = biologicalSex;
+    const profileTrack = selectedTrack;
     setLoading(true);
     try {
       const updated = await mobileApiClient.onboarding.submitBaseline({
         age: Number(age),
-        biological_sex: biologicalSex,
+        biological_sex: profileSex,
         height_cm: Number(heightCm),
         baseline_weight_kg: Number(weightKg),
         baseline_waist_cm: Number(waistCm),
@@ -286,16 +352,29 @@ export default function OnboardingScreen() {
           .split(',')
           .map((c) => c.trim())
           .filter(Boolean),
+        medications_supplements: medications
+          .split(',')
+          .map((name) => name.trim())
+          .filter(Boolean)
+          .map((name) => ({ name })),
         support_system: supportSystem.trim() || null,
         fertility_module_enabled: fertilityEnabled,
-        selected_track_code: selectedTrack,
+        selected_track_code: profileTrack,
         weekly_smart_goals: smartGoals
-          .split(',')
+          .split(/\r?\n/)
           .map((g) => g.trim())
           .filter(Boolean),
       });
       applyEnrollmentStatus(updated.enrollment_status, updated);
-      setStep('scorecard');
+      setProfileCompleted(true);
+      const progress = await mobileApiClient.onboarding.getProgress();
+      const session = await refreshSession();
+      setStep(
+        progress.letter_completed &&
+          session.enrollmentStatus === 'pending_clinician_approval'
+          ? 'awaiting'
+          : 'letter',
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save baseline.');
     } finally {
@@ -320,7 +399,7 @@ export default function OnboardingScreen() {
         triglycerides: Number(triglyceridesInput) || undefined,
         hdl: Number(hdlInput) || undefined,
       });
-      setStep('letter');
+      setStep('plan');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to record 7-marker scorecard.');
     } finally {
@@ -330,16 +409,64 @@ export default function OnboardingScreen() {
 
   const handleLockLetter = async () => {
     setErrorMsg(null);
+    if (!letterText.trim()) {
+      setErrorMsg('Write a short note to your future self before continuing.');
+      return;
+    }
     setLoading(true);
     try {
       await mobileApiClient.onboarding.lockFutureSelfLetter({
         letter_text: letterText.trim(),
       });
-      await refreshSession();
-      setStep('awaiting');
-      setInfoMsg('Your baseline, 7-marker scorecard, and Day-90 Letter are queued for clinician review.');
+      const next = await refreshSession();
+      if (next.enrollmentStatus === 'approved_active') {
+        router.replace('/(tabs)/today');
+      } else {
+        setStep('awaiting');
+        setInfoMsg('Your completed onboarding is now waiting for clinician review.');
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to lock Future Self Letter.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const continueFromBaseline = async () => {
+    const baselineValues = [Number(age), Number(heightCm), Number(weightKg), Number(waistCm)];
+    if (
+      !biologicalSex ||
+      baselineValues.some((value) => !Number.isFinite(value) || value <= 0)
+    ) {
+      setErrorMsg('Complete your age, biological sex, height, weight, and waist measurements.');
+      return;
+    }
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const updated = await mobileApiClient.onboarding.submitBaseline({
+        age: Number(age),
+        biological_sex: biologicalSex,
+        height_cm: Number(heightCm),
+        baseline_weight_kg: Number(weightKg),
+        baseline_waist_cm: Number(waistCm),
+        medical_conditions: conditions
+          .split(',')
+          .map((condition) => condition.trim())
+          .filter(Boolean),
+        medications_supplements: medications
+          .split(',')
+          .map((name) => name.trim())
+          .filter(Boolean)
+          .map((name) => ({ name })),
+        support_system: supportSystem.trim() || null,
+        fertility_module_enabled: fertilityEnabled,
+      });
+      applyEnrollmentStatus(updated.enrollment_status, updated);
+      setProfileCompleted(true);
+      setStep('scorecard');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save your baseline.');
     } finally {
       setLoading(false);
     }
@@ -362,36 +489,108 @@ export default function OnboardingScreen() {
     }
   };
 
+  const handleRetrySession = async () => {
+    setErrorMsg(null);
+    try {
+      await refreshSession();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to verify your session.');
+    }
+  };
+
+  const handleRetryProgress = () => {
+    setErrorMsg(null);
+    setProgressLoadFailed(false);
+    setLoadingProgress(true);
+    setProgressRetry((current) => current + 1);
+  };
+
+  if (sessionError) {
+    return (
+      <ScreenContainer>
+        <StatusBanner title="Session check unavailable" message={errorMsg ?? sessionError} tone="danger" />
+        <ActionButton
+          actionId="auth.login"
+          label="Retry session check"
+          onPress={handleRetrySession}
+        />
+      </ScreenContainer>
+    );
+  }
+
+  if (progressLoadFailed) {
+    return (
+      <ScreenContainer>
+        <StatusBanner
+          title="Onboarding progress unavailable"
+          message={errorMsg ?? 'Unable to load your saved steps.'}
+          tone="danger"
+        />
+        <ActionButton
+          actionId="auth.login"
+          label="Retry onboarding progress"
+          onPress={handleRetryProgress}
+        />
+      </ScreenContainer>
+    );
+  }
+
+  if (authLoading || loadingProgress) {
+    return (
+      <ScreenContainer>
+        <View style={styles.progressLoading}>
+          <ActivityIndicator size="large" color={afyattudeColors.primary} />
+          <Text style={styles.progressLoadingText}>Checking your saved onboarding steps…</Text>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
   return (
     <ScreenContainer>
+      <View style={styles.wizardHeader}>
+        <Text style={styles.brandName}>Afyattude</Text>
+        <Text style={styles.wizardTitle}>Your profile, one step at a time</Text>
+        <Text style={styles.wizardSubtitle}>This helps your care team personalise your plan.</Text>
+      </View>
       {errorMsg ? <StatusBanner title="Onboarding error" message={errorMsg} tone="danger" /> : null}
       {infoMsg ? <StatusBanner title="Status update" message={infoMsg} tone="info" /> : null}
 
-      <View style={styles.stepBar}>
-        {(['account', 'baseline', 'scorecard', 'letter', 'awaiting'] as const).map((s, idx) => (
-          <TouchableOpacity
-            key={s}
-            style={[styles.stepChip, step === s ? styles.stepChipActive : styles.stepChipInactive]}
-            onPress={() => setStep(s)}
-            disabled={step === 'account' && s !== 'account'}
-          >
-            <Text
-              style={[
-                styles.stepChipText,
-                step === s ? styles.stepChipTextActive : styles.stepChipTextInactive,
-              ]}
-            >
-              {`${idx + 1}. ${s === 'account' ? 'Profile & Consents' : s === 'awaiting' ? 'Review' : s.charAt(0).toUpperCase() + s.slice(1)}`}
+      {currentStepIndex >= 0 ? (
+        <View style={styles.progressCard}>
+          <View style={styles.progressHeading}>
+            <Text style={styles.progressLabel}>
+              STEP {currentStepIndex + 1} OF {WIZARD_STEPS.length}
             </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+            <Text style={styles.progressTitle}>{WIZARD_STEPS[currentStepIndex]?.title}</Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${((currentStepIndex + 1) / WIZARD_STEPS.length) * 100}%` },
+              ]}
+            />
+          </View>
+          <View style={styles.progressDots}>
+            {WIZARD_STEPS.map((item, index) => (
+              <View
+                key={item.key}
+                style={[
+                  styles.progressDot,
+                  index <= currentStepIndex ? styles.progressDotActive : styles.progressDotIdle,
+                ]}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       {step === 'account' ? (
         <Card>
           <SectionTitle
-            title="Step 1: Account details & consent"
-            subtitle="Your account is ready. Set your profile and review these choices before health onboarding."
+            title="A few details before we begin"
+            subtitle="Your account is ready. Review your details and choose your consent preferences."
           />
           <TextField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Your name" />
           <TextField
@@ -442,10 +641,11 @@ export default function OnboardingScreen() {
       {step === 'baseline' ? (
         <Card>
           <SectionTitle
-            title="Step 2: Baseline & Meal Track"
-            subtitle="Used for deterministic BMI, WHtR, and clinician-approved targets"
+            title="Tell us about you"
+            subtitle="These details help your care team understand your starting point."
           />
           <TextField label="Age" value={age} onChangeText={setAge} keyboardType="numeric" />
+          <Text style={styles.subLabel}>Biological sex</Text>
           <View style={styles.optionRow}>
             {(['female', 'male', 'other'] as const).map((sex) => (
               <TouchableOpacity
@@ -494,68 +694,38 @@ export default function OnboardingScreen() {
             placeholder="Prediabetes, Hypertension"
           />
           <TextField
+            label="Medications and supplements (comma-separated)"
+            value={medications}
+            onChangeText={setMedications}
+            placeholder="Include dose if you know it"
+          />
+          <TextField
             label="Support system"
             value={supportSystem}
             onChangeText={setSupportSystem}
             placeholder="Spouse or family"
           />
-
-          <Text style={styles.subLabel}>Preferred Afyattude Meal Track</Text>
-          <View style={styles.optionRow}>
-            {(['liberal', 'moderate', 'strict'] as const).map((track) => (
-              <TouchableOpacity
-                key={track}
-                style={[
-                  styles.optionPill,
-                  selectedTrack === track ? styles.optionPillActive : styles.optionPillInactive,
-                ]}
-                onPress={() => setSelectedTrack(track)}
-              >
-                <Text
-                  style={[
-                    styles.optionPillText,
-                    selectedTrack === track
-                      ? styles.optionPillTextActive
-                      : styles.optionPillTextInactive,
-                  ]}
-                >
-                  {track.toUpperCase()}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TextField
-            label="Weekly SMART goals"
-            value={smartGoals}
-            onChangeText={setSmartGoals}
-            multiline
-          />
-
-          <View style={styles.switchRow}>
-            <Text style={styles.subLabel}>Enable PCOS & Fertility Tracking</Text>
-            <Switch
-              value={fertilityEnabled}
-              onValueChange={setFertilityEnabled}
-              trackColor={{ false: afyattudeColors.mutedBorder, true: afyattudeColors.primary }}
-              thumbColor={afyattudeColors.card}
+          <View style={styles.navigationRow}>
+            <ActionButton
+              actionId="consent.record"
+              label="Back"
+              onPress={() => setStep('account')}
+              variant="secondary"
+            />
+            <ActionButton
+              actionId="onboarding.submit_baseline"
+              label="Continue"
+              onPress={continueFromBaseline}
             />
           </View>
-
-          <ActionButton
-            actionId="onboarding.submit_baseline"
-            label="Save baseline and continue"
-            onPress={handleSubmitBaseline}
-            loading={loading}
-          />
         </Card>
       ) : null}
 
       {step === 'scorecard' ? (
         <Card>
           <SectionTitle
-            title="Step 2: 7-Marker Risk Scorecard"
-            subtitle="Toggle between mmol/L and mg/dL — all calculations remain 100% deterministic"
+            title="Your health markers"
+            subtitle="Add any recent results you have. Leave a field blank if you do not know it."
           />
           <UnitToggle unit={glucoseUnit} onChange={setGlucoseUnit} />
 
@@ -625,10 +795,79 @@ export default function OnboardingScreen() {
             </View>
           ) : null}
 
+          <View style={styles.navigationRow}>
+            <ActionButton
+              actionId="onboarding.submit_baseline"
+              label="Back"
+              onPress={() => setStep('baseline')}
+              variant="secondary"
+            />
+            <ActionButton
+              actionId="scorecard.record_baseline"
+              label="Continue"
+              onPress={handleSubmitScorecard}
+              loading={loading}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {step === 'plan' ? (
+        <Card>
+          <SectionTitle
+            title="Choose a starting plan"
+            subtitle="Your clinician will review this choice alongside your health profile."
+          />
+          <Text style={styles.subLabel}>Preferred Afyattude meal track</Text>
+          <View style={styles.optionRow}>
+            {(['liberal', 'moderate', 'strict'] as const).map((track) => (
+              <TouchableOpacity
+                key={track}
+                style={[
+                  styles.optionPill,
+                  selectedTrack === track ? styles.optionPillActive : styles.optionPillInactive,
+                ]}
+                onPress={() => setSelectedTrack(track)}
+              >
+                <Text
+                  style={[
+                    styles.optionPillText,
+                    selectedTrack === track
+                      ? styles.optionPillTextActive
+                      : styles.optionPillTextInactive,
+                  ]}
+                >
+                  {track.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TextField
+            label="One or more weekly goals (separate each with a new line)"
+            value={smartGoals}
+            onChangeText={setSmartGoals}
+            placeholder="For example: take a 20-minute walk after dinner"
+            multiline
+          />
+          <View style={styles.switchRow}>
+            <Text style={styles.subLabel}>Enable PCOS & fertility tracking</Text>
+            <Switch
+              value={fertilityEnabled}
+              onValueChange={setFertilityEnabled}
+              trackColor={{ false: afyattudeColors.mutedBorder, true: afyattudeColors.primary }}
+              thumbColor={afyattudeColors.card}
+            />
+          </View>
           <ActionButton
             actionId="scorecard.record_baseline"
-            label="Submit 7-marker scorecard"
-            onPress={handleSubmitScorecard}
+            label="Back"
+            onPress={() => setStep('scorecard')}
+            variant="secondary"
+          />
+          <ActionButton
+            actionId="onboarding.submit_baseline"
+            label="Save and continue"
+            onPress={handleSaveBaselineAndPlan}
             loading={loading}
           />
         </Card>
@@ -637,14 +876,21 @@ export default function OnboardingScreen() {
       {step === 'letter' ? (
         <Card>
           <SectionTitle
-            title="Step 3: Day-90 Letter to Future Self"
-            subtitle="Locked securely in your vault until Day 90 of your Afyattude journey"
+            title="A note for your future self"
+            subtitle="Write a few words to revisit on Day 90 of your Afyattude journey."
           />
           <TextField
             label="Your message to Day-90 future you"
             value={letterText}
             onChangeText={setLetterText}
+            placeholder="What are you hoping to feel or achieve?"
             multiline
+          />
+          <ActionButton
+            actionId="onboarding.submit_baseline"
+            label="Back"
+            onPress={() => setStep('plan')}
+            variant="secondary"
           />
           <ActionButton
             actionId="letter.lock_future_self"
@@ -705,35 +951,89 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  stepBar: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  stepChip: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    borderWidth: 1,
+  progressLoading: {
     alignItems: 'center',
+    gap: 10,
+    paddingVertical: 28,
   },
-  stepChipActive: {
-    backgroundColor: afyattudeColors.primary,
-    borderColor: afyattudeColors.primary,
+  progressLoadingText: {
+    color: afyattudeColors.inkSecondary,
+    fontSize: 13,
   },
-  stepChipInactive: {
+  wizardHeader: {
+    gap: 3,
+    paddingVertical: 8,
+  },
+  brandName: {
+    color: afyattudeColors.primary,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  wizardTitle: {
+    color: afyattudeColors.inkPrimary,
+    fontSize: 23,
+    fontWeight: '700',
+  },
+  wizardSubtitle: {
+    color: afyattudeColors.inkSecondary,
+    fontSize: 13,
+  },
+  progressCard: {
     backgroundColor: afyattudeColors.card,
-    borderColor: afyattudeColors.border,
+    borderColor: afyattudeColors.cardBorder,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
   },
-  stepChipText: {
-    fontSize: 12,
+  progressHeading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  progressLabel: {
+    color: afyattudeColors.primary,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  progressTitle: {
+    color: afyattudeColors.inkPrimary,
+    fontSize: 13,
     fontWeight: '600',
   },
-  stepChipTextActive: {
-    color: afyattudeColors.onPrimary,
+  progressTrack: {
+    height: 5,
+    overflow: 'hidden',
+    borderRadius: 99,
+    backgroundColor: afyattudeColors.mutedSurface,
   },
-  stepChipTextInactive: {
-    color: afyattudeColors.inkSecondary,
+  progressFill: {
+    height: '100%',
+    borderRadius: 99,
+    backgroundColor: afyattudeColors.primary,
+  },
+  progressDots: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  navigationRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  progressDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 99,
+  },
+  progressDotActive: {
+    backgroundColor: afyattudeColors.primary,
+  },
+  progressDotIdle: {
+    backgroundColor: afyattudeColors.mutedBorder,
   },
   subLabel: {
     fontSize: 13,

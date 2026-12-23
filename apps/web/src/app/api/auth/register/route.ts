@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   buildBffErrorResponse,
+  buildCoreUnavailableResponse,
   getCoreApiUrl,
   parseUpstreamPayload,
   setAuthCookies,
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to reach registration service';
-    return buildBffErrorResponse(502, 'validation_failed', message);
+    console.error('Unable to reach Core API during registration.', error);
+    return buildCoreUnavailableResponse();
   }
 }

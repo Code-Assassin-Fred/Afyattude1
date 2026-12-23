@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Role } from '@afyattude/shared-types';
 import { extractTraceId, RequestWithActor } from '../../common/request-context.js';
 import { policyDenied, unauthorized } from '../../common/errors.js';
@@ -11,7 +11,7 @@ import { CryptoAuthService } from './crypto-auth.service.js';
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly cryptoAuth: CryptoAuthService) {}
+  constructor(@Inject(CryptoAuthService) private readonly cryptoAuth: CryptoAuthService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<RequestWithActor>();
@@ -33,7 +33,11 @@ export class AuthGuard implements CanActivate {
           userAgent: String(req.headers['user-agent'] ?? 'unknown'),
         };
         return true;
-      } catch {
+      } catch (error) {
+        console.warn(
+          'Access token verification failed:',
+          error instanceof Error ? error.message : 'Unknown verification error',
+        );
         throw unauthorized('Invalid or expired access token', traceId);
       }
     }

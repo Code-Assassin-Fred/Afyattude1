@@ -335,7 +335,7 @@ paths:
     post:
       tags: [Onboarding]
       operationId: onboardingSubmitBaseline
-      summary: Submit baseline profile, track selection, and SMART goals; transitions member to pending_clinician_approval
+      summary: Save baseline details and optionally save track selection and SMART goals
       parameters:
         - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
@@ -346,13 +346,28 @@ paths:
               $ref: '#/components/schemas/OnboardingBaselineInput'
       responses:
         '200':
-          description: Baseline saved and queued for clinician approval
+          description: Baseline profile saved
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MemberProfile'
         '400':
           $ref: '#/components/responses/ValidationFailed'
+
+  /v1/onboarding/progress:
+    get:
+      tags: [Onboarding]
+      operationId: onboardingGetProgress
+      summary: Return completion state derived from the caller's persisted onboarding records
+      responses:
+        '200':
+          description: Per-step onboarding completion state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingProgress'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
 
   /v1/onboarding/scorecard:
     post:
@@ -408,6 +423,7 @@ paths:
                 letter_text:
                   type: string
                   minLength: 10
+                  maxLength: 20000
                 audio_object_key:
                   type: [string, 'null']
       responses:
@@ -1475,7 +1491,7 @@ components:
 
     OnboardingBaselineInput:
       type: object
-      required: [age, biological_sex, height_cm, baseline_weight_kg, baseline_waist_cm, selected_track_code]
+      required: [age, biological_sex, height_cm, baseline_weight_kg, baseline_waist_cm]
       properties:
         age:
           type: integer
@@ -1510,6 +1526,29 @@ components:
           items:
             type: string
 
+    OnboardingProgress:
+      type: object
+      required:
+        - account_completed
+        - profile_completed
+        - scorecard_completed
+        - plan_completed
+        - letter_completed
+        - enrollment_status
+      properties:
+        account_completed:
+          type: boolean
+        profile_completed:
+          type: boolean
+        scorecard_completed:
+          type: boolean
+        plan_completed:
+          type: boolean
+        letter_completed:
+          type: boolean
+        enrollment_status:
+          $ref: '#/components/schemas/EnrollmentStatus'
+
     MemberProfile:
       type: object
       required: [user_id, tenant_id, enrollment_status, height_cm, baseline_weight_kg, baseline_waist_cm, selected_track_code]
@@ -1542,6 +1581,21 @@ components:
           type: number
         baseline_waist_cm:
           type: number
+        medical_conditions:
+          type: array
+          items:
+            type: string
+        medications_supplements:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+            required: [name]
+            additionalProperties: true
+        support_system:
+          type: [string, 'null']
         fertility_module_enabled:
           type: boolean
         selected_track_code:

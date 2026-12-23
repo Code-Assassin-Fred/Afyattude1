@@ -158,8 +158,7 @@ export function homeRouteFor(me: Pick<CoreSchemas['UserMeResponse'], 'user' | 'e
   const role = me.user.role;
   if (role === 'admin') return '/admin';
   if (role === 'clinician' || role === 'coach') return '/clinician';
-  if (me.enrollment_status === 'onboarding_incomplete' || me.enrollment_status === 'changes_requested') {
-    return '/onboarding';
-  }
-  return '/member';
+  return me.enrollment_status === 'approved_active' || me.enrollment_status === 'paused'
+    ? '/member'
+    : '/onboarding';
 }

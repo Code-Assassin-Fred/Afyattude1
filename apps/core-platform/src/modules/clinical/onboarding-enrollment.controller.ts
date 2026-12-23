@@ -38,11 +38,16 @@ export class OnboardingEnrollmentController {
       medications_supplements?: Array<Record<string, unknown>>;
       support_system?: string | null;
       fertility_module_enabled?: boolean;
-      selected_track_code: MealTrackCode;
+      selected_track_code?: MealTrackCode;
       weekly_smart_goals?: string[];
     },
   ) {
     return this.onboarding.submitBaseline(req.actor!, body);
+  }
+
+  @Get('onboarding/progress')
+  getProgress(@Req() req: RequestWithActor) {
+    return this.onboarding.getProgress(req.actor!);
   }
 
   @Post('onboarding/scorecard')

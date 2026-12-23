@@ -22,11 +22,12 @@ import { mobileApiClient } from './mobile-api';
 
 interface AuthContextValue extends AuthSessionState {
   isLoading: boolean;
+  sessionError: string | null;
   setGlucoseUnit: (unit: GlucoseUnit) => void;
   refreshSession: () => Promise<AuthSessionState>;
   login: (email: string, password: string) => Promise<AuthSessionState>;
   loginWithGoogleIdToken: (idToken: string) => Promise<AuthSessionState>;
-  register: (email: string, password: string) => Promise<AuthSessionState>;
+  register: (email: string, password: string, fullName: string) => Promise<AuthSessionState>;
   registerWithGoogleIdToken: (idToken: string) => Promise<AuthSessionState>;
   logout: () => Promise<void>;
   applyEnrollmentStatus: (
@@ -46,11 +47,20 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     glucoseUnit: 'mmol_l',
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
 
   const refreshSession = useCallback(async () => {
-    const next = await authSessionService.restoreSession();
-    setState(next);
-    return next;
+    try {
+      const next = await authSessionService.restoreSession();
+      setState(next);
+      setSessionError(null);
+      return next;
+    } catch (error) {
+      setSessionError(
+        error instanceof Error ? error.message : 'Unable to verify your Afyattude session.',
+      );
+      throw error;
+    }
   }, []);
 
   useEffect(() => {
@@ -60,6 +70,14 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       .then((next) => {
         if (mounted) {
           setState(next);
+          setSessionError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (mounted) {
+          setSessionError(
+            error instanceof Error ? error.message : 'Unable to verify your Afyattude session.',
+          );
         }
       })
       .finally(() => {
@@ -75,18 +93,21 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const next = await authSessionService.login({ email, password });
     setState(next);
+    setSessionError(null);
     return next;
   }, []);
 
   const loginWithGoogleIdToken = useCallback(async (idToken: string) => {
     const next = await authSessionService.loginWithGoogleIdToken(idToken);
     setState(next);
+    setSessionError(null);
     return next;
   }, []);
 
-  const register = useCallback(async (email: string, password: string) => {
-    const next = await authSessionService.registerWithEmail(email, password);
+  const register = useCallback(async (email: string, password: string, fullName: string) => {
+    const next = await authSessionService.registerWithEmail(email, password, fullName);
     setState(next);
+    setSessionError(null);
     return next;
   }, []);
 
@@ -94,20 +115,25 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     async (idToken: string) => {
       const next = await authSessionService.registerWithGoogleIdToken(idToken);
       setState(next);
+      setSessionError(null);
       return next;
     },
     [],
   );
 
   const logout = useCallback(async () => {
-    await authSessionService.logout();
-    setState({
-      isAuthenticated: false,
-      user: null,
-      enrollmentStatus: null,
-      profile: null,
-      glucoseUnit: 'mmol_l',
-    });
+    try {
+      await authSessionService.logout();
+    } finally {
+      setState({
+        isAuthenticated: false,
+        user: null,
+        enrollmentStatus: null,
+        profile: null,
+        glucoseUnit: 'mmol_l',
+      });
+      setSessionError(null);
+    }
   }, []);
 
   const setGlucoseUnit = useCallback((unit: GlucoseUnit) => {
@@ -129,6 +155,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       isLoading,
+      sessionError,
       setGlucoseUnit,
       refreshSession,
       login,
@@ -141,6 +168,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     [
       state,
       isLoading,
+      sessionError,
       setGlucoseUnit,
       refreshSession,
       login,
