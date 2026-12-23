@@ -183,6 +183,9 @@ describe('PGlite core integration', () => {
       account_completed: false,
       profile_completed: false,
     });
+    await expect(onboarding.completeOnboarding(actor)).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
     await expect(onboarding.submitBaseline(actor, baseline)).rejects.toMatchObject({
       code: 'validation_failed',
     });
@@ -241,7 +244,34 @@ describe('PGlite core integration', () => {
     });
     await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
       letter_completed: true,
-      enrollment_status: 'pending_clinician_approval',
+      enrollment_status: 'approved_active',
+    });
+    await db.withSystemContext(async (exec) => {
+      const profile = await exec.query<{
+        program_start_date: string | null;
+        day_90_unlock_date: string | null;
+      }>(
+        `SELECT program_start_date::text, day_90_unlock_date::text
+         FROM clinical.member_profiles WHERE user_id = $1 AND tenant_id = $2`,
+        [created.user.id, created.user.tenant_id],
+      );
+      expect(profile.rows[0]?.program_start_date).toBeTruthy();
+      expect(profile.rows[0]?.day_90_unlock_date).toBeTruthy();
+    });
+    await db.withSystemContext(async (exec) => {
+      await exec.query(
+        `UPDATE clinical.member_profiles SET enrollment_status = 'pending_clinician_approval'
+         WHERE user_id = $1 AND tenant_id = $2`,
+        [created.user.id, created.user.tenant_id],
+      );
+    });
+    await expect(onboarding.completeOnboarding(actor)).resolves.toMatchObject({
+      account_completed: true,
+      profile_completed: true,
+      scorecard_completed: true,
+      plan_completed: true,
+      letter_completed: true,
+      enrollment_status: 'approved_active',
     });
   });
 

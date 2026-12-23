@@ -227,6 +227,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/onboarding/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate the member dashboard after all persisted onboarding steps are complete */
+        post: operations["onboardingComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/onboarding/scorecard": {
         parameters: {
             query?: never;
@@ -1674,6 +1691,31 @@ export interface operations {
                     "application/json": components["schemas"]["OnboardingProgress"];
                 };
             };
+            401: components["responses"]["PolicyDenied"];
+        };
+    };
+    onboardingComplete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID for 24-hour idempotent replay */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed onboarding and current enrollment status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingProgress"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["PolicyDenied"];
         };
     };

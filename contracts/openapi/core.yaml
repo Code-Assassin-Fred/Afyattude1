@@ -369,6 +369,25 @@ paths:
         '401':
           $ref: '#/components/responses/PolicyDenied'
 
+  /v1/onboarding/complete:
+    post:
+      tags: [Onboarding]
+      operationId: onboardingComplete
+      summary: Activate the member dashboard after all persisted onboarding steps are complete
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      responses:
+        '200':
+          description: Completed onboarding and current enrollment status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingProgress'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/PolicyDenied'
+
   /v1/onboarding/scorecard:
     post:
       tags: [Onboarding]

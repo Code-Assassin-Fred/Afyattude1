@@ -248,6 +248,10 @@ export class AfyattudeApiClient {
       this.request<CoreSchemas['OnboardingProgress']>('GET', '/v1/onboarding/progress', {
         options,
       }),
+    complete: (options?: RequestOptions) =>
+      this.request<CoreSchemas['OnboardingProgress']>('POST', '/v1/onboarding/complete', {
+        options,
+      }),
     submitBaseline: (input: CoreSchemas['OnboardingBaselineInput'], options?: RequestOptions) =>
       this.request<CoreSchemas['MemberProfile']>('POST', '/v1/onboarding/baseline', {
         body: input,

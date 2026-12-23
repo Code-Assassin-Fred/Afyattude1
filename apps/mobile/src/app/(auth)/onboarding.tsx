@@ -26,9 +26,6 @@ import {
   type ToneVariant,
 } from '../../components/ThemeComponents';
 import { useAuthSession } from '../../services/app-providers';
-import {
-  isAwaitingClinicianApproval,
-} from '../../services/auth-session';
 import { mobileApiClient } from '../../services/mobile-api';
 import { convertDisplayGlucoseToMmol, getGlucoseUnitLabel } from '../../utils/glucose';
 
@@ -63,7 +60,6 @@ export default function OnboardingScreen() {
     isAuthenticated,
     isLoading: authLoading,
     sessionError,
-    enrollmentStatus,
     profile,
     user,
     glucoseUnit,
@@ -73,12 +69,8 @@ export default function OnboardingScreen() {
     logout,
   } = useAuthSession();
 
-  const [step, setStep] = useState<
-    'account' | 'baseline' | 'scorecard' | 'plan' | 'letter' | 'awaiting'
-  >(() =>
-    isAwaitingClinicianApproval(enrollmentStatus) || enrollmentStatus === 'changes_requested'
-      ? 'awaiting'
-      : 'account',
+  const [step, setStep] = useState<'account' | 'baseline' | 'scorecard' | 'plan' | 'letter'>(
+    'account',
   );
 
   const [fullName, setFullName] = useState(user?.full_name ?? '');
@@ -157,7 +149,7 @@ export default function OnboardingScreen() {
     if (authLoading || sessionError || !isAuthenticated) return;
     let active = true;
     Promise.all([mobileApiClient.onboarding.getProgress(), mobileApiClient.consent.list()])
-      .then(([progress, consentResponse]) => {
+      .then(async ([progress, consentResponse]) => {
         if (!active) return;
         const granted = new Set(
           consentResponse.records
@@ -177,9 +169,14 @@ export default function OnboardingScreen() {
           progress.scorecard_completed &&
           progress.plan_completed &&
           progress.letter_completed &&
-          progress.enrollment_status === 'pending_clinician_approval'
+          progress.enrollment_status !== 'paused'
         ) {
-          setStep('awaiting');
+          const activated = await mobileApiClient.onboarding.complete();
+          if (activated.enrollment_status === 'approved_active') {
+            await refreshSession();
+            router.replace('/(tabs)/today');
+          }
+          return;
         } else if (!progress.account_completed) {
           setStep('account');
         } else if (progress.enrollment_status === 'changes_requested') {
@@ -206,7 +203,7 @@ export default function OnboardingScreen() {
     return () => {
       active = false;
     };
-  }, [authLoading, isAuthenticated, progressRetry, router, sessionError]);
+  }, [authLoading, isAuthenticated, progressRetry, refreshSession, router, sessionError]);
 
   const handleSaveAccountAndConsents = async () => {
     setErrorMsg(null);
@@ -367,14 +364,12 @@ export default function OnboardingScreen() {
       });
       applyEnrollmentStatus(updated.enrollment_status, updated);
       setProfileCompleted(true);
-      const progress = await mobileApiClient.onboarding.getProgress();
       const session = await refreshSession();
-      setStep(
-        progress.letter_completed &&
-          session.enrollmentStatus === 'pending_clinician_approval'
-          ? 'awaiting'
-          : 'letter',
-      );
+      if (session.enrollmentStatus === 'approved_active') {
+        router.replace('/(tabs)/today');
+      } else {
+        setStep('letter');
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save baseline.');
     } finally {
@@ -422,8 +417,7 @@ export default function OnboardingScreen() {
       if (next.enrollmentStatus === 'approved_active') {
         router.replace('/(tabs)/today');
       } else {
-        setStep('awaiting');
-        setInfoMsg('Your completed onboarding is now waiting for clinician review.');
+        setErrorMsg('Your dashboard could not be activated. Please try again.');
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to lock Future Self Letter.');
@@ -467,23 +461,6 @@ export default function OnboardingScreen() {
       setStep('scorecard');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save your baseline.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCheckApprovalStatus = async () => {
-    setErrorMsg(null);
-    setLoading(true);
-    try {
-      const next = await refreshSession();
-      if (next.enrollmentStatus === 'approved_active') {
-        router.replace('/(tabs)/today');
-      } else {
-        setInfoMsg(`Current enrollment status: ${next.enrollmentStatus ?? 'pending'}`);
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not refresh status.');
     } finally {
       setLoading(false);
     }
@@ -549,7 +526,18 @@ export default function OnboardingScreen() {
   return (
     <ScreenContainer>
       <View style={styles.wizardHeader}>
-        <Text style={styles.brandName}>Afyattude</Text>
+        <View style={styles.wizardHeaderRow}>
+          <Text style={styles.brandName}>Afyattude</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={async () => {
+              await logout();
+              router.replace('/(auth)/login');
+            }}
+          >
+            <Text style={styles.signOutText}>Sign out</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={styles.wizardTitle}>Your profile, one step at a time</Text>
         <Text style={styles.wizardSubtitle}>This helps your care team personalise your plan.</Text>
       </View>
@@ -816,7 +804,7 @@ export default function OnboardingScreen() {
         <Card>
           <SectionTitle
             title="Choose a starting plan"
-            subtitle="Your clinician will review this choice alongside your health profile."
+            subtitle="Choose the starting plan that best fits your preferences."
           />
           <Text style={styles.subLabel}>Preferred Afyattude meal track</Text>
           <View style={styles.optionRow}>
@@ -894,55 +882,9 @@ export default function OnboardingScreen() {
           />
           <ActionButton
             actionId="letter.lock_future_self"
-            label="Lock letter and submit for clinician review"
+            label="Finish onboarding and open dashboard"
             onPress={handleLockLetter}
             loading={loading}
-          />
-        </Card>
-      ) : null}
-
-      {step === 'awaiting' ? (
-        <Card elevated>
-          <SectionTitle
-            title="Awaiting clinician approval"
-            subtitle="Your safety gate protects your metabolic protocol"
-          />
-          <Badge
-            label={`Status: ${(enrollmentStatus ?? 'pending_clinician_approval').replace(/_/g, ' ').toUpperCase()}`}
-            tone={enrollmentStatus === 'changes_requested' ? 'danger' : 'warning'}
-          />
-          <StatusBanner
-            title={
-              enrollmentStatus === 'changes_requested'
-                ? 'Clinician Requested Updates'
-                : 'Clinician Review In Progress'
-            }
-            message={
-              profile?.clinician_review_notes ??
-              'Dr. Joseph or your assigned Afyattude clinician is reviewing your baseline biomarkers and meal track. Daily logging, fasting timer, and AI triage unlock automatically once approved.'
-            }
-            tone={enrollmentStatus === 'changes_requested' ? 'warning' : 'info'}
-          />
-          <ActionButton
-            actionId="onboarding.submit_baseline"
-            label="Update baseline details"
-            onPress={() => setStep('baseline')}
-            variant="secondary"
-          />
-          <ActionButton
-            actionId="auth.login"
-            label="Check approval status now"
-            onPress={handleCheckApprovalStatus}
-            loading={loading}
-          />
-          <ActionButton
-            actionId="auth.logout"
-            label="Sign out"
-            onPress={async () => {
-              await logout();
-              router.replace('/(auth)/login');
-            }}
-            variant="secondary"
           />
         </Card>
       ) : null}
@@ -951,6 +893,16 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
+  wizardHeaderRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  signOutText: {
+    color: afyattudeColors.inkSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
   progressLoading: {
     alignItems: 'center',
     gap: 10,

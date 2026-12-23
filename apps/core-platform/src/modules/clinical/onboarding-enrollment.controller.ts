@@ -50,6 +50,12 @@ export class OnboardingEnrollmentController {
     return this.onboarding.getProgress(req.actor!);
   }
 
+  @Post('onboarding/complete')
+  @HttpCode(200)
+  complete(@Req() req: RequestWithActor) {
+    return this.onboarding.completeOnboarding(req.actor!);
+  }
+
   @Post('onboarding/scorecard')
   @HttpCode(201)
   recordScorecard(

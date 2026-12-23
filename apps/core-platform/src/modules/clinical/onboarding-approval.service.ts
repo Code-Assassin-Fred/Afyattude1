@@ -11,6 +11,7 @@ import {
 } from '@afyattude/clinical-math';
 import {
   CURRENT_KENYA_DPA_POLICY_VERSION,
+  EnrollmentStatus,
   GlucoseUnit,
   MealTrackCode,
   Role,
@@ -228,13 +229,26 @@ export class OnboardingService {
             await exec.query(
               `UPDATE clinical.member_profiles
                SET enrollment_status = CASE
-                 WHEN enrollment_status = 'approved_active' THEN 'approved_active'
-                 ELSE 'pending_clinician_approval'
+                 WHEN enrollment_status = 'paused' THEN 'paused'
+                 ELSE 'approved_active'
                END,
+               program_start_date = COALESCE(program_start_date, CURRENT_DATE),
+               day_90_unlock_date = COALESCE(day_90_unlock_date, CURRENT_DATE + 90),
                updated_at = now()
                WHERE user_id = $1 AND tenant_id = $2`,
               [actor.actorId, actor.tenantId],
             );
+            await this.audit.record(exec, {
+              tenantId: actor.tenantId,
+              actorId: actor.actorId,
+              actorRole: actor.role,
+              actionId: 'onboarding.complete',
+              targetType: 'member_profile',
+              targetId: actor.actorId,
+              decision: 'allow',
+              requestId: actor.traceId,
+              metadata: { enrollment_status: 'approved_active' },
+            });
             const latestAssessment = await exec.query<{
               risk_bands: Record<string, string>;
             }>(
@@ -250,7 +264,7 @@ export class OnboardingService {
               traceId: actor.traceId,
               payload: {
                 member_id: actor.actorId,
-                enrollment_status: 'pending_clinician_approval',
+                enrollment_status: 'approved_active',
                 selected_track_code: input.selected_track_code,
                 highest_risk_count: Object.values(
                   latestAssessment.rows[0]?.risk_bands ?? {},
@@ -270,6 +284,66 @@ export class OnboardingService {
     return this.db.withActorContext(
       { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
       (exec) => queryOnboardingProgress(exec, actor.actorId, actor.tenantId),
+    );
+  }
+
+  async completeOnboarding(actor: AuthenticatedActor) {
+    if (actor.role !== 'member') {
+      throw policyDenied('Only member accounts can complete member onboarding', actor.traceId);
+    }
+
+    return this.db.withActorContext(
+      { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
+      async (exec) => {
+        const progress = await queryOnboardingProgress(exec, actor.actorId, actor.tenantId);
+        if (
+          !progress.account_completed ||
+          !progress.profile_completed ||
+          !progress.scorecard_completed ||
+          !progress.plan_completed ||
+          !progress.letter_completed
+        ) {
+          throw validationFailed(
+            'Complete every onboarding step before activating your member dashboard.',
+            actor.traceId,
+          );
+        }
+
+        if (
+          progress.enrollment_status === 'onboarding_incomplete' ||
+          progress.enrollment_status === 'pending_clinician_approval' ||
+          progress.enrollment_status === 'changes_requested'
+        ) {
+          await exec.query(
+            `UPDATE clinical.member_profiles
+             SET enrollment_status = 'approved_active',
+                 program_start_date = COALESCE(program_start_date, CURRENT_DATE),
+                 day_90_unlock_date = COALESCE(day_90_unlock_date, CURRENT_DATE + 90),
+                 updated_at = now()
+             WHERE user_id = $1 AND tenant_id = $2
+               AND enrollment_status IN (
+                 'onboarding_incomplete',
+                 'pending_clinician_approval',
+                 'changes_requested'
+               )`,
+            [actor.actorId, actor.tenantId],
+          );
+          await this.audit.record(exec, {
+            tenantId: actor.tenantId,
+            actorId: actor.actorId,
+            actorRole: actor.role,
+            actionId: 'onboarding.complete',
+            targetType: 'member_profile',
+            targetId: actor.actorId,
+            decision: 'allow',
+            requestId: actor.traceId,
+            metadata: { enrollment_status: 'approved_active' },
+          });
+        }
+
+        return { ...progress, enrollment_status:
+          progress.enrollment_status === 'paused' ? 'paused' : 'approved_active' };
+      },
     );
   }
 
@@ -493,9 +567,11 @@ export class OnboardingService {
         await exec.query(
           `UPDATE clinical.member_profiles
            SET enrollment_status = CASE
-             WHEN enrollment_status = 'approved_active' THEN 'approved_active'
-             ELSE 'pending_clinician_approval'
+             WHEN enrollment_status = 'paused' THEN 'paused'
+             ELSE 'approved_active'
            END,
+           program_start_date = COALESCE(program_start_date, CURRENT_DATE),
+           day_90_unlock_date = COALESCE(day_90_unlock_date, CURRENT_DATE + 90),
            updated_at = now()
            WHERE user_id = $1 AND tenant_id = $2`,
           [actor.actorId, actor.tenantId],
@@ -509,8 +585,9 @@ export class OnboardingService {
         const profile = await exec.query<{
           selected_track_code: MealTrackCode;
           fertility_module_enabled: boolean;
+          enrollment_status: EnrollmentStatus;
         }>(
-          `SELECT selected_track_code, fertility_module_enabled
+          `SELECT selected_track_code, fertility_module_enabled, enrollment_status
            FROM clinical.member_profiles WHERE user_id = $1 AND tenant_id = $2`,
           [actor.actorId, actor.tenantId],
         );
@@ -522,13 +599,26 @@ export class OnboardingService {
           traceId: actor.traceId,
           payload: {
             member_id: actor.actorId,
-            enrollment_status: 'pending_clinician_approval',
+            enrollment_status: profile.rows[0]?.enrollment_status ?? 'approved_active',
             selected_track_code: profile.rows[0]?.selected_track_code,
             highest_risk_count: Object.values(bands).filter((band) => band === 'highest').length,
             fertility_module_enabled: profile.rows[0]?.fertility_module_enabled ?? false,
           },
         });
         const letter = inserted.rows[0]!;
+        await this.audit.record(exec, {
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: actor.role,
+          actionId: 'onboarding.complete',
+          targetType: 'member_profile',
+          targetId: actor.actorId,
+          decision: 'allow',
+          requestId: actor.traceId,
+          metadata: {
+            enrollment_status: profile.rows[0]?.enrollment_status ?? 'approved_active',
+          },
+        });
         await this.audit.record(exec, {
           tenantId: actor.tenantId,
           actorId: actor.actorId,

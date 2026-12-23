@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   CheckCircle2,
-  Clock,
   HeartHandshake,
   Lock,
   ShieldCheck,
@@ -64,11 +63,20 @@ function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 
   return 4;
 }
 
+function hasCompletedOnboarding(progress: CoreSchemas['OnboardingProgress']): boolean {
+  return (
+    progress.account_completed &&
+    progress.profile_completed &&
+    progress.scorecard_completed &&
+    progress.plan_completed &&
+    progress.letter_completed
+  );
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [me, setMe] = useState<CoreSchemas['UserMeResponse'] | null>(null);
-  const [progress, setProgress] = useState<CoreSchemas['OnboardingProgress'] | null>(null);
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus>('onboarding_incomplete');
   const [unit, setUnit] = useState<GlucoseUnit>('mmol_l');
   const [fullName, setFullName] = useState('');
@@ -117,20 +125,26 @@ export default function OnboardingPage() {
     setLoadingSession(true);
     setError(null);
     setMe(null);
-    setProgress(null);
     try {
-      const res = await bffAuth.me();
+      let res = await bffAuth.me();
       if (res.user.role !== 'member') {
         router.replace(homeRouteFor(res));
         return;
       }
-      const savedProgress = await webApiClient.onboarding.getProgress();
+      let savedProgress = await webApiClient.onboarding.getProgress();
+      if (
+        hasCompletedOnboarding(savedProgress) &&
+        savedProgress.enrollment_status !== 'approved_active' &&
+        savedProgress.enrollment_status !== 'paused'
+      ) {
+        savedProgress = await webApiClient.onboarding.complete();
+        res = await bffAuth.me();
+      }
       if (savedProgress.enrollment_status === 'approved_active') {
         router.replace('/member');
         return;
       }
       setMe(res);
-      setProgress(savedProgress);
       setEnrollmentStatus(savedProgress.enrollment_status);
       setUnit(res.user.preferred_glucose_unit);
       setFullName(res.user.full_name);
@@ -229,7 +243,6 @@ export default function OnboardingPage() {
       setMe((current: CoreSchemas['UserMeResponse'] | null) =>
         current ? { ...current, enrollment_status: profile.enrollment_status, profile } : current,
       );
-      setProgress(await webApiClient.onboarding.getProgress());
       setStep(2);
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -279,7 +292,6 @@ export default function OnboardingPage() {
         ),
       );
       setMe(await bffAuth.me());
-      setProgress(await webApiClient.onboarding.getProgress());
       setStatusMessage('Account details and consent preferences saved.');
       setStep(1);
     } catch (err) {
@@ -338,7 +350,6 @@ export default function OnboardingPage() {
       const updatedMe = await bffAuth.me();
       setEnrollmentStatus(updatedMe.enrollment_status);
       setMe(updatedMe);
-      setProgress(await webApiClient.onboarding.getProgress());
       setStatusMessage('Baseline profile & meal track saved.');
       setStep(4);
     } catch (err) {
@@ -366,7 +377,6 @@ export default function OnboardingPage() {
         triglycerides: Number(scorecardValues.triglyceridesMmol) || undefined,
         hdl: Number(scorecardValues.hdlMmol) || undefined,
       });
-      setProgress(await webApiClient.onboarding.getProgress());
       setStatusMessage('Baseline 7-marker scorecard recorded cleanly.');
       setStep(3);
     } catch (err) {
@@ -389,14 +399,12 @@ export default function OnboardingPage() {
       await webApiClient.onboarding.lockFutureSelfLetter({
         letter_text: letterText.trim(),
       });
-      const [updated, savedProgress] = await Promise.all([
-        bffAuth.me(),
-        webApiClient.onboarding.getProgress(),
-      ]);
-      setMe(updated);
-      setProgress(savedProgress);
-      setEnrollmentStatus(updated.enrollment_status);
-      setStatusMessage('Day-90 Letter sealed! Your onboarding is now awaiting clinician review.');
+      const updated = await bffAuth.me();
+      if (updated.enrollment_status === 'approved_active') {
+        router.replace(homeRouteFor(updated));
+        return;
+      }
+      setError('Your account is paused. Please contact support to access the dashboard.');
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -437,69 +445,6 @@ export default function OnboardingPage() {
               Back to sign in
             </Link>
           </div>
-        </div>
-      </main>
-    );
-  }
-
-  if (
-    enrollmentStatus === 'pending_clinician_approval' &&
-    progress?.account_completed &&
-    progress.profile_completed &&
-    progress.scorecard_completed &&
-    progress.plan_completed &&
-    progress.letter_completed
-  ) {
-    return (
-      <main className="min-h-screen bg-[#FAF7F2] px-4 py-10 text-[#17211C]">
-        <div className="mx-auto max-w-2xl space-y-6">
-          <header className="flex items-center justify-between">
-            <Link href="/" className="text-sm font-bold text-[#144D36]">Afyattude</Link>
-            <button type="button" onClick={handleSignOut} className="text-sm font-semibold text-[#47544D]">
-              Sign out
-            </button>
-          </header>
-          <div className="rounded-2xl border border-[#DFD6C7] bg-white p-6 text-center sm:p-8 space-y-5">
-          <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FDF0DB] border border-[#F2C57C] text-[#A65107]">
-            <Clock className="h-7 w-7" />
-          </div>
-          <div className="space-y-2">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#FDF0DB] text-[#A65107] border border-[#F2C57C]">
-              STATUS: AWAITING CLINICIAN REVIEW
-            </span>
-            <h2 className="text-2xl font-bold text-[#17211C]">Awaiting Clinician Review</h2>
-            <p className="text-sm text-[#47544D] leading-relaxed">
-              Thank you for completing your metabolic baseline, 7-marker scorecard, and Day-90
-              Future Self letter. A licensed Afyattude clinician is reviewing your biomarkers to
-              confirm your meal track and safety protocol before unlocking active journaling &amp; AI
-              triage.
-            </p>
-          </div>
-          <div className="rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] p-4 text-left text-xs text-[#47544D] space-y-1.5">
-            <p className="font-bold text-[#17211C]">What happens next?</p>
-            <p>1. Your clinician reviews waist, BP, fasting glucose, HbA1c, insulin, lipids.</p>
-            <p>2. They approve your Liberal / Moderate / Strict track (or request clarifications).</p>
-            <p>3. You receive immediate access to Daily Check-Ins, Fasting Timer, and Meal Grid.</p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Link
-              href="/member"
-              className="px-4 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928]"
-            >
-              Preview Member Workspace
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setEnrollmentStatus('onboarding_incomplete');
-                setStep(1);
-              }}
-              className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] text-[#17211C] border border-[#DFD6C7] text-sm font-semibold hover:bg-[#F3EDE3]"
-            >
-              Edit Onboarding Details
-            </button>
-          </div>
-        </div>
         </div>
       </main>
     );
@@ -911,7 +856,7 @@ export default function OnboardingPage() {
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9A4A1E] text-[#FFFFFF] text-sm font-semibold hover:bg-[#7D3A16] disabled:opacity-60"
                 >
                   <Sparkles className="h-4 w-4" />
-                  <span>{saving ? 'Sealing Letter...' : 'Seal Day-90 Letter & Submit for Review'}</span>
+                  <span>{saving ? 'Sealing Letter...' : 'Seal Day-90 Letter & Open Dashboard'}</span>
                 </button>
               </div>
             </form>
