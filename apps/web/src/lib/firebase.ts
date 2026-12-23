@@ -70,6 +70,9 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     if (code === 'auth/unauthorized-domain') {
       return 'This domain is not authorized in Firebase Authentication settings.';
     }
+    if (code.startsWith('auth/api-key-not-valid') || code === 'auth/invalid-api-key') {
+      return 'Firebase rejected the web API key. Check that apps/web/.env.local uses the key for this Firebase project and that its API restrictions allow Firebase Authentication, then restart the web server.';
+    }
     if (code === 'auth/operation-not-allowed') {
       return 'Enable this sign-in method in Firebase Authentication settings.';
     }
