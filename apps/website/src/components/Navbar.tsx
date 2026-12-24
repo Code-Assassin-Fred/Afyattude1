@@ -121,7 +121,7 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#091405]">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-24">
+        <div className="mx-auto flex h-24 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-28">
           <Logo />
 
           <div className="flex items-center gap-3 sm:gap-5 2xl:gap-8">
@@ -140,7 +140,7 @@ export default function Navbar() {
 
             <Link
               href="/download"
-              className={`hidden items-center gap-2 whitespace-nowrap rounded-md bg-[#C62828] px-5 py-3 text-sm font-bold uppercase text-white transition-colors hover:bg-[#A91F1F] md:flex ${focusRing}`}
+              className={`hidden items-center gap-2 whitespace-nowrap rounded-none bg-[#C62828] px-5 py-3 text-sm font-bold uppercase text-white transition-colors hover:bg-[#A91F1F] md:flex ${focusRing}`}
             >
               <PhoneIcon />
               Get the app
@@ -167,8 +167,8 @@ export default function Navbar() {
       <div
         aria-hidden="true"
         onClick={close}
-        className={`fixed inset-0 z-50 bg-black/60 transition-opacity duration-300 ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
+        className={`fixed inset-0 z-50 bg-[#172018] transition-[visibility] duration-300 ${
+          open ? "visible" : "pointer-events-none invisible"
         }`}
       />
 
@@ -178,7 +178,7 @@ export default function Navbar() {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`fixed right-0 top-0 z-50 flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-gradient-to-br from-[#2F5D20] via-[#172C10] to-[#091405] shadow-2xl transition-[translate,visibility] duration-300 motion-reduce:transition-none ${
+        className={`fixed right-0 top-0 z-50 flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-[#172C10] shadow-2xl transition-[translate,visibility] duration-300 motion-reduce:transition-none ${
           open ? "visible translate-x-0" : "invisible translate-x-full"
         }`}
       >
