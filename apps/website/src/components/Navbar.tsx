@@ -167,8 +167,8 @@ export default function Navbar() {
       <div
         aria-hidden="true"
         onClick={close}
-        className={`fixed inset-0 z-50 bg-black/60 transition-opacity duration-300 ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
+        className={`fixed inset-0 z-50 bg-[#172018] transition-[visibility] duration-300 ${
+          open ? "visible" : "pointer-events-none invisible"
         }`}
       />
 

@@ -25,9 +25,9 @@ describe('public website routes', () => {
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
   });
 
-  it('shows only the navbar on the homepage', () => {
-    const { container } = render(<HomePage />);
-    expect(container).toBeEmptyDOMElement();
+  it('renders the navbar and hero on the homepage', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('heading', { name: 'Your Path to Better Health' })).toBeInTheDocument();
 
     render(<Navbar />);
     expect(screen.getByRole('banner')).toBeInTheDocument();

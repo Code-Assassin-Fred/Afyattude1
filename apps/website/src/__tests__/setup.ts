@@ -16,4 +16,29 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next/font/google', () => ({
   Exo_2: () => ({ className: 'exo-2' }),
+  Bricolage_Grotesque: () => ({ className: 'bricolage-grotesque' }),
 }));
+
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }),
+});
+
+Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+  configurable: true,
+  value: () => Promise.resolve(),
+});
+
+Object.defineProperty(HTMLMediaElement.prototype, 'pause', {
+  configurable: true,
+  value: () => {},
+});
