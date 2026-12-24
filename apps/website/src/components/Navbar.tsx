@@ -11,17 +11,19 @@ const logoFont = Exo_2({ subsets: ["latin"], weight: "900", style: "italic" });
 const APP_URL = "https://app.afyattude.org";
 
 const MAIN_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "About", href: "/about" },
   { label: "How it works", href: "/how-it-works" },
-  { label: "Our method", href: "/method" },
-  { label: "About", href: "/founder" },
 ];
 
 const MENU_LINKS = [
+  { label: "Our method", href: "/method" },
   { label: "Contact", href: "/contact" },
+  { label: "FAQs", href: "/#faq" },
 ];
 
 const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F2851F]";
+  "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF6B6B]";
 
 function Logo() {
   return (
@@ -43,7 +45,7 @@ function Logo() {
           </g>
           <circle cx="20" cy="13" r="5" fill="#fff" />
         </svg>
-        <span className="text-[#F2851F]">ttude!</span>
+        <span className="text-[#C62828]">ttude!</span>
       </span>
       <span
         aria-hidden="true"
@@ -89,8 +91,8 @@ export default function Navbar() {
       const items = Array.from(
         panelRef.current.querySelectorAll<HTMLElement>("a[href], button"),
       ).filter((item) => item.offsetParent !== null);
-      const first = items.at(0);
-      const last = items.at(-1);
+      const first = items[0];
+      const last = items[items.length - 1];
       if (!first || !last) return;
 
       if (event.shiftKey && document.activeElement === first) {
@@ -111,10 +113,10 @@ export default function Navbar() {
   }, [open]);
 
   const linkColor = (href: string) =>
-    pathname === href ? "text-[#F2851F]" : "text-white hover:text-[#F2851F]";
+    pathname === href ? "text-[#FF4444]" : "text-white hover:text-[#FF6B6B]";
 
   const menuItem = (href: string) =>
-    `block border-b border-[#42523B] py-5 text-lg font-bold uppercase transition-colors ${linkColor(href)} ${focusRing}`;
+    `block border-b border-white/15 py-5 text-lg font-bold uppercase transition-colors ${linkColor(href)} ${focusRing}`;
 
   return (
     <>
@@ -123,7 +125,7 @@ export default function Navbar() {
           <Logo />
 
           <div className="flex items-center gap-3 sm:gap-5 2xl:gap-8">
-            <nav aria-label="Main" className="hidden items-center gap-6 xl:flex 2xl:gap-8">
+            <nav aria-label="Main" className="hidden items-center gap-6 lg:flex xl:gap-10">
               {MAIN_LINKS.map((link) => (
                 <Link
                   key={link.href}
@@ -138,27 +140,10 @@ export default function Navbar() {
 
             <Link
               href="/download"
-              className={`hidden items-center gap-2 whitespace-nowrap rounded-md border border-[#F2851F] px-4 py-2.5 text-sm font-semibold uppercase text-white transition-colors hover:bg-[#55310E] xl:flex ${focusRing}`}
+              className={`hidden items-center gap-2 whitespace-nowrap rounded-md bg-[#C62828] px-5 py-3 text-sm font-bold uppercase text-white transition-colors hover:bg-[#A91F1F] md:flex ${focusRing}`}
             >
               <PhoneIcon />
               Get the app
-            </Link>
-
-            <div className="hidden whitespace-nowrap text-sm font-semibold uppercase text-white xl:block">
-              <a href={`${APP_URL}/login`} className={`hover:text-[#F2851F] ${focusRing}`}>
-                Log in
-              </a>
-              <span className="mx-1.5 text-[#F2851F]">/</span>
-              <a href={`${APP_URL}/signup`} className={`hover:text-[#F2851F] ${focusRing}`}>
-                Sign up
-              </a>
-            </div>
-
-            <Link
-              href="/contact"
-              className={`hidden whitespace-nowrap rounded-md bg-[#F2851F] px-5 py-3 text-sm font-bold uppercase text-[#091405] transition-colors hover:bg-[#ff9a3d] md:block ${focusRing}`}
-            >
-              Contact us
             </Link>
 
             <button
@@ -168,7 +153,7 @@ export default function Navbar() {
               aria-label="Open menu"
               aria-expanded={open}
               aria-controls="side-menu"
-              className={`rounded-md p-2 text-white hover:text-[#F2851F] ${focusRing}`}
+              className={`rounded-md p-2 text-white hover:text-[#FF6B6B] ${focusRing}`}
             >
               <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M4 6h16M4 12h16M4 18h16" />
@@ -182,8 +167,8 @@ export default function Navbar() {
       <div
         aria-hidden="true"
         onClick={close}
-        className={`fixed inset-0 z-50 bg-[#172018] transition-[visibility] duration-300 ${
-          open ? "visible" : "invisible"
+        className={`fixed inset-0 z-50 bg-black/60 transition-opacity duration-300 ${
+          open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
 
@@ -193,17 +178,17 @@ export default function Navbar() {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`fixed right-0 top-0 z-50 flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-[#172C10] shadow-2xl transition-[translate,visibility] duration-300 motion-reduce:transition-none ${
+        className={`fixed right-0 top-0 z-50 flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-gradient-to-br from-[#2F5D20] via-[#172C10] to-[#091405] shadow-2xl transition-[translate,visibility] duration-300 motion-reduce:transition-none ${
           open ? "visible translate-x-0" : "invisible translate-x-full"
         }`}
       >
-        <div className="flex justify-end border-b border-[#42523B] p-4">
+        <div className="flex justify-end border-b border-white/15 p-4">
           <button
             ref={closeRef}
             type="button"
             onClick={close}
             aria-label="Close menu"
-            className={`rounded-md p-2 text-white hover:text-[#F2851F] ${focusRing}`}
+            className={`rounded-md p-2 text-white hover:text-[#FF6B6B] ${focusRing}`}
           >
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -213,8 +198,8 @@ export default function Navbar() {
 
         <nav aria-label="Menu" className="px-8 py-4">
           {/* Shown here only when the top bar has no room for them */}
-          <div className="xl:hidden">
-            <Link href="/download" onClick={close} className={menuItem("/download")}>
+          <div className="lg:hidden">
+            <Link href="/download" onClick={close} className={`md:hidden ${menuItem("/download")}`}>
               Get the app
             </Link>
             {MAIN_LINKS.map((link) => (
@@ -230,7 +215,7 @@ export default function Navbar() {
             </Link>
           ))}
 
-          <div className="xl:hidden">
+          <div>
             <a href={`${APP_URL}/login`} className={menuItem("/login")}>
               Log in
             </a>
@@ -240,11 +225,11 @@ export default function Navbar() {
           </div>
 
           <Link
-            href="/contact"
+            href="/appointment"
             onClick={close}
-            className={`mt-8 block rounded-md bg-[#F2851F] py-4 text-center text-base font-bold uppercase text-[#091405] hover:bg-[#ff9a3d] ${focusRing}`}
+            className={`mt-8 block rounded-md bg-[#C62828] py-4 text-center text-base font-bold uppercase text-white hover:bg-[#A91F1F] ${focusRing}`}
           >
-            Contact us
+            Book appointment
           </Link>
         </nav>
       </div>
