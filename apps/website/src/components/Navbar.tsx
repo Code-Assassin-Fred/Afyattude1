@@ -167,8 +167,8 @@ export default function Navbar() {
       <div
         aria-hidden="true"
         onClick={close}
-        className={`fixed inset-0 z-50 bg-[#172018] transition-[visibility] duration-300 ${
-          open ? "visible" : "pointer-events-none invisible"
+        className={`fixed inset-0 z-50 bg-black/60 transition-opacity duration-300 ${
+          open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
 
@@ -178,8 +178,8 @@ export default function Navbar() {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`fixed right-0 top-0 z-50 flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-[#172C10] shadow-2xl transition-[translate,visibility] duration-300 motion-reduce:transition-none ${
-          open ? "visible translate-x-0" : "invisible translate-x-full"
+        className={`fixed right-0 top-0 z-[60] flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-gradient-to-br from-[#2F5D20] via-[#172C10] to-[#091405] shadow-2xl transition-[translate,transform,visibility] duration-300 motion-reduce:transition-none ${
+          open ? "visible translate-x-0" : "pointer-events-none invisible translate-x-full"
         }`}
       >
         <div className="flex justify-end border-b border-white/15 p-4">

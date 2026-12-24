@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Navbar from '@/components/Navbar';
 import { ConditionalSiteFooter } from '@/components/conditional-site-footer';
@@ -32,6 +32,10 @@ describe('public website routes', () => {
     render(<Navbar />);
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    expect(screen.getByRole('button', { name: 'Close menu' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toHaveClass('translate-x-0');
 
     const footer = render(<ConditionalSiteFooter />);
     expect(footer.queryByRole('contentinfo')).not.toBeInTheDocument();
