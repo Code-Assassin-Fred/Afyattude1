@@ -43,7 +43,7 @@ export default function Hero() {
   return (
     <section
       aria-labelledby="hero-heading"
-      className="relative isolate overflow-hidden bg-black text-white lg:flex lg:min-h-[calc(100svh-7rem)] lg:items-center"
+      className="relative isolate overflow-hidden bg-black text-white lg:flex lg:min-h-[calc(100svh-3rem)] lg:items-center"
     >
       {/* Silent background video: on top for phones, full-bleed on desktop */}
       <div className="relative aspect-[4/3] bg-[linear-gradient(115deg,#22574D_0%,#1B463E_35%,#0C211D_70%,#000_100%)] sm:aspect-video lg:absolute lg:inset-0 lg:-z-10 lg:aspect-auto lg:bg-[linear-gradient(100deg,#22574D_0%,#1B463E_22%,#0C211D_38%,#000_52%)]">
