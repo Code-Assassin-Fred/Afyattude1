@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarDays, HeartPulse, Utensils } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Activity, CalendarDays, HeartPulse } from 'lucide-react';
 import { AppShell, type NavItem } from '@/components/AppShell';
 import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Select, StatTile, TextArea, TextInput } from '@/components/ui';
 import { PortalState, RecordList, TrendChart } from '@/components/PortalStates';
@@ -52,7 +52,7 @@ function useActionFeedback() {
 
 const TABS = [
   { id: 'today', label: 'Today' },
-  { id: 'meals', label: 'Meals & schedule' },
+  { id: 'meals', label: 'Meals' },
   { id: 'progress', label: 'Weekly progress' },
   { id: 'care', label: 'Care & reports' },
   { id: 'privacy', label: 'Privacy & fertility' },
@@ -60,7 +60,7 @@ const TABS = [
 type MemberTab = (typeof TABS)[number]['id'];
 const MEMBER_NAV: NavItem[] = [
   { href: '/member', label: 'Today', icon: 'member' },
-  { href: '/member#meals', label: 'Meals & schedule', icon: 'home' },
+  { href: '/member#meals', label: 'Meals', icon: 'home' },
   { href: '/member#progress', label: 'Weekly progress', icon: 'onboarding' },
   { href: '/member#care', label: 'Care & reports', icon: 'clinician' },
   { href: '/member#privacy', label: 'Privacy & fertility', icon: 'admin' },
@@ -182,9 +182,9 @@ function TodayPanel() {
           {(data) => <p className="mt-3 text-xs text-ink-muted">{rowsFrom(data).length ? `${rowsFrom(data).length} recent daily log(s) recorded.` : 'No daily check-ins yet.'}</p>}
         </PortalState>
       </Card>
-      <Card title="Today's planned meals" description="Confirm what you ate, or swap without changing the shared family schedule.">
+      <Card title="Today's planned meals" description="Confirm the meals you ate.">
         <PortalState loading={plans.loading} error={plans.error} data={plans.data} label="planned meals" retry={plans.reload}>
-          {(data) => <RecordList rows={rowsFrom(data)} emptyTitle="No planned meals today" emptyDescription="Add meals to a weekly schedule in Meals & schedule." renderRow={(meal) => <PlannedMeal key={textValue(meal.id)} meal={meal} refresh={plans.reload} />} />}
+          {(data) => <RecordList rows={rowsFrom(data)} emptyTitle="No planned meals today" emptyDescription="Your care team can provide planned meals." renderRow={(meal) => <PlannedMeal key={textValue(meal.id)} meal={meal} refresh={plans.reload} />} />}
         </PortalState>
       </Card>
       <Card title="Triage follow-up" description="Only clinician-reviewed responses can appear here. AI drafts are never shown to members.">
@@ -222,34 +222,18 @@ function FastingTimer({ startedAt, targetHours }: { startedAt: string; targetHou
 
 function PlannedMeal({ meal, refresh }: { meal: PortalRecord; refresh: () => void }) {
   const action = useActionFeedback();
-  const saved = usePortalResource<unknown>('/v1/nutrition/saved-meals?scope=all');
-  const [swapMealId, setSwapMealId] = useState('');
-  const [saveSwap, setSaveSwap] = useState(false);
   const slotId = textValue(meal.weekly_slot_id ?? meal.slot_id ?? meal.id, '');
   const logDate = textValue(meal.log_date, todayIso());
-  const savedMeals = rowsFrom(saved.data);
-  const selectedMeal = savedMeals.find((item) => textValue(item.id) === swapMealId);
-  const items = selectedMeal && Array.isArray(selectedMeal.items)
-    ? selectedMeal.items
-    : isRecord(meal.saved_meal) && Array.isArray(meal.saved_meal.items) ? meal.saved_meal.items : [];
   return <article className="rounded-md border border-border bg-surface p-3">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><p className="font-semibold text-ink-primary">{textValue(meal.planned_title ?? meal.meal_name ?? meal.name ?? meal.title, 'Planned meal')}</p><p className="text-xs text-ink-secondary">{textValue(meal.meal_slot ?? meal.slot)} · {textValue(meal.status, 'unconfirmed')} · {textValue(meal.portion_multiplier, '1')} serving(s)</p></div>
       <Button actionId="meal_log.confirm_planned" size="sm" loading={action.busy === 'meal_log.confirm_planned'} onClick={() => action.submit('meal_log.confirm_planned', { weekly_slot_id: slotId, log_date: logDate, portion_multiplier: Number(meal.portion_multiplier ?? 1) }, 'Planned meal confirmed.', refresh)}>Confirm</Button>
     </div>
-    <div className="mt-3 flex flex-wrap items-end gap-2">
-      <Field label="Swap with saved meal" htmlFor={`swap-${slotId}`}><Select id={`swap-${slotId}`} value={swapMealId} onChange={(e) => setSwapMealId(e.target.value)}><option value="">Choose a saved meal</option>{savedMeals.map((item) => <option key={textValue(item.id)} value={textValue(item.id)}>{textValue(item.name)}</option>)}</Select></Field>
-      <label className="flex items-center gap-2 pb-2 text-xs"><input type="checkbox" checked={saveSwap} onChange={(e) => setSaveSwap(e.target.checked)} />Save swap to weekly schedule</label>
-      <Button actionId="meal_log.swap_planned" size="sm" variant="secondary" disabled={!selectedMeal || !items.length} loading={action.busy === 'meal_log.swap_planned'} onClick={() => action.submit('meal_log.swap_planned', { weekly_slot_id: slotId, log_date: logDate, saved_meal_id: selectedMeal?.id, title: textValue(selectedMeal?.name), update_weekly_schedule: saveSwap, items }, 'Meal swapped.', refresh)}>Swap</Button>
-    </div>
-    <PortalState loading={saved.loading} error={saved.error} data={saved.data} label="saved meals for swap" retry={saved.reload}>{(data) => rowsFrom(data).length ? null : <p className="mt-2 text-xs text-ink-muted">Save a meal before swapping this planned slot.</p>}</PortalState>
     <Feedback action={action} />
   </article>;
 }
 
 function MealsPanel() {
-  const saved = usePortalResource<unknown>('/v1/nutrition/saved-meals?scope=all');
-  const todayPlans = usePortalResource<unknown>('/v1/meal-plans/weekly-schedules/today');
   const action = useActionFeedback();
   const [query, setQuery] = useState('');
   const [foodResults, setFoodResults] = useState<PortalRecord[]>([]);
@@ -258,18 +242,9 @@ function MealsPanel() {
   const [typedMeal, setTypedMeal] = useState('');
   const [typedPreview, setTypedPreview] = useState(false);
   const [mealItems, setMealItems] = useState<PortalRecord[]>([]);
-  const [householdName, setHouseholdName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-  const [householdId, setHouseholdId] = useState('');
-  const [savedScope, setSavedScope] = useState<'personal' | 'family'>('personal');
   const [mealName, setMealName] = useState('');
   const [foodId, setFoodId] = useState('');
   const [grams, setGrams] = useState('100');
-  const [scheduleName, setScheduleName] = useState('My weekly meals');
-  const [templateId, setTemplateId] = useState('');
-  const [scheduleSlots, setScheduleSlots] = useState<Record<string, string>>({});
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const mealSlots = ['breakfast', 'lunch', 'dinner'];
   async function searchFood(event: React.FormEvent) {
     event.preventDefault();
     if (!query.trim()) return;
@@ -294,16 +269,7 @@ function MealsPanel() {
       setMealName(typedMeal.trim());
     } catch (cause) { setFoodError(errorMessage(cause)); }
   }
-  const schedulePayload = useMemo(() => ({
-    name: scheduleName,
-    track_code: 'moderate',
-    is_active: true,
-    slots: Object.entries(scheduleSlots).filter(([, id]) => id).map(([key, saved_meal_id]) => {
-      const [day, slot] = key.split(':');
-      return { day_of_week: days.indexOf(day ?? '') + 1, meal_slot: slot, saved_meal_id, portion_multiplier: 1 };
-    }),
-  }), [days, scheduleName, scheduleSlots]);
-  return <div className="grid gap-5 lg:grid-cols-2">
+  return <div className="grid gap-5">
     <Card title="Food search & meal logging" description="Search Kenyan food records, then log a manual or typed meal.">
       <form className="flex gap-2" onSubmit={searchFood}><Field label="Search foods" htmlFor="food-search"><TextInput id="food-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. sukuma wiki" /></Field><Button actionId="food.search" className="mt-6" type="submit">Search</Button></form>
       {foodError ? <Alert tone="danger" title="Food search failed">{foodError}</Alert> : null}
@@ -315,32 +281,9 @@ function MealsPanel() {
         <h3 className="font-semibold text-ink-primary">Log a meal</h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label="Meal title" htmlFor="manual-meal-title"><TextInput id="manual-meal-title" value={mealName} onChange={(e) => setMealName(e.target.value)} /></Field><Field label="Food record ID" htmlFor="manual-food-id"><TextInput id="manual-food-id" value={foodId} onChange={(e) => setFoodId(e.target.value)} /></Field><Field label="Amount (grams)" htmlFor="manual-grams"><TextInput id="manual-grams" type="number" min="1" value={grams} onChange={(e) => setGrams(e.target.value)} /></Field></div>
         <p className="my-2 text-xs text-ink-secondary">{mealItems.length} food item(s) selected. Select another result to build a multi-item meal.</p>
-        <Button className="mt-3" actionId="meal_log.create_manual" disabled={!foodId || !mealName.trim()} loading={action.busy === 'meal_log.create_manual'} onClick={() => action.submit('meal_log.create_manual', { log_date: todayIso(), meal_slot: 'breakfast', logging_method: typedPreview ? 'typed_text' : 'manual', title: mealName.trim(), items: mealItems.length ? mealItems : [{ food_id: foodId, grams: Number(grams) }] }, 'Meal logged.', saved.reload)}>Log meal</Button>
+        <Button className="mt-3" actionId="meal_log.create_manual" disabled={!foodId || !mealName.trim()} loading={action.busy === 'meal_log.create_manual'} onClick={() => action.submit('meal_log.create_manual', { log_date: todayIso(), meal_slot: 'breakfast', logging_method: typedPreview ? 'typed_text' : 'manual', title: mealName.trim(), items: mealItems.length ? mealItems : [{ food_id: foodId, grams: Number(grams) }] }, 'Meal logged.')}>Log meal</Button>
       </div>
       <Feedback action={action} />
-    </Card>
-    <Card title="Personal & household meals" description="Create a household, join with an invite code, and save recipes for family sharing.">
-      <PortalState loading={saved.loading} error={saved.error} data={saved.data} label="saved meals" retry={saved.reload}>
-        {(data) => <RecordList rows={rowsFrom(data)} emptyTitle="No saved meals yet" emptyDescription="Create a personal or household meal below." renderRow={(meal) => <div className="rounded-md border border-border bg-surface p-3"><p className="font-semibold text-ink-primary">{textValue(meal.name)}</p><p className="text-xs text-ink-secondary">{textValue(meal.scope)} · {textValue(meal.serving_net_carbs_g)}g net carbs</p></div>} />}
-      </PortalState>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2"><Field label="Household name" htmlFor="household-name"><TextInput id="household-name" value={householdName} onChange={(e) => setHouseholdName(e.target.value)} /></Field><Button actionId="household.create" size="sm" disabled={householdName.trim().length < 2} onClick={() => action.submit('household.create', { name: householdName.trim() }, 'Household created.')}>Create household</Button></div>
-        <div className="space-y-2"><Field label="Invite code" htmlFor="household-invite"><TextInput id="household-invite" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} /></Field><Button actionId="household.join" size="sm" disabled={!inviteCode.trim()} onClick={() => action.submit('household.join', { invite_code: inviteCode.trim() }, 'Joined household.')}>Join household</Button></div>
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2"><Field label="Saved meal name" htmlFor="saved-meal-name"><TextInput id="saved-meal-name" value={mealName} onChange={(e) => setMealName(e.target.value)} /></Field><Field label="Selected food record ID" htmlFor="saved-meal-food"><TextInput id="saved-meal-food" value={foodId} onChange={(e) => setFoodId(e.target.value)} /></Field><Field label="Meal sharing" htmlFor="saved-meal-scope"><Select id="saved-meal-scope" value={savedScope} onChange={(e) => setSavedScope(e.target.value as 'personal' | 'family')}><option value="personal">Personal</option><option value="family">Household</option></Select></Field>{savedScope === 'family' ? <Field label="Household ID" htmlFor="saved-meal-household"><TextInput id="saved-meal-household" value={householdId} onChange={(e) => setHouseholdId(e.target.value)} /></Field> : null}</div>
-      <Button className="mt-3" actionId="saved_meal.create" disabled={!mealName.trim() || !foodId} onClick={() => action.submit('saved_meal.create', { name: mealName.trim(), scope: savedScope, household_id: savedScope === 'family' ? householdId || null : null, items: mealItems.length ? mealItems : [{ food_id: foodId, grams: Number(grams) }] }, 'Saved meal created.', saved.reload)}>Save meal</Button>
-      <Feedback action={action} />
-    </Card>
-    <Card title="Weekly meal scheduler" description="Plan breakfast, lunch and dinner for Monday–Sunday; meal logs do not overwrite this shared schedule.">
-      <Field label="Schedule name" htmlFor="schedule-name"><TextInput id="schedule-name" value={scheduleName} onChange={(e) => setScheduleName(e.target.value)} /></Field>
-      <div className="mt-3 overflow-x-auto"><table className="min-w-full text-sm"><thead><tr><th className="p-2 text-left">Day</th>{mealSlots.map((slot) => <th className="p-2 text-left capitalize" key={slot}>{slot}</th>)}</tr></thead><tbody>{days.map((day) => <tr key={day} className="border-t border-border"><th className="p-2 text-left">{day}</th>{mealSlots.map((slot) => <td className="p-2" key={slot}><Select aria-label={`${day} ${slot}`} value={scheduleSlots[`${day}:${slot}`] ?? ''} onChange={(e) => setScheduleSlots({ ...scheduleSlots, [`${day}:${slot}`]: e.target.value })}><option value="">Unplanned</option>{rowsFrom(saved.data).map((meal) => <option key={textValue(meal.id)} value={textValue(meal.id)}>{textValue(meal.name)}</option>)}</Select></td>)}</tr>)}</tbody></table></div>
-      <Button className="mt-3" actionId="weekly_plan.upsert" disabled={!schedulePayload.slots.length} onClick={() => action.submit('weekly_plan.upsert', schedulePayload, 'Weekly schedule saved.', todayPlans.reload)}>Save weekly schedule</Button>
-      <div className="mt-3 flex flex-wrap items-end gap-2"><Field label="Published template ID" htmlFor="template-id"><TextInput id="template-id" value={templateId} onChange={(e) => setTemplateId(e.target.value)} /></Field><Button actionId="weekly_plan.apply_template" variant="secondary" disabled={!templateId.trim()} onClick={() => action.submit('weekly_plan.apply_template', { template_id: templateId.trim(), household_id: householdId || null }, 'Weekly template applied.', todayPlans.reload)}>Apply template</Button></div>
-      <Feedback action={action} />
-      <PortalState loading={todayPlans.loading} error={todayPlans.error} data={todayPlans.data} label="today's schedule" retry={todayPlans.reload}>{(data) => <p className="mt-3 text-xs text-ink-secondary">{rowsFrom(data).length} planned meal(s) today.</p>}</PortalState>
-    </Card>
-    <Card title="Daily meal confirmation" description="Confirm planned slots or use Swap on the Today tab to record a different meal.">
-      <p className="flex items-center gap-2 text-sm text-ink-secondary"><Utensils className="h-4 w-4" />Confirm, swap, and log actions carry idempotency keys through the BFF.</p>
     </Card>
   </div>;
 }

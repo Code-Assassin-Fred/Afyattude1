@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminConsole from '@/components/admin/AdminConsole';
+import { AppShell, type NavItem } from '@/components/AppShell';
 
 const mocks = vi.hoisted(() => ({ readPortalData: vi.fn(), runPortalAction: vi.fn() }));
 vi.mock('@/lib/portal', async (importOriginal) => {
@@ -36,6 +37,31 @@ describe('admin console', () => {
     expect(screen.getByRole('button', { name: 'Save account' })).toHaveAttribute('data-action', 'admin.user_upsert');
     expect(screen.getByRole('button', { name: 'Deactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
     expect(screen.getByRole('button', { name: 'Reactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
+  });
+
+  it('switches admin panels and active sidebar links on click', async () => {
+    window.history.replaceState(null, '', '/admin');
+    const navItems: NavItem[] = [
+      { href: '/admin', label: 'Overview', icon: 'home' },
+      { href: '/admin#users', label: 'User management', icon: 'member' },
+    ];
+    render(
+      <AppShell title="Admin console" navItems={navItems}>
+        <AdminConsole />
+      </AppShell>,
+    );
+
+    const usersLink = screen.getByRole('link', { name: 'User management' });
+    fireEvent.click(usersLink);
+
+    expect(await screen.findByText('Create or update account')).toBeInTheDocument();
+    expect(usersLink).toHaveAttribute('aria-current', 'page');
+    expect(window.location.hash).toBe('#users');
+
+    const overviewLink = screen.getByRole('link', { name: 'Overview' });
+    fireEvent.click(overviewLink);
+    expect(await screen.findByText('Platform overview')).toBeInTheDocument();
+    expect(overviewLink).toHaveAttribute('aria-current', 'page');
   });
 
   it('has four independent provider slots for each of the four workloads and never asks for secrets', async () => {

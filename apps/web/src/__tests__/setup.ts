@@ -9,7 +9,7 @@ afterEach(() => {
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
-  usePathname: () => '/',
+  usePathname: () => window.location.pathname,
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
 }));

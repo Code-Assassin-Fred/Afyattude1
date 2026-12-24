@@ -33,7 +33,6 @@ export default function MemberTabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: true, tabBarActiveTintColor: '#144D36' }}>
       <Tabs.Screen name="today" options={{ title: 'Today' }} />
-      <Tabs.Screen name="plan" options={{ title: 'Plan' }} />
       <Tabs.Screen name="log" options={{ title: 'Log a Meal' }} />
       <Tabs.Screen name="journal" options={{ title: 'Check-ins' }} />
       <Tabs.Screen name="more" options={{ title: 'More' }} />

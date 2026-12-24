@@ -72,6 +72,18 @@ describe('member workspace', () => {
     expect(screen.queryByText('PRIVATE RECOMMENDATION')).not.toBeInTheDocument();
   });
 
+  it('switches dashboard content and active sidebar item when a section is clicked', async () => {
+    mocks.me.mockResolvedValue(member());
+    render(<MemberWorkspace />);
+
+    const progressLink = await screen.findByRole('link', { name: 'Weekly progress' });
+    fireEvent.click(progressLink);
+
+    expect(await screen.findByText(/Progress charts/)).toBeInTheDocument();
+    expect(progressLink).toHaveAttribute('aria-current', 'page');
+    expect(window.location.hash).toBe('#progress');
+  });
+
   it('renders the active fasting timer from the API session envelope', async () => {
     mocks.me.mockResolvedValue(member());
     mocks.readPortalData.mockImplementation(async (path: string) => path.includes('fasting/active')
@@ -82,7 +94,7 @@ describe('member workspace', () => {
     expect(screen.getByRole('button', { name: 'End fast' })).toHaveAttribute('data-action', 'fasting.stop');
   });
 
-  it('exposes planned meal, search, household, scheduler, themes, reports, privacy and optional fertility features', async () => {
+  it('exposes meal logging and planned meals without personal or household meal features', async () => {
     mocks.me.mockResolvedValue(member());
     render(<MemberWorkspace />);
     expect(await screen.findByText("Today's planned meals")).toBeInTheDocument();
@@ -91,12 +103,15 @@ describe('member workspace', () => {
     expect(navigation).not.toHaveTextContent('Platform Hub');
     expect(navigation).not.toHaveTextContent('Clinician Console');
     expect(navigation).not.toHaveTextContent('Admin console');
-    expect(screen.getByRole('link', { name: 'Meals & schedule' })).toHaveAttribute('href', '/member#meals');
+    expect(screen.getByRole('link', { name: 'Meals' })).toHaveAttribute('href', '/member#meals');
     openMemberSection('meals');
     expect(await screen.findByText('Food search & meal logging')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Search' })).toHaveAttribute('data-action', 'food.search');
-    expect(screen.getByRole('button', { name: 'Create household' })).toHaveAttribute('data-action', 'household.create');
-    expect(screen.getByRole('button', { name: 'Save weekly schedule' })).toHaveAttribute('data-action', 'weekly_plan.upsert');
+    expect(screen.getByRole('button', { name: 'Log meal' })).toHaveAttribute('data-action', 'meal_log.create_manual');
+    expect(screen.queryByText('Personal & household meals')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create household' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save meal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save weekly schedule' })).not.toBeInTheDocument();
     openMemberSection('progress');
     expect(await screen.findByText('12-week learning themes')).toBeInTheDocument();
     expect(screen.getByText(/Progress charts/)).toBeInTheDocument();
@@ -108,7 +123,7 @@ describe('member workspace', () => {
     expect(screen.getByRole('button', { name: 'Save cycle entry' })).toHaveAttribute('data-action', 'fertility.log_cycle');
   });
 
-  it('shows API loading, empty and retryable error states for member data', async () => {
+  it('preserves member loading and retry states without requesting saved meals', async () => {
     mocks.me.mockResolvedValue(member());
     let settle: ((value: unknown) => void) | undefined;
     mocks.readPortalData.mockImplementation((path: string) => path.includes('fasting/active') ? new Promise((resolve) => { settle = resolve; }) : Promise.resolve({ items: [] }));
@@ -116,9 +131,15 @@ describe('member workspace', () => {
     expect(await screen.findByText('Loading fasting status…')).toBeInTheDocument();
     settle?.({ active: false });
     expect(await screen.findByText(/No active fast/)).toBeInTheDocument();
-    mocks.readPortalData.mockRejectedValue(new Error('offline'));
     openMemberSection('meals');
-    await waitFor(() => expect(screen.getByText('Could not load saved meals')).toBeInTheDocument());
-    expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Food search & meal logging')).toBeInTheDocument();
+    expect(mocks.readPortalData).not.toHaveBeenCalledWith('/v1/nutrition/saved-meals?scope=all');
+    mocks.readPortalData.mockImplementation(async (path: string) => {
+      if (path.includes('weekly-themes')) throw new Error('offline');
+      return { items: [] };
+    });
+    openMemberSection('progress');
+    expect(await screen.findByText('Could not load weekly themes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

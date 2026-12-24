@@ -3,7 +3,7 @@ import { ActionButton, Badge, Card, ScreenContainer, SectionTitle, StatusBanner,
 import { useActionMutation } from '../../hooks/useActionMutation';
 import { mobileApiClient } from '../../services/mobile-api';
 import { afyattudeColors } from '@afyattude/ui-tokens';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useOfflineSync } from '../../services/app-providers';
 
@@ -13,8 +13,6 @@ export default function TodayScreen() {
   const { submit, isSubmitting, message, setMessage } = useActionMutation();
   const [activeFast, setActiveFast] = useState<CoreSchemas['FastingSession'] | null>(null);
   const [planned, setPlanned] = useState<NutritionSchemas['TodayPlannedMealsResponse'] | null>(null);
-  const [savedMeals, setSavedMeals] = useState<NutritionSchemas['SavedMeal'][]>([]);
-  const [selectedSwap, setSelectedSwap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [protocol, setProtocol] = useState<'14:10' | '16:8' | '18:6'>('16:8');
   const [steps, setSteps] = useState('');
@@ -28,15 +26,13 @@ export default function TodayScreen() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [fasting, meals, saved] = await Promise.all([
+      const [fasting, meals] = await Promise.all([
         mobileApiClient.journal.getActiveFasting(),
         mobileApiClient.weeklyPlans.getToday({ date: today() }),
-        mobileApiClient.nutrition.listSavedMeals({ scope: 'all' }),
       ]);
       setActiveFast(fasting.session);
       await store.saveActiveFasting(fasting.session);
       setPlanned(meals);
-      setSavedMeals(saved.items);
       await store.saveWeeklyScheduleToday(meals);
     } catch {
       const cached = await store.getWeeklyScheduleToday(today());
@@ -65,8 +61,6 @@ export default function TodayScreen() {
     const interval = setInterval(update, 60_000);
     return () => clearInterval(interval);
   }, [activeFast]);
-
-  const defaultSwapMeal = useMemo(() => savedMeals[0]?.id ?? '', [savedMeals]);
 
   const saveFast = async () => {
     if (activeFast) {
@@ -128,38 +122,6 @@ export default function TodayScreen() {
     }
   };
 
-  const swapMeal = async (slotId: string, title: string) => {
-    const mealId = selectedSwap[slotId] || defaultSwapMeal;
-    const selected = savedMeals.find((meal) => meal.id === mealId);
-    if (!selected) {
-      setMessage('Add a saved meal on the Plan tab before swapping.');
-      return;
-    }
-    const slot = planned?.slots.find((item) => item.weekly_slot_id === slotId);
-    const ok = await submit(
-      'meal_log.swap_planned',
-      {
-        weekly_slot_id: slotId,
-        log_date: today(),
-        saved_meal_id: selected.id,
-        title: selected.name || title,
-        update_weekly_schedule: false,
-        items: selected.items,
-      },
-      refresh,
-    );
-    if (ok && planned && slot) {
-      const updated = {
-        ...planned,
-        slots: planned.slots.map((item) =>
-          item.weekly_slot_id === slotId ? { ...item, status: 'swapped' as const } : item,
-        ),
-      };
-      setPlanned(updated);
-      await store.saveWeeklyScheduleToday(updated);
-    }
-  };
-
   return (
     <ScreenContainer>
       <SectionTitle title="Your day, at a glance" subtitle={new Date().toLocaleDateString()} />
@@ -187,13 +149,13 @@ export default function TodayScreen() {
       </Card>
 
       <Card>
-        <SectionTitle title="Today’s planned meals" subtitle="Confirm a meal or swap it for a saved favourite." />
+        <SectionTitle title="Today’s planned meals" subtitle="Confirm the meals you ate." />
         {loading ? <ActivityIndicator color={afyattudeColors.primary} /> : null}
         {!loading && (!planned || planned.slots.length === 0) ? (
-          <Text style={styles.body}>No meals are planned yet. Build a weekly schedule on the Plan tab.</Text>
+          <Text style={styles.body}>No meals are planned yet.</Text>
         ) : null}
         {planned?.slots.map((slot) => {
-          const label = slot.planned_title ?? slot.saved_meal?.name ?? slot.meal_slot;
+          const label = slot.planned_title ?? slot.meal_slot;
           return (
             <View key={slot.weekly_slot_id} style={styles.mealRow}>
               <View style={styles.mealMeta}>
@@ -201,26 +163,7 @@ export default function TodayScreen() {
                 <Text style={styles.body}>{slot.status === 'unconfirmed' ? 'Not logged yet' : `Logged: ${slot.status}`}</Text>
               </View>
               {slot.status === 'unconfirmed' ? (
-                <>
-                  <ActionButton actionId="meal_log.confirm_planned" label="Confirm" onPress={() => confirmMeal(slot.weekly_slot_id)} loading={isSubmitting} />
-                  {savedMeals.length > 0 ? (
-                    <>
-                      <Text style={styles.body}>Swap to:</Text>
-                      <View style={styles.choiceRow}>
-                        {savedMeals.slice(0, 3).map((meal) => (
-                          <Text
-                            key={meal.id}
-                            onPress={() => setSelectedSwap((prev) => ({ ...prev, [slot.weekly_slot_id]: meal.id }))}
-                            style={[styles.choice, (selectedSwap[slot.weekly_slot_id] || defaultSwapMeal) === meal.id && styles.choiceSelected]}
-                          >
-                            {meal.name}
-                          </Text>
-                        ))}
-                      </View>
-                      <ActionButton actionId="meal_log.swap_planned" label="Swap meal" onPress={() => swapMeal(slot.weekly_slot_id, label)} variant="secondary" loading={isSubmitting} />
-                    </>
-                  ) : null}
-                </>
+                <ActionButton actionId="meal_log.confirm_planned" label="Confirm" onPress={() => confirmMeal(slot.weekly_slot_id)} loading={isSubmitting} />
               ) : null}
             </View>
           );

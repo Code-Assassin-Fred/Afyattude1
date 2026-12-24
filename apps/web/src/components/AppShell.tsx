@@ -88,6 +88,13 @@ export function AppShell({
     }
   }
 
+  function handleNavClick(event: React.MouseEvent<HTMLAnchorElement>, item: NavItem) {
+    const [itemPath, itemHash] = item.href.split('#');
+    if (pathname !== itemPath) return;
+    event.preventDefault();
+    window.location.hash = itemHash ? `#${itemHash}` : '';
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#17211C] flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
@@ -115,6 +122,8 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={(event) => handleNavClick(event, item)}
+                aria-current={active ? 'page' : undefined}
                 className={`flex min-h-11 items-center justify-between gap-3 px-3.5 py-3 rounded-lg text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#FFFFFF] ${
                   active
                     ? 'bg-[#FFFFFF] text-[#144D36]'
@@ -234,7 +243,11 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={(event) => {
+                      handleNavClick(event, item);
+                      setMobileMenuOpen(false);
+                    }}
+                    aria-current={active ? 'page' : undefined}
                     className={`flex min-h-11 items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium ${
                       active
                         ? 'bg-[#144D36] text-[#FFFFFF]'
