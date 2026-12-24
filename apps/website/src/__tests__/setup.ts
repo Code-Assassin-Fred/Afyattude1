@@ -13,3 +13,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
 }));
+
+vi.mock('next/font/google', () => ({
+  Exo_2: () => ({ className: 'exo-2' }),
+}));

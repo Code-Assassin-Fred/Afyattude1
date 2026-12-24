@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { SiteFooter, SiteHeader } from '@/components/site-chrome';
+import Navbar from '@/components/Navbar';
+import { ConditionalSiteFooter } from '@/components/conditional-site-footer';
 import { getSiteUrl } from '@/lib/site-config';
 
 export const metadata: Metadata = {
@@ -20,9 +21,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:px-4 focus:py-3">
           Skip to content
         </a>
-        <SiteHeader />
+        <Navbar />
         <main id="main-content">{children}</main>
-        <SiteFooter />
+        <ConditionalSiteFooter />
       </body>
     </html>
   );

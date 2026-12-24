@@ -1,30 +1,5 @@
-import Link from 'next/link';
 import { Container } from './ui';
-import { AndroidAppLinks, WebAppLoginButton } from './app-links';
-import { NAV_ITEMS } from '@/lib/site-config';
-
-export function SiteHeader() {
-  return (
-    <header className="border-b border-border bg-card">
-      <Container className="flex flex-wrap items-center justify-between gap-5 py-4">
-        <Link href="/" className="font-display text-2xl font-bold text-primary" aria-label="Afyattude home">
-          Afyattude
-        </Link>
-        <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
-          {NAV_ITEMS.map((item) => (
-            <Link key={item.href} href={item.href} className="text-ink-primary hover:text-primary">
-              {item.label}
-            </Link>
-          ))}
-          <Link href="/download" className="text-ink-primary hover:text-primary">
-            Download
-          </Link>
-        </nav>
-        <WebAppLoginButton />
-      </Container>
-    </header>
-  );
-}
+import { AndroidAppLinks } from './app-links';
 
 export function SiteFooter() {
   return (

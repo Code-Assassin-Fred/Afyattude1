@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import Navbar from '@/components/Navbar';
+import { ConditionalSiteFooter } from '@/components/conditional-site-footer';
 import HomePage from '@/app/page';
 import MethodPage from '@/app/method/page';
 import FounderPage from '@/app/founder/page';
@@ -12,7 +14,6 @@ import robots from '@/app/robots';
 
 describe('public website routes', () => {
   it.each([
-    ['home', HomePage, 'A steadier path to understanding your health.'],
     ['method', MethodPage, 'Insulin IQ: learn, track, and review together.'],
     ['founder', FounderPage, 'A founder profile that is still being verified.'],
     ['how it works', HowItWorksPage, 'A guided 90-day wellness journey.'],
@@ -22,6 +23,18 @@ describe('public website routes', () => {
   ])('renders the %s page', (_name, Page, heading) => {
     render(<Page />);
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
+  it('shows only the navbar on the homepage', () => {
+    const { container } = render(<HomePage />);
+    expect(container).toBeEmptyDOMElement();
+
+    render(<Navbar />);
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+
+    const footer = render(<ConditionalSiteFooter />);
+    expect(footer.queryByRole('contentinfo')).not.toBeInTheDocument();
   });
 
   it('keeps founder and story copy visibly pending without invented credentials or testimonials', () => {
