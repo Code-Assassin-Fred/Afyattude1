@@ -140,7 +140,7 @@ export default function Navbar() {
 
             <Link
               href="/download"
-              className={`hidden items-center gap-2 whitespace-nowrap rounded-none bg-[#C62828] px-5 py-3 text-sm font-bold uppercase text-white transition-colors hover:bg-[#A91F1F] md:flex ${focusRing}`}
+              className={`hidden items-center gap-2 whitespace-nowrap rounded-sm bg-[#C62828] px-5 py-3 text-sm font-bold uppercase text-white transition-colors hover:bg-[#A91F1F] md:flex ${focusRing}`}
             >
               <PhoneIcon />
               Get the app
