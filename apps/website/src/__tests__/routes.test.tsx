@@ -32,6 +32,8 @@ describe('public website routes', () => {
     expect(screen.getByRole('heading', { name: 'Small moves. Big energy.' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Real people. Real change.' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Schedule a Consultation' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Our partners' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Get in Touch' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Small moves. Big energy.' }).compareDocumentPosition(
         screen.getByRole('heading', { name: 'Real people. Real change.' }),
@@ -40,6 +42,16 @@ describe('public website routes', () => {
     expect(
       screen.getByRole('heading', { name: 'Real people. Real change.' }).compareDocumentPosition(
         screen.getByRole('heading', { name: 'Schedule a Consultation' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Schedule a Consultation' }).compareDocumentPosition(
+        screen.getByRole('heading', { name: 'Our partners' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Our partners' }).compareDocumentPosition(
+        screen.getByRole('heading', { name: 'Get in Touch' }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(

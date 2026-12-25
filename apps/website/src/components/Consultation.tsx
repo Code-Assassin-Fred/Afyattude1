@@ -31,7 +31,7 @@ export default function Consultation() {
         />
         <Link
           href="/appointment"
-          className="relative rounded-xl bg-[#00D47A] px-[2.1rem] py-4 text-[1.375rem] font-medium text-black transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          className="relative rounded-sm bg-[#00D47A] px-6 py-3 text-base font-medium text-black transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
           Book Online
         </Link>

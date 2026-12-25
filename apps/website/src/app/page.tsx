@@ -4,6 +4,8 @@ import OurApproach from '@/components/Approach';
 import HowItWorks from '@/components/HowItWorks';
 import About from '@/components/About';
 import Consultation from '@/components/Consultation';
+import Partners from '@/components/Patners';
+import Contact from '@/components/Contact';
 
 export default function HomePage() {
   return (
@@ -14,6 +16,8 @@ export default function HomePage() {
       <HowItWorks />
       <About />
       <Consultation />
+      <Partners />
+      <Contact />
     </>
   );
 }
