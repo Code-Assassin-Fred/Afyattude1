@@ -28,6 +28,12 @@ describe('public website routes', () => {
   it('renders the navbar and hero on the homepage', () => {
     render(<HomePage />);
     expect(screen.getByRole('heading', { name: 'Your Path to Better Health' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Our Approach' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Unmasking Insulin Resistance' }).compareDocumentPosition(
+        screen.getByRole('heading', { name: 'Our Approach' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
     render(<Navbar />);
     expect(screen.getByRole('banner')).toBeInTheDocument();
