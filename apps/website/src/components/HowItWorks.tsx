@@ -1,12 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Bricolage_Grotesque } from "next/font/google";
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
 
 const headingFont = Bricolage_Grotesque({ subsets: ["latin"], weight: "800" });
-
-const SIGNUP_URL = "https://app.afyattude.org/signup";
 
 const START_STEPS = [
   { title: "Sign up", text: "Create your account and consent to us handling your health information." },
@@ -33,7 +30,7 @@ const RHYTHM = [
 
 // Fades and lifts its content in when scrolled into view.
 // Without JavaScript, or with reduced motion, the content simply stays visible.
-function Reveal({ children, delay = 0, className = "" }: { children: JSX.Element | JSX.Element[]; delay?: number; className?: string }) {
+function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<"static" | "waiting" | "playing">("static");
 
@@ -58,18 +55,18 @@ function Reveal({ children, delay = 0, className = "" }: { children: JSX.Element
     return () => observer.disconnect();
   }, []);
 
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{
+  return createElement(
+    "div",
+    {
+      ref,
+      className,
+      style: {
         opacity: phase === "waiting" ? 0 : 1,
         transform: phase === "waiting" ? "translateY(28px)" : "none",
         transition: phase === "playing" ? `opacity .6s ease ${delay}s, transform .6s ease ${delay}s` : "none",
-      }}
-    >
-      {children}
-    </div>
+      },
+    },
+    children,
   );
 }
 
@@ -77,15 +74,16 @@ export default function HowItWorks() {
   return (
     <section id="how-it-works" aria-labelledby="how-heading" className="bg-[#30B6C4] text-[#091405]">
       <div className="mx-auto max-w-7xl px-6 py-20 sm:px-10 lg:px-6 lg:py-24">
-        <Reveal className="mx-auto max-w-3xl text-center">
-          <p className="text-sm font-bold uppercase tracking-[0.2em]">How it works</p>
-          <h2 id="how-heading" className={`${headingFont.className} mt-3 text-balance text-4xl sm:text-5xl xl:text-6xl`}>
-            Your 90 days, step by step
+        <Reveal className="text-center">
+          <h2
+            id="how-heading"
+            className={`${headingFont.className} whitespace-nowrap text-[clamp(1.5rem,7vw,3.75rem)] leading-tight`}
+          >
+            Small moves. Big energy.
           </h2>
-          <p className="mt-5 text-lg">Here is what happens from the day you sign up.</p>
         </Reveal>
 
-        <h3 className={`${headingFont.className} mt-16 text-2xl lg:text-center`}>Getting started</h3>
+        <h3 className={`${headingFont.className} mt-16 text-2xl lg:text-center`}>Kick off</h3>
         <ol className="mt-8 grid lg:grid-cols-5">
           {START_STEPS.map((step, i) => (
             <li key={step.title} className="relative">
@@ -112,12 +110,12 @@ export default function HowItWorks() {
           ))}
         </ol>
 
-        <h3 className={`${headingFont.className} mt-10 text-2xl lg:mt-20 lg:text-center`}>Once your plan is active</h3>
+        <h3 className={`${headingFont.className} mt-10 text-2xl lg:mt-20 lg:text-center`}>Keep it going</h3>
         <ul className="mt-8 grid gap-5 md:grid-cols-3">
           {RHYTHM.map((block, i) => (
             <li key={block.when} className="flex">
               <Reveal delay={i * 0.2} className="w-full rounded-sm bg-white p-7 shadow-lg">
-                <p className={`${headingFont.className} text-xl`}>{block.when}</p>
+                <p className={`${headingFont.className} text-xl text-[#C62828]`}>{block.when}</p>
                 <ul className="mt-4 space-y-3 text-sm leading-relaxed">
                   {block.items.map((item) => (
                     <li key={item} className="flex gap-3">
@@ -150,15 +148,6 @@ export default function HowItWorks() {
             </p>
           </div>
         </Reveal>
-
-        <div className="mt-12 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <a href={SIGNUP_URL} className="rounded-sm bg-[#C62828] px-7 py-4 text-center text-sm font-bold uppercase text-white hover:bg-[#A91F1F]">
-            Get started
-          </a>
-          <Link href="/appointment" className="rounded-sm border-2 border-[#091405] px-7 py-3.5 text-center text-sm font-bold uppercase hover:bg-[#091405] hover:text-white">
-            Book appointment
-          </Link>
-        </div>
       </div>
     </section>
   );
