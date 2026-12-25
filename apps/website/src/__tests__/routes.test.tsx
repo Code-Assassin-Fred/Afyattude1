@@ -35,6 +35,8 @@ describe('public website routes', () => {
     expect(screen.getByRole('heading', { name: 'Our partners' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Get in Touch' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your Best Self-Care Starts Here' })).toBeInTheDocument();
+    const siteFooter = screen.getByRole('contentinfo');
+    expect(siteFooter).toHaveClass('bg-[#091405]');
     expect(
       screen.getByRole('heading', { name: 'Small moves. Big energy.' }).compareDocumentPosition(
         screen.getByRole('heading', { name: 'Real people. Real change.' }),
@@ -61,6 +63,10 @@ describe('public website routes', () => {
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
+      screen.getByRole('heading', { name: 'Your Best Self-Care Starts Here' }).compareDocumentPosition(siteFooter) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
       screen.getByRole('heading', { name: 'Unmasking Insulin Resistance' }).compareDocumentPosition(
         screen.getByRole('heading', { name: 'Our Approach' }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -75,7 +81,7 @@ describe('public website routes', () => {
     expect(screen.getByRole('dialog', { name: 'Menu' })).toHaveClass('translate-x-0');
 
     const footer = render(<ConditionalSiteFooter />);
-    expect(footer.queryByRole('contentinfo')).not.toBeInTheDocument();
+    expect(footer.container.querySelector('footer')).not.toBeInTheDocument();
   });
 
   it('keeps founder and story copy visibly pending without invented credentials or testimonials', () => {

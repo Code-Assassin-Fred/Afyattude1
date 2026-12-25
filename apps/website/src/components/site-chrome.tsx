@@ -3,7 +3,7 @@ import { AndroidAppLinks } from './app-links';
 
 export function SiteFooter() {
   return (
-    <footer className="mt-20 bg-primary py-12 text-white">
+    <footer className="mt-20 bg-[#091405] py-12 text-white">
       <Container className="grid gap-8 md:grid-cols-2 md:items-center">
         <div>
           <p className="font-display text-2xl font-semibold">Afyattude</p>

@@ -7,6 +7,7 @@ import Consultation from '@/components/Consultation';
 import Partners from '@/components/Patners';
 import Contact from '@/components/Contact';
 import Download from '@/components/Download';
+import { SiteFooter } from '@/components/site-chrome';
 
 export default function HomePage() {
   return (
@@ -20,6 +21,7 @@ export default function HomePage() {
       <Partners />
       <Contact />
       <Download />
+      <SiteFooter />
     </>
   );
 }
