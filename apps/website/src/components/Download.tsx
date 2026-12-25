@@ -11,7 +11,7 @@ const PLAY_STORE_URL = "";
 const LOGIN_URL = "https://app.afyattude.org/login";
 
 const button =
-  "rounded-sm px-7 py-4 text-center text-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  "rounded-sm px-6 py-3 text-center text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
 const outline = `${button} border border-[#00D47A] text-white`;
 
 export default function Download() {
@@ -19,14 +19,14 @@ export default function Download() {
     <section
       id="download"
       aria-labelledby="download-heading"
-      className={`${font.className} relative flex min-h-[42rem] flex-col justify-end overflow-hidden bg-[#02150B] text-white lg:min-h-[54rem]`}
+      className={`${font.className} relative flex min-h-[20rem] flex-col justify-end overflow-hidden bg-[#02150B] text-white lg:min-h-[26rem]`}
     >
       <div aria-hidden="true" className="absolute inset-0">
         <Image src={STAIRS_IMAGE} alt="" fill sizes="100vw" className="object-cover object-center" />
         <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(2,21,11,0.2)_58%,rgba(2,21,11,0.8)_82%,#02150B_100%)]" />
       </div>
 
-      <div className="relative px-6 pb-20 sm:px-12 lg:pb-32">
+      <div className="relative px-6 pb-6 sm:px-12 lg:pb-10">
         <h2
           id="download-heading"
           className="text-[clamp(2.5rem,5vw,6rem)] leading-[1.02] tracking-[-0.015em] [text-shadow:0_2px_18px_rgba(0,0,0,0.45)]"
@@ -35,7 +35,7 @@ export default function Download() {
           <span className="block text-[#00D47A]">Starts Here</span>
         </h2>
 
-        <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:gap-5">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
           <a href={APK_URL} download className={`${button} bg-[#00D47A] text-black hover:bg-white`}>
             Download APK
           </a>

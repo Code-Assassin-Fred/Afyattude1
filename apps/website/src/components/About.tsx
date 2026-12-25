@@ -61,7 +61,7 @@ export default function About() {
     <section
       id="about"
       aria-labelledby="about-heading"
-      className="bg-[#FBFAF7] text-[#091405]"
+      className="bg-[#FBFAF7] text-black"
       style={{ backgroundImage: PAPER_GRAIN }}
     >
       <div className="mx-auto max-w-6xl px-6 pb-20 pt-8 sm:px-10 lg:pb-28 lg:pt-10">

@@ -72,7 +72,7 @@ function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; 
 
 export default function HowItWorks() {
   return (
-    <section id="how-it-works" aria-labelledby="how-heading" className="bg-[#30B6C4] text-[#091405]">
+    <section id="how-it-works" aria-labelledby="how-heading" className="bg-[#091405] text-white">
       <div className="mx-auto max-w-7xl px-6 py-20 sm:px-10 lg:px-6 lg:py-24">
         <Reveal className="text-center">
           <h2
@@ -91,13 +91,13 @@ export default function HowItWorks() {
               {i < START_STEPS.length - 1 && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0 left-7 top-14 w-0.5 -translate-x-1/2 bg-[#091405] lg:bottom-auto lg:left-[calc(50%+1.75rem)] lg:top-7 lg:h-0.5 lg:w-[calc(100%-3.5rem)] lg:translate-x-0"
+                  className="absolute bottom-0 left-7 top-14 w-0.5 -translate-x-1/2 bg-white/70 lg:bottom-auto lg:left-[calc(50%+1.75rem)] lg:top-7 lg:h-0.5 lg:w-[calc(100%-3.5rem)] lg:translate-x-0"
                 />
               )}
               <Reveal delay={i * 0.25} className="flex gap-5 pb-10 lg:flex-col lg:items-center lg:px-3 lg:pb-0 lg:text-center">
                 <span
                   aria-hidden="true"
-                  className={`${headingFont.className} flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#091405] text-xl text-white`}
+                  className={`${headingFont.className} flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-xl text-[#091405]`}
                 >
                   {i + 1}
                 </span>
@@ -114,7 +114,7 @@ export default function HowItWorks() {
         <ul className="mt-8 grid gap-5 md:grid-cols-3">
           {RHYTHM.map((block, i) => (
             <li key={block.when} className="flex">
-              <Reveal delay={i * 0.2} className="w-full rounded-sm bg-white p-7 shadow-lg">
+              <Reveal delay={i * 0.2} className="w-full rounded-sm bg-white p-7 text-[#091405] shadow-lg">
                 <p className={`${headingFont.className} text-xl text-[#C62828]`}>{block.when}</p>
                 <ul className="mt-4 space-y-3 text-sm leading-relaxed">
                   {block.items.map((item) => (
@@ -131,7 +131,7 @@ export default function HowItWorks() {
           ))}
         </ul>
 
-        <Reveal className="mt-5 grid gap-8 rounded-sm bg-[#091405] p-8 text-white md:grid-cols-2 lg:p-10">
+        <Reveal className="mt-5 grid gap-8 rounded-sm bg-[#1B463E] p-8 text-white md:grid-cols-2 lg:p-10">
           <div>
             <p className={`${headingFont.className} text-xl`}>A clinician stays with you</p>
             <p className="mt-3 text-sm leading-relaxed">

@@ -30,7 +30,9 @@ describe('public website routes', () => {
     expect(screen.getByRole('heading', { name: 'Your Path to Better Health' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Our Approach' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Small moves. Big energy.' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Small moves. Big energy.' })).toHaveClass('bg-[#091405]');
     expect(screen.getByRole('heading', { name: 'Real people. Real change.' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Real people. Real change.' })).toHaveClass('text-black');
     expect(screen.getByRole('heading', { name: 'Schedule a Consultation' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Our partners' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Get in Touch' })).toBeInTheDocument();
