@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Bricolage_Grotesque } from "next/font/google";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 
 const headingFont = Bricolage_Grotesque({ subsets: ["latin"], weight: "800" });
 
@@ -33,7 +33,7 @@ const RHYTHM = [
 
 // Fades and lifts its content in when scrolled into view.
 // Without JavaScript, or with reduced motion, the content simply stays visible.
-function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+function Reveal({ children, delay = 0, className = "" }: { children: ReactElement; delay?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<"static" | "waiting" | "playing">("static");
 
@@ -42,9 +42,13 @@ function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; 
     if (!node || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     setPhase("waiting");
+    if (typeof IntersectionObserver === "undefined") {
+      setPhase("playing");
+      return;
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return;
+        if (!entry?.isIntersecting) return;
         setPhase("playing");
         observer.disconnect();
       },

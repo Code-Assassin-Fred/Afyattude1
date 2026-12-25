@@ -29,6 +29,7 @@ describe('public website routes', () => {
     render(<HomePage />);
     expect(screen.getByRole('heading', { name: 'Your Path to Better Health' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Our Approach' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your 90 days, step by step' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Unmasking Insulin Resistance' }).compareDocumentPosition(
         screen.getByRole('heading', { name: 'Our Approach' }),
