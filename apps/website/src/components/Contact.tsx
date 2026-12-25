@@ -94,13 +94,10 @@ export default function Contact() {
             <textarea name="message" required rows={5} placeholder="Hello, I'd like to ask about..." className={field} />
           </label>
 
-          <div className="flex flex-col-reverse gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-neutral-600">
-              Sends through WhatsApp. Please leave out detailed medical information.
-            </p>
+          <div className="flex justify-end sm:col-span-2">
             <button
               type="submit"
-              className={`shrink-0 rounded-xl border-4 border-white bg-black px-9 py-4 font-bold text-white shadow-lg transition-colors hover:bg-neutral-800 ${focusRing}`}
+              className={`shrink-0 rounded-sm border-2 border-white bg-black px-6 py-3 text-sm font-bold text-white shadow-lg transition-colors hover:bg-neutral-800 ${focusRing}`}
             >
               Send message
             </button>

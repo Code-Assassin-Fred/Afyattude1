@@ -36,6 +36,7 @@ describe('public website routes', () => {
     expect(screen.getByRole('heading', { name: 'Schedule a Consultation' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Our partners' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Get in Touch' })).toBeInTheDocument();
+    expect(screen.queryByText(/Sends through WhatsApp/)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your Best Self-Care Starts Here' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Seven markers, one clear picture' })).not.toBeInTheDocument();
     const siteFooter = screen.getByRole('contentinfo');
