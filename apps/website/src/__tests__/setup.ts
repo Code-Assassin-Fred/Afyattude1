@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/font/google', () => ({
   Exo_2: () => ({ className: 'exo-2' }),
   Bricolage_Grotesque: () => ({ className: 'bricolage-grotesque' }),
+  Figtree: () => ({ className: 'figtree' }),
 }));
 
 Object.defineProperty(window, 'matchMedia', {

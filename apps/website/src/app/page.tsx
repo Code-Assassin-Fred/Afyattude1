@@ -3,6 +3,7 @@ import VideoSection from '@/components/VideoSection';
 import OurApproach from '@/components/Approach';
 import HowItWorks from '@/components/HowItWorks';
 import About from '@/components/About';
+import Consultation from '@/components/Consultation';
 
 export default function HomePage() {
   return (
@@ -12,6 +13,7 @@ export default function HomePage() {
       <OurApproach />
       <HowItWorks />
       <About />
+      <Consultation />
     </>
   );
 }

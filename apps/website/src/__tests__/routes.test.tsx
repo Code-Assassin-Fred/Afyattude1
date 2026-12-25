@@ -31,9 +31,15 @@ describe('public website routes', () => {
     expect(screen.getByRole('heading', { name: 'Our Approach' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Small moves. Big energy.' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Real people. Real change.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Schedule a Consultation' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Small moves. Big energy.' }).compareDocumentPosition(
         screen.getByRole('heading', { name: 'Real people. Real change.' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Real people. Real change.' }).compareDocumentPosition(
+        screen.getByRole('heading', { name: 'Schedule a Consultation' }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
