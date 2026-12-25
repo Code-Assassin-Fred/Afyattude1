@@ -74,7 +74,7 @@ export default function About() {
           </h2>
         </Reveal>
 
-        <Reveal delay={0.15} className="mt-8 max-w-3xl text-left text-lg leading-relaxed">
+        <Reveal delay={0.15} className="mx-auto mt-8 max-w-3xl text-left text-lg leading-relaxed">
           <p>
             Afyattude helps people and teams get their energy back through changes
             they can actually keep. It starts with insulin, the hormone that
