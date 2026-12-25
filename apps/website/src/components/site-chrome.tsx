@@ -14,7 +14,7 @@ const FOOTER_LINKS = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-20 bg-[#091405] py-12 text-white">
+    <footer className="bg-[#091405] py-12 text-white">
       <Container>
         <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div>

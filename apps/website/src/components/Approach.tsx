@@ -23,16 +23,6 @@ const STATS = [
   { value: "5+", label: "Countries" },
 ];
 
-const MARKERS = [
-  "Waist",
-  "Blood pressure",
-  "Fasting blood sugar",
-  "HbA1c (average sugar over about 3 months)",
-  "Fasting insulin",
-  "Triglycerides",
-  "HDL cholesterol",
-];
-
 const TRACKS = [
   { name: "Liberal", text: "The most flexible carbohydrate level." },
   { name: "Moderate", text: "A middle level of carbohydrate intake." },
@@ -254,36 +244,18 @@ export default function OurApproach() {
       </div>
 
       <div className="mx-auto max-w-7xl px-6 py-16 sm:px-10 lg:px-6 lg:py-20">
-        <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-          <div>
-            <h3 className={`${headingFont.className} text-3xl`}>Start with insulin</h3>
-            <p className="mt-4 leading-relaxed">
-              After you eat, insulin helps your cells take in sugar. If they
-              respond poorly, your body releases more insulin to keep blood sugar
-              in range. Over time this is linked to type 2 diabetes, heart disease
-              and polycystic ovary syndrome (PCOS).
-            </p>
-            <p className="mt-4 leading-relaxed">
-              We use the Insulin IQ approach to help you work on one of the main
-              drivers of metabolic health.
-            </p>
-          </div>
-
-          <div>
-            <h3 className={`${headingFont.className} text-3xl`}>Seven markers, one clear picture</h3>
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {MARKERS.map((marker) => (
-                <li key={marker} className="rounded-full border border-[#C62828]/40 bg-white px-4 py-2 text-sm">
-                  {marker}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 text-sm leading-relaxed text-neutral-700">
-              We also work out your BMI, waist-to-height ratio and HOMA-IR, an
-              estimate of insulin resistance. Blood tests are done at a
-              laboratory, and each marker is rated low, moderate or highest risk.
-            </p>
-          </div>
+        <div className="max-w-3xl">
+          <h3 className={`${headingFont.className} text-3xl`}>Start with insulin</h3>
+          <p className="mt-4 leading-relaxed">
+            After you eat, insulin helps your cells take in sugar. If they
+            respond poorly, your body releases more insulin to keep blood sugar
+            in range. Over time this is linked to type 2 diabetes, heart disease
+            and polycystic ovary syndrome (PCOS).
+          </p>
+          <p className="mt-4 leading-relaxed">
+            We use the Insulin IQ approach to help you work on one of the main
+            drivers of metabolic health.
+          </p>
         </div>
 
         <h3 className={`${headingFont.className} mt-16 text-3xl`}>Three meal tracks</h3>

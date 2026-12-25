@@ -35,6 +35,7 @@ describe('public website routes', () => {
     expect(screen.getByRole('heading', { name: 'Our partners' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Get in Touch' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your Best Self-Care Starts Here' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Seven markers, one clear picture' })).not.toBeInTheDocument();
     const siteFooter = screen.getByRole('contentinfo');
     expect(siteFooter).toHaveClass('bg-[#091405]');
     expect(screen.getByRole('navigation', { name: 'Footer' }).querySelector('ul')).toHaveClass('grid-cols-2');
