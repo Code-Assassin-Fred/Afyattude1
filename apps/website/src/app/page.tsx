@@ -6,6 +6,7 @@ import About from '@/components/About';
 import Consultation from '@/components/Consultation';
 import Partners from '@/components/Patners';
 import Contact from '@/components/Contact';
+import Download from '@/components/Download';
 
 export default function HomePage() {
   return (
@@ -18,6 +19,7 @@ export default function HomePage() {
       <Consultation />
       <Partners />
       <Contact />
+      <Download />
     </>
   );
 }
