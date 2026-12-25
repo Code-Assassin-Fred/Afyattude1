@@ -11,7 +11,7 @@ const PLAY_STORE_URL = "";
 const LOGIN_URL = "https://app.afyattude.org/login";
 
 const button =
-  "rounded-sm px-10 py-5 text-center text-xl font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  "rounded-sm px-7 py-4 text-center text-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
 const outline = `${button} border border-[#00D47A] text-white`;
 
 export default function Download() {
@@ -19,11 +19,11 @@ export default function Download() {
     <section
       id="download"
       aria-labelledby="download-heading"
-      className={`${font.className} relative flex min-h-[42rem] flex-col justify-end overflow-hidden bg-[linear-gradient(115deg,#22574D_0%,#1B463E_35%,#0C211D_70%,#000_100%)] text-white lg:min-h-[54rem] lg:bg-[linear-gradient(100deg,#22574D_0%,#1B463E_22%,#0C211D_38%,#000_52%)]`}
+      className={`${font.className} relative flex min-h-[42rem] flex-col justify-end overflow-hidden bg-[#02150B] text-white lg:min-h-[54rem]`}
     >
       <div aria-hidden="true" className="absolute inset-0">
         <Image src={STAIRS_IMAGE} alt="" fill sizes="100vw" className="object-cover object-center" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_top,#000_0%,transparent_45%)] lg:bg-[linear-gradient(100deg,rgba(34,87,77,0.45)_0%,rgba(27,70,62,0.2)_22%,rgba(0,0,0,0.65)_40%,#000_55%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(2,21,11,0.2)_58%,rgba(2,21,11,0.8)_82%,#02150B_100%)]" />
       </div>
 
       <div className="relative px-6 pb-20 sm:px-12 lg:pb-32">
