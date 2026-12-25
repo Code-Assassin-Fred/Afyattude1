@@ -1,10 +1,7 @@
-import Image from "next/image";
 import { Figtree } from "next/font/google";
 
 const font = Figtree({ subsets: ["latin"], weight: ["400", "500"] });
 
-// Put the staircase photo in /public with this name.
-const STAIRS_IMAGE = "/stairs.jpg";
 // Put the APK in /public, or paste the link where it is hosted.
 const APK_URL = "/afyattude.apk";
 // Paste the Play Store link once the listing is live.
@@ -12,7 +9,7 @@ const PLAY_STORE_URL = "";
 const LOGIN_URL = "https://app.afyattude.org/login";
 
 const button =
-  "rounded-xl px-8 py-4 text-center text-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  "rounded-sm px-10 py-5 text-center text-xl font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
 const outline = `${button} border border-[#00D47A] text-white`;
 
 export default function Download() {
@@ -20,14 +17,8 @@ export default function Download() {
     <section
       id="download"
       aria-labelledby="download-heading"
-      className={`${font.className} relative flex min-h-[46rem] flex-col justify-end overflow-hidden bg-[#02150B] text-white lg:min-h-[58rem]`}
+      className={`${font.className} relative flex min-h-[42rem] flex-col justify-end overflow-hidden bg-[linear-gradient(115deg,#22574D_0%,#1B463E_35%,#0C211D_70%,#000_100%)] text-white lg:min-h-[54rem] lg:bg-[linear-gradient(100deg,#22574D_0%,#1B463E_22%,#0C211D_38%,#000_52%)]`}
     >
-      {/* Photo, with the dark green rising over its lower half */}
-      <div className="absolute inset-x-0 top-0 bottom-24 bg-[#9CC5DA]">
-        <Image src={STAIRS_IMAGE} alt="" fill sizes="100vw" className="object-cover" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(2,21,11,0.45)_58%,rgba(2,21,11,0.85)_80%,#02150B_100%)]" />
-      </div>
-
       <div className="relative px-6 pb-20 sm:px-12 lg:pb-32">
         <h2
           id="download-heading"
