@@ -97,7 +97,7 @@ export default function Hero() {
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link
-            href="/appointment"
+            href="/#contact"
             className={`rounded-sm bg-[#C62828] px-7 py-4 text-center text-sm font-bold uppercase transition-colors hover:bg-[#A91F1F] ${focusRing}`}
           >
             Book appointment

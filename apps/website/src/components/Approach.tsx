@@ -277,7 +277,7 @@ export default function OurApproach() {
             Get started
           </a>
           <Link
-            href="/appointment"
+            href="/#contact"
             className="rounded-sm border-2 border-[#091405] px-7 py-3.5 text-center text-sm font-bold uppercase hover:bg-[#091405] hover:text-white"
           >
             Book appointment

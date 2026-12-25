@@ -30,7 +30,7 @@ export default function Consultation() {
           className="object-cover grayscale"
         />
         <Link
-          href="/appointment"
+          href="/#contact"
           className="relative rounded-sm bg-[#00D47A] px-6 py-3 text-base font-medium text-black transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
           Book Online

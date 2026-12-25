@@ -7,7 +7,7 @@ import Consultation from '@/components/Consultation';
 import Partners from '@/components/Patners';
 import Contact from '@/components/Contact';
 import Download from '@/components/Download';
-import { SiteFooter } from '@/components/site-chrome';
+import { SiteFooter } from '@/components/Footer';
 
 export default function HomePage() {
   return (

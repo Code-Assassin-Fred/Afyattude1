@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import Navbar from '@/components/Navbar';
-import { ConditionalSiteFooter } from '@/components/conditional-site-footer';
 import { getSiteUrl } from '@/lib/site-config';
 
 export const metadata: Metadata = {
@@ -23,7 +22,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </a>
         <Navbar />
         <main id="main-content">{children}</main>
-        <ConditionalSiteFooter />
       </body>
     </html>
   );

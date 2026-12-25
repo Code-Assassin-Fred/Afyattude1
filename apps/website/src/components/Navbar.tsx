@@ -12,14 +12,15 @@ const APP_URL = "https://app.afyattude.org";
 
 const MAIN_LINKS = [
   { label: "Home", href: "/" },
-  { label: "About", href: "/about" },
-  { label: "How it works", href: "/how-it-works" },
+  { label: "About", href: "/#about" },
+  { label: "How it works", href: "/#how-it-works" },
 ];
 
 const MENU_LINKS = [
-  { label: "Our method", href: "/method" },
-  { label: "Contact", href: "/contact" },
-  { label: "FAQs", href: "/#faq" },
+  { label: "Our approach", href: "/#our-approach" },
+  { label: "Consultation", href: "/#consultation" },
+  { label: "Contact", href: "/#contact" },
+  { label: "Get the app", href: "/#download" },
 ];
 
 const focusRing =
@@ -139,7 +140,7 @@ export default function Navbar() {
             </nav>
 
             <Link
-              href="/download"
+              href="/#download"
               className={`hidden items-center gap-2 whitespace-nowrap rounded-sm bg-[#C62828] px-5 py-3 text-sm font-bold uppercase text-white transition-colors hover:bg-[#A91F1F] md:flex ${focusRing}`}
             >
               <PhoneIcon />
@@ -199,7 +200,7 @@ export default function Navbar() {
         <nav aria-label="Menu" className="px-8 py-4">
           {/* Shown here only when the top bar has no room for them */}
           <div className="lg:hidden">
-            <Link href="/download" onClick={close} className={`md:hidden ${menuItem("/download")}`}>
+            <Link href="/#download" onClick={close} className={`md:hidden ${menuItem("/#download")}`}>
               Get the app
             </Link>
             {MAIN_LINKS.map((link) => (
@@ -225,7 +226,7 @@ export default function Navbar() {
           </div>
 
           <Link
-            href="/appointment"
+            href="/#contact"
             onClick={close}
             className={`mt-8 block rounded-md bg-[#C62828] py-4 text-center text-base font-bold uppercase text-white hover:bg-[#A91F1F] ${focusRing}`}
           >
