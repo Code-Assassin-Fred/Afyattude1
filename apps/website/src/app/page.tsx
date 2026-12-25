@@ -2,6 +2,7 @@ import Hero from '@/components/Hero';
 import VideoSection from '@/components/VideoSection';
 import OurApproach from '@/components/Approach';
 import HowItWorks from '@/components/HowItWorks';
+import About from '@/components/About';
 
 export default function HomePage() {
   return (
@@ -10,6 +11,7 @@ export default function HomePage() {
       <VideoSection />
       <OurApproach />
       <HowItWorks />
+      <About />
     </>
   );
 }
