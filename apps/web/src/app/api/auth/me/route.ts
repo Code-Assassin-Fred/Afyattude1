@@ -8,10 +8,34 @@ import {
   clearAuthCookies,
   getCoreApiUrl,
   parseUpstreamPayload,
+  refreshUpstreamSession,
   setAuthCookies,
 } from '@/lib/bff';
 
 export const runtime = 'nodejs';
+
+function getTokenIdentity(accessToken: string): { sub: string; role: string } | null {
+  const payload = accessToken.split('.')[1];
+  if (!payload) return null;
+
+  try {
+    const claims: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (
+      typeof claims === 'object' &&
+      claims !== null &&
+      'sub' in claims &&
+      typeof claims.sub === 'string' &&
+      'role' in claims &&
+      typeof claims.role === 'string'
+    ) {
+      return { sub: claims.sub, role: claims.role };
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
 
 export async function GET(): Promise<NextResponse> {
   const cookieStore = await cookies();
@@ -84,6 +108,28 @@ export async function GET(): Promise<NextResponse> {
     }
 
     const parsed = await parseUpstreamPayload(upstream);
+    const sessionData = parsed.data as {
+      user?: { id?: unknown; role?: unknown };
+    } | null;
+    const tokenIdentity = accessToken ? getTokenIdentity(accessToken) : null;
+    const roleChanged =
+      upstream.ok &&
+      typeof sessionData?.user?.id === 'string' &&
+      typeof sessionData.user.role === 'string' &&
+      tokenIdentity?.sub === sessionData.user.id &&
+      tokenIdentity.role !== sessionData.user.role;
+
+    if (roleChanged && refreshToken) {
+      refreshedTokens = await refreshUpstreamSession(refreshToken);
+      if (!refreshedTokens) {
+        return buildBffErrorResponse(
+          503,
+          'policy_denied',
+          'Could not synchronize your account role. Please retry.',
+        );
+      }
+    }
+
     const response = NextResponse.json(
       parsed.data ?? {
         error: {
