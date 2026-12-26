@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { Bell } from 'lucide-react';
 import { bffAuth } from '@/lib/api';
 import { BrandLogo } from '@/components/BrandLogo';
 
@@ -60,6 +61,7 @@ export function AppShell({
   const router = useRouter();
   const [locationHash, setLocationHash] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -188,6 +190,26 @@ export function AppShell({
               ) : null}
 
               {headerRight}
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotificationsOpen((prev) => !prev)}
+                  aria-label="Notifications"
+                  aria-expanded={notificationsOpen}
+                  className="inline-flex items-center justify-center p-2 rounded-[3px] border border-[#D2D6D4] bg-[#FFFFFF] text-[#17211C] hover:bg-[#EAECEB] focus-visible:ring-2 focus-visible:ring-[#144D36]"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                </button>
+                {notificationsOpen ? (
+                  <div className="absolute right-0 mt-2 w-64 rounded-[3px] border border-[#D2D6D4] bg-[#FFFFFF] p-3 z-30">
+                    <p className="text-xs font-semibold text-[#17211C]">Notifications</p>
+                    <p className="mt-1 text-xs text-[#47544D]">
+                      No unread notifications. Clinician messages and released reports will appear here.
+                    </p>
+                  </div>
+                ) : null}
+              </div>
 
               {userName ? (
                 <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-[3px] border border-[#D2D6D4] bg-[#FFFFFF]">

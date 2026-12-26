@@ -65,9 +65,9 @@ export function Button({
       className={cx(
         'inline-flex items-center justify-center rounded-[3px] font-semibold transition-colors',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-        'disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted disabled:border-border',
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
+        'disabled:cursor-not-allowed disabled:bg-[#C62828] disabled:text-[#FFFFFF] disabled:border-[#C62828]',
         className,
       )}
       {...rest}
@@ -292,7 +292,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[3px] border border-dashed border-border-strong bg-surface px-6 py-10 text-center">
+    <div className="rounded-[3px] border border-dashed border-border-strong bg-[#FFFFFF] px-6 py-10 text-center">
       <p className="text-sm font-semibold text-ink-primary">{title}</p>
       {description ? <p className="mx-auto mt-1 max-w-md text-sm text-ink-secondary">{description}</p> : null}
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}

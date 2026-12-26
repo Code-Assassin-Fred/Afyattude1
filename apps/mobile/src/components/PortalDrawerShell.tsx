@@ -2,6 +2,7 @@ import { afyattudeColors } from '@afyattude/ui-tokens';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
+  Alert,
   Modal,
   SafeAreaView,
   ScrollView,
@@ -65,6 +66,19 @@ export function PortalDrawerShell({
             <Text style={styles.roleText}>{userRole.toUpperCase()}</Text>
           </View>
         ) : null}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Notifications"
+          onPress={() =>
+            Alert.alert(
+              'Notifications',
+              'No unread notifications. Clinician messages and released reports will appear here.',
+            )
+          }
+          style={styles.notifButton}
+        >
+          <Text style={styles.notifButtonText}>Alerts</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.content}>{children}</View>
@@ -179,6 +193,19 @@ const styles = StyleSheet.create({
     color: afyattudeColors.accent,
     fontSize: 10,
     fontWeight: '700',
+  },
+  notifButton: {
+    backgroundColor: afyattudeColors.surface,
+    borderWidth: 1,
+    borderColor: afyattudeColors.border,
+    borderRadius: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  notifButtonText: {
+    color: afyattudeColors.inkPrimary,
+    fontSize: 12,
+    fontWeight: '600',
   },
   content: {
     flex: 1,

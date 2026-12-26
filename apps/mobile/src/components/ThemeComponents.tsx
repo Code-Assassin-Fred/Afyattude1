@@ -173,9 +173,9 @@ export function ActionButton({
     danger: afyattudeColors.danger,
   };
 
-  const bg = disabled ? afyattudeColors.mutedSurface : bgMap[variant];
-  const fg = disabled ? afyattudeColors.inkMuted : fgMap[variant];
-  const border = disabled ? afyattudeColors.mutedBorder : borderMap[variant];
+  const bg = disabled ? '#C62828' : bgMap[variant];
+  const fg = disabled ? '#FFFFFF' : fgMap[variant];
+  const border = disabled ? '#C62828' : borderMap[variant];
 
   return (
     <TouchableOpacity
