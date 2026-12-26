@@ -571,7 +571,6 @@ export default function OnboardingScreen() {
             placeholder="+254712345678"
             keyboardType="phone-pad"
           />
-          <UnitToggle unit={glucoseUnit} onChange={setGlucoseUnit} />
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
               <Text style={styles.switchLabel}>Health data processing (Required)</Text>

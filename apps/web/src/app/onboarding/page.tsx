@@ -532,17 +532,6 @@ export default function OnboardingPage() {
                   className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm"
                 />
               </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-[#17211C]">Preferred glucose unit</span>
-                <select
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value as GlucoseUnit)}
-                  className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm"
-                >
-                  <option value="mmol_l">mmol/L (Kenya Standard)</option>
-                  <option value="mg_dl">mg/dL</option>
-                </select>
-              </label>
             </div>
             <div className="rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] p-4 space-y-3">
               <p className="text-xs font-bold text-[#144D36] uppercase tracking-wide">
