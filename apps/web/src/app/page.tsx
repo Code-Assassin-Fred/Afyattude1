@@ -13,6 +13,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { bffAuth, extractErrorMessage, homeRouteFor, isApiError } from '@/lib/api';
+import { BrandLogo } from '@/components/BrandLogo';
 
 const QUICK_ROLES = [
   {
@@ -90,16 +91,11 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#FAF7F2] text-[#17211C]">
       <header className="bg-[#FFFFFF] border-b border-[#DFD6C7]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#144D36] text-[#FFFFFF] font-bold text-lg">
-              A
-            </span>
-            <div>
-              <p className="text-lg font-bold text-[#17211C]">Afyattude</p>
-              <p className="text-xs text-[#47544D]">
-                Kenyan Metabolic Wellness &amp; Insulin Resistance Platform
-              </p>
-            </div>
+          <div className="flex items-center gap-4">
+            <BrandLogo tone="light" compact />
+            <p className="hidden max-w-xs text-xs text-[#47544D] sm:block">
+              Kenyan Metabolic Wellness &amp; Insulin Resistance Platform
+            </p>
           </div>
 
           <div className="flex items-center gap-2.5">

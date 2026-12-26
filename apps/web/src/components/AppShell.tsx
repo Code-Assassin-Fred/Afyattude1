@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { bffAuth } from '@/lib/api';
+import { BrandLogo } from '@/components/BrandLogo';
 
 export interface NavItem {
   href: string;
@@ -157,18 +158,11 @@ export function AppShell({
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden lg:w-64 lg:flex-col lg:shrink-0 bg-[#144D36] text-[#FFFFFF] border-r border-[#0E3928]">
         <div className="px-6 py-6 border-b border-[#0E3928]">
-          <Link
-            href="/"
-            className="flex items-center gap-3 focus-visible:ring-2 focus-visible:ring-[#FFFFFF] rounded-md"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#9A4A1E] text-[#FFFFFF] font-bold text-lg">
-              A
-            </span>
-            <div>
-              <p className="text-base font-bold tracking-tight text-[#FFFFFF]">Afyattude</p>
-              <p className="text-xs text-[#E3EFEA]">Metabolic Wellness</p>
-            </div>
-          </Link>
+          <BrandLogo
+            tone="dark"
+            compact
+            className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF6B6B]"
+          />
         </div>
 
         <nav className="flex-1 px-4 py-5 space-y-1.5" aria-label="Primary navigation">

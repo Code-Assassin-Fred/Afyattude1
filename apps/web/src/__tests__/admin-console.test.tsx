@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminConsole from '@/components/admin/AdminConsole';
 import { AppShell, type NavItem } from '@/components/AppShell';
 
+vi.mock('next/font/google', () => ({
+  Exo_2: () => ({ className: 'exo-2' }),
+}));
+
 const mocks = vi.hoisted(() => ({ readPortalData: vi.fn(), runPortalAction: vi.fn() }));
 vi.mock('@/lib/portal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/portal')>();
@@ -50,6 +54,9 @@ describe('admin console', () => {
         <AdminConsole />
       </AppShell>,
     );
+
+    const brandLink = screen.getByRole('link', { name: 'Afyattude home' });
+    expect(brandLink.querySelector('svg')).toBeInTheDocument();
 
     const usersLink = screen.getByRole('link', { name: 'User management' });
     fireEvent.click(usersLink);
