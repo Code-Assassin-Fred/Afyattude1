@@ -10,7 +10,6 @@ export const MOBILE_MEMBER_ACTION_IDS: readonly ActionId[] = [
   'auth.reset_password',
   'consent.record',
   'onboarding.submit_baseline',
-  'letter.lock_future_self',
   'food.search',
   'food.lookup_barcode',
   'household.create',

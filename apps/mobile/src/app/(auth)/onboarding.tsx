@@ -18,7 +18,6 @@ import { mobileApiClient } from '../../services/mobile-api';
 const WIZARD_STEPS = [
   { key: 'account', title: 'Account & consent' },
   { key: 'baseline', title: 'About you' },
-  { key: 'letter', title: 'Future-self note' },
 ] as const;
 
 export default function OnboardingScreen() {
@@ -35,7 +34,7 @@ export default function OnboardingScreen() {
     logout,
   } = useAuthSession();
 
-  const [step, setStep] = useState<'account' | 'baseline' | 'plan' | 'letter'>('account');
+  const [step, setStep] = useState<'account' | 'baseline'>('account');
 
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
@@ -51,9 +50,6 @@ export default function OnboardingScreen() {
   const [conditions, setConditions] = useState('');
   const [medications, setMedications] = useState('');
   const [supportSystem, setSupportSystem] = useState('');
-
-  // Day-90 future-self letter
-  const [letterText, setLetterText] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(true);
@@ -98,18 +94,24 @@ export default function OnboardingScreen() {
       .then(async (progress) => {
         if (!active) return;
         setProfileCompleted(progress.profile_completed);
-        if (progress.enrollment_status === 'approved_active') {
+        if (
+          progress.enrollment_status === 'approved_active' ||
+          progress.enrollment_status === 'paused'
+        ) {
           router.replace('/(tabs)/today');
         } else if (
           progress.account_completed &&
-          progress.profile_completed &&
-          progress.letter_completed &&
-          progress.enrollment_status !== 'paused'
+          progress.profile_completed
         ) {
           const activated = await mobileApiClient.onboarding.complete();
-          if (activated.enrollment_status === 'approved_active') {
+          if (
+            activated.enrollment_status === 'approved_active' ||
+            activated.enrollment_status === 'paused'
+          ) {
             await refreshSession();
             router.replace('/(tabs)/today');
+          } else {
+            setErrorMsg('Your profile is complete, but your account could not be activated.');
           }
           return;
         } else if (!progress.account_completed) {
@@ -118,8 +120,6 @@ export default function OnboardingScreen() {
           setStep('baseline');
         } else if (!progress.profile_completed) {
           setStep('baseline');
-        } else {
-          setStep('letter');
         }
       })
       .catch((err) => {
@@ -175,30 +175,6 @@ export default function OnboardingScreen() {
     }
   };
 
-  const handleLockLetter = async () => {
-    setErrorMsg(null);
-    if (!letterText.trim()) {
-      setErrorMsg('Write a short note to your future self before continuing.');
-      return;
-    }
-    setLoading(true);
-    try {
-      await mobileApiClient.onboarding.lockFutureSelfLetter({
-        letter_text: letterText.trim(),
-      });
-      const next = await refreshSession();
-      if (next.enrollmentStatus === 'approved_active') {
-        router.replace('/(tabs)/today');
-      } else {
-        setErrorMsg('Your dashboard could not be activated. Please try again.');
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to lock Future Self Letter.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const continueFromBaseline = async () => {
     const baselineValues = [Number(age), Number(heightCm), Number(weightKg), Number(waistCm)];
     if (
@@ -230,9 +206,18 @@ export default function OnboardingScreen() {
       });
       applyEnrollmentStatus(updated.enrollment_status, updated);
       setProfileCompleted(true);
-      setStep('letter');
+      const activated = await mobileApiClient.onboarding.complete();
+      if (
+        activated.enrollment_status === 'approved_active' ||
+        activated.enrollment_status === 'paused'
+      ) {
+        await refreshSession();
+        router.replace('/(tabs)/today');
+      } else {
+        setErrorMsg('Your profile was saved, but your account could not be activated.');
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to save your baseline.');
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save your profile and complete onboarding.');
     } finally {
       setLoading(false);
     }
@@ -473,33 +458,6 @@ export default function OnboardingScreen() {
         </Card>
       ) : null}
 
-      {step === 'letter' ? (
-        <Card>
-          <SectionTitle
-            title="A note for your future self"
-            subtitle="Write a few words to revisit on Day 90 of your Afyattude journey."
-          />
-          <TextField
-            label="Your message to Day-90 future you"
-            value={letterText}
-            onChangeText={setLetterText}
-            placeholder="What are you hoping to feel or achieve?"
-            multiline
-          />
-          <ActionButton
-            actionId="onboarding.submit_baseline"
-            label="Back"
-            onPress={() => setStep('baseline')}
-            variant="secondary"
-          />
-          <ActionButton
-            actionId="letter.lock_future_self"
-            label="Finish onboarding and open dashboard"
-            onPress={handleLockLetter}
-            loading={loading}
-          />
-        </Card>
-      ) : null}
     </ScreenContainer>
   );
 }

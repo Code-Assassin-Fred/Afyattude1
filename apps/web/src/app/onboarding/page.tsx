@@ -6,9 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   CheckCircle2,
   HeartHandshake,
-  Lock,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import type { BiologicalSex } from '@afyattude/clinical-math';
 import type { CoreSchemas } from '@afyattude/api-client';
@@ -26,23 +24,21 @@ import {
 } from '@/lib/api';
 
 
-function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 | 1 | 2 {
+function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 | 1 {
   if (!progress.account_completed) return 0;
-  if (progress.enrollment_status === 'changes_requested' || !progress.profile_completed) return 1;
-  return 2;
+  return 1;
 }
 
 function hasCompletedOnboarding(progress: CoreSchemas['OnboardingProgress']): boolean {
   return (
     progress.account_completed &&
-    progress.profile_completed &&
-    progress.letter_completed
+    progress.profile_completed
   );
 }
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [step, setStep] = useState<0 | 1>(0);
   const [me, setMe] = useState<CoreSchemas['UserMeResponse'] | null>(null);
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus>('onboarding_incomplete');
   const [unit, setUnit] = useState<GlucoseUnit>('mmol_l');
@@ -61,9 +57,6 @@ export default function OnboardingPage() {
   const [conditionsRaw, setConditionsRaw] = useState('');
   const [medicationsRaw, setMedicationsRaw] = useState('');
   const [supportSystem, setSupportSystem] = useState('');
-
-  // Day-90 future-self letter
-  const [letterText, setLetterText] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [loadingSession, setLoadingSession] = useState(true);
@@ -158,7 +151,7 @@ export default function OnboardingPage() {
     setError(null);
     setStatusMessage(null);
     try {
-      const profile = await webApiClient.onboarding.submitBaseline({
+      await webApiClient.onboarding.submitBaseline({
         age: Number(age),
         biological_sex: sex,
         height_cm: Number(heightCm),
@@ -172,10 +165,18 @@ export default function OnboardingPage() {
           .map((name) => ({ name })),
         support_system: supportSystem.trim() || null,
       });
-      setMe((current: CoreSchemas['UserMeResponse'] | null) =>
-        current ? { ...current, enrollment_status: profile.enrollment_status, profile } : current,
-      );
-      setStep(2);
+      await webApiClient.onboarding.complete();
+      const updated = await bffAuth.me();
+      setMe(updated);
+      setEnrollmentStatus(updated.enrollment_status);
+      if (
+        updated.enrollment_status === 'approved_active' ||
+        updated.enrollment_status === 'paused'
+      ) {
+        router.replace(homeRouteFor(updated));
+        return;
+      }
+      setError('Your profile was saved, but your account could not be activated. Please try again.');
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -225,32 +226,6 @@ export default function OnboardingPage() {
       setMe(await bffAuth.me());
       setStatusMessage('Account details and consent preferences saved.');
       setStep(1);
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleLockFutureSelfLetter(e: React.FormEvent) {
-    e.preventDefault();
-    if (!letterText.trim()) {
-      setError('Write a brief encouragement note to your Day-90 future self before locking.');
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      await webApiClient.onboarding.lockFutureSelfLetter({
-        letter_text: letterText.trim(),
-      });
-      const updated = await bffAuth.me();
-      if (updated.enrollment_status === 'approved_active') {
-        router.replace(homeRouteFor(updated));
-        return;
-      }
-      setError('Your account is paused. Please contact support to access the dashboard.');
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -319,20 +294,20 @@ export default function OnboardingPage() {
         <section className="rounded-2xl border border-[#DFD6C7] bg-white p-4 sm:p-5" aria-label="Onboarding progress">
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-bold uppercase tracking-wide text-[#144D36]">
-              Step {step + 1} of 3
+              Step {step + 1} of 2
             </span>
             <span className="text-sm font-semibold text-[#17211C]">
-              {['Account & consent', 'About you', 'Future-self note'][step]}
+              {['Account & consent', 'About you'][step]}
             </span>
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#ECE8DF]">
             <div
               className="h-full rounded-full bg-[#144D36] transition-all"
-              style={{ width: `${((step + 1) / 3) * 100}%` }}
+              style={{ width: `${((step + 1) / 2) * 100}%` }}
             />
           </div>
           <div className="mt-3 flex justify-between" aria-hidden="true">
-            {[0, 1, 2].map((item) => (
+            {[0, 1].map((item) => (
               <span
                 key={item}
                 className={`h-2 w-2 rounded-full ${item <= step ? 'bg-[#144D36]' : 'bg-[#D5CEC0]'}`}
@@ -545,50 +520,6 @@ export default function OnboardingPage() {
           </section>
         ) : null}
 
-        {step === 2 ? (
-          <section className="rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-5 space-y-5 sm:p-7">
-            <div className="flex items-center gap-2">
-              <Lock className="h-5 w-5 text-[#144D36]" />
-              <h2 className="text-lg font-bold text-[#17211C]">
-                Step 3: Day-90 Letter to Your Future Self
-              </h2>
-            </div>
-            <p className="text-sm text-[#47544D]">
-              This sealed reflection locks immediately and unlocks on Day 90 of your Afyattude
-              metabolic reset. Write why your health and energy matter to you and your family.
-            </p>
-
-            <form onSubmit={handleLockFutureSelfLetter} className="space-y-4">
-              <textarea
-                rows={6}
-                required
-                value={letterText}
-                onChange={(e) => setLetterText(e.target.value)}
-                placeholder="Dear Day-90 Me, I started Afyattude today because..."
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-3 text-sm text-[#17211C]"
-              />
-
-              <div className="flex justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] text-sm font-semibold"
-                >
-                  &larr; Back
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  data-action="letter.lock_future_self"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9A4A1E] text-[#FFFFFF] text-sm font-semibold hover:bg-[#7D3A16] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  <span>{saving ? 'Sealing Letter...' : 'Seal Day-90 Letter & Open Dashboard'}</span>
-                </button>
-              </div>
-            </form>
-          </section>
-        ) : null}
       </div>
     </main>
   );

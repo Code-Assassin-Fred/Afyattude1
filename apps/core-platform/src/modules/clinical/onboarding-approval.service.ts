@@ -221,8 +221,7 @@ export class OnboardingService {
           if (
             progress.enrollment_status === 'changes_requested' &&
             progress.account_completed &&
-            progress.profile_completed &&
-            progress.letter_completed
+            progress.profile_completed
           ) {
             await exec.query(
               `UPDATE clinical.member_profiles
@@ -296,8 +295,7 @@ export class OnboardingService {
         const progress = await queryOnboardingProgress(exec, actor.actorId, actor.tenantId);
         if (
           !progress.account_completed ||
-          !progress.profile_completed ||
-          !progress.letter_completed
+          !progress.profile_completed
         ) {
           throw validationFailed(
             'Complete every onboarding step before activating your member dashboard.',
