@@ -231,6 +231,52 @@ function Feedback({ action }: { action: ReturnType<typeof useActionFeedback> }) 
 }
 
 /* ------------------------------------------------------------------ 1. Home */
+function ProgressRing({
+  percent,
+  label,
+  sublabel,
+  color,
+}: {
+  percent: number;
+  label: string;
+  sublabel: string;
+  color: string;
+}) {
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  const radius = 32;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (clamped / 100) * circumference;
+  return (
+    <div className="flex flex-col items-center text-center">
+      <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80" role="img" aria-label={`${label}: ${clamped}%`}>
+        <circle cx="40" cy="40" r={radius} fill="none" stroke="#E6E8E7" strokeWidth="6" />
+        <circle
+          cx="40"
+          cy="40"
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth="6"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="butt"
+        />
+        <text
+          x="40"
+          y="44"
+          textAnchor="middle"
+          transform="rotate(90 40 40)"
+          className="fill-[#17211C] text-sm font-bold"
+        >
+          {clamped}%
+        </text>
+      </svg>
+      <p className="mt-2 text-xs font-semibold text-ink-primary">{label}</p>
+      <p className="text-[11px] text-ink-secondary">{sublabel}</p>
+    </div>
+  );
+}
+
 function HomePanel() {
   const fasting = usePortalResource<unknown>('/v1/journal/fasting/active');
   const plans = usePortalResource<unknown>('/v1/meal-plans/weekly-schedules/today');
@@ -239,13 +285,46 @@ function HomePanel() {
   const logs = usePortalResource<unknown>('/v1/journal/daily-logs');
   const action = useActionFeedback();
   const [protocol, setProtocol] = useState('16:8');
+  const [activityRange, setActivityRange] = useState<'weekly' | 'monthly'>('weekly');
 
   const urgent = rowsFrom(triage.data).some(
     (item) => item.is_urgent_red_flag === true && item.clinician_status === 'pending_clinician_review',
   );
   const currentScorecard = isRecord(scorecard.data) ? scorecard.data : {};
-  const todayLogged = rowsFrom(logs.data).some((row) => textValue(row.log_date, '').startsWith(todayIso()));
+  const logRows = rowsFrom(logs.data);
+  const todayLogged = logRows.some((row) => textValue(row.log_date, '').startsWith(todayIso()));
   const plannedMeals = rowsFrom(plans.data);
+  const confirmedMeals = plannedMeals.filter((m) => m.status === 'confirmed').length;
+  const mealPct = plannedMeals.length ? Math.round((confirmedMeals / plannedMeals.length) * 100) : 0;
+
+  const recentSlice = activityRange === 'weekly' ? logRows.slice(0, 7) : logRows.slice(0, 30);
+  const totalMovementHours = (
+    recentSlice.reduce((sum, row) => sum + (Number(row.movement_minutes ?? 0) || 0), 0) / 60
+  ).toFixed(1);
+  const consistencyPct = Math.min(100, Math.round((logRows.slice(0, 7).length / 7) * 100));
+
+  const dayLabels = activityRange === 'weekly' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['W1', 'W2', 'W3', 'W4'];
+  const chartValues = dayLabels.map((_, idx) => {
+    const row = recentSlice[idx];
+    const mins = row ? Number(row.movement_minutes ?? 0) || 0 : 0;
+    return mins;
+  });
+  const maxVal = Math.max(60, ...chartValues);
+  const chartPoints = chartValues
+    .map((val, idx) => {
+      const x = 16 + (idx / Math.max(dayLabels.length - 1, 1)) * 268;
+      const y = 96 - (val / maxVal) * 76;
+      return `${x},${y}`;
+    })
+    .join(' ');
+
+  const riskBand = textValue(currentScorecard.risk_band, 'Baseline pending').replaceAll('_', ' ');
+  const riskColor =
+    currentScorecard.risk_band === 'highest'
+      ? 'text-danger'
+      : currentScorecard.risk_band === 'moderate'
+        ? 'text-warning'
+        : 'text-success';
 
   return (
     <div className="space-y-5">
@@ -255,112 +334,197 @@ function HomePanel() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatTile label="Today's check-in" value={todayLogged ? 'Completed' : 'Pending'} />
-        <StatTile label="Planned meals today" value={plannedMeals.length} />
-        <StatTile
-          label="Risk status"
-          value={textValue(currentScorecard.risk_band, 'Baseline pending').replaceAll('_', ' ')}
-        />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Fasting timer" description="Track your current fasting window. Follow the protocol agreed with your clinician.">
-          <PortalState loading={fasting.loading} error={fasting.error} data={fasting.data} label="fasting status" retry={fasting.reload}>
-            {(data) => {
-              const activeSession = isRecord(data) && isRecord(data.session) ? data.session : isRecord(data) ? data : {};
-              const active = Boolean(activeSession.id || activeSession.started_at || activeSession.active);
-              return (
-                <div className="space-y-3">
-                  {active ? (
-                    <FastingTimer startedAt={textValue(activeSession.started_at, '')} targetHours={Number(activeSession.target_hours ?? 0)} />
-                  ) : (
-                    <p className="text-sm text-ink-secondary">No active fast. Start when it fits your approved plan.</p>
-                  )}
-                  {active ? (
-                    <Button
-                      actionId="fasting.stop"
-                      loading={action.busy === 'fasting.stop'}
-                      onClick={() => action.submit('fasting.stop', {}, 'Fasting window ended.', fasting.reload)}
-                    >
-                      End fast
-                    </Button>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      <Select aria-label="Fasting protocol" value={protocol} onChange={(e) => setProtocol(e.target.value)}>
-                        <option>14:10</option>
-                        <option>16:8</option>
-                        <option>18:6</option>
-                      </Select>
-                      <Button
-                        actionId="fasting.start"
-                        loading={action.busy === 'fasting.start'}
-                        onClick={() =>
-                          action.submit(
-                            'fasting.start',
-                            { protocol, target_hours: Number(protocol.split(':')[0]) },
-                            'Fasting window started.',
-                            fasting.reload,
-                          )
-                        }
-                      >
-                        Start fast
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              );
-            }}
-          </PortalState>
-        </Card>
-
-        <Card title="Today's tasks" description="Your core daily actions and planned meals for today.">
-          <div className="space-y-3">
-            <div className="rounded-[3px] border border-border bg-surface p-3 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-ink-primary">Daily Journal Check-in</p>
-                <p className="text-xs text-ink-secondary">Log fasting, glucose, movement, hydration, sleep, mood and symptoms.</p>
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Left Column: Curio-style Activity Graph + Fasting Timer */}
+        <div className="lg:col-span-5">
+          <Card className="h-full">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-ink-primary">Activity</h2>
+              <div className="inline-flex border border-border rounded-[3px] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setActivityRange('weekly')}
+                  className={`px-3 py-1 text-xs font-semibold ${
+                    activityRange === 'weekly'
+                      ? 'bg-[#18538A] text-[#FFFFFF]'
+                      : 'bg-[#FFFFFF] text-ink-secondary hover:bg-surface-subtle'
+                  }`}
+                >
+                  Weekly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivityRange('monthly')}
+                  className={`px-3 py-1 text-xs font-semibold ${
+                    activityRange === 'monthly'
+                      ? 'bg-[#18538A] text-[#FFFFFF]'
+                      : 'bg-[#FFFFFF] text-ink-secondary hover:bg-surface-subtle'
+                  }`}
+                >
+                  Monthly
+                </button>
               </div>
-              <span className={`text-xs font-semibold shrink-0 ${todayLogged ? 'text-success' : 'text-warning'}`}>
-                {todayLogged ? 'Done' : 'Due today'}
-              </span>
             </div>
-            <PortalState loading={plans.loading} error={plans.error} data={plans.data} label="planned meals" retry={plans.reload}>
-              {(data) => (
-                <RecordList
-                  rows={rowsFrom(data)}
-                  emptyTitle="No planned meals today"
-                  emptyDescription="Your weekly meal plan slots will appear here."
-                  renderRow={(meal) => <PlannedMeal key={textValue(meal.id)} meal={meal} refresh={plans.reload} />}
-                />
-              )}
-            </PortalState>
-          </div>
-        </Card>
-      </div>
 
-      <Card title="Risk status summary" description="Latest clinician-reviewed 7-marker metabolic risk status.">
-        <PortalState loading={scorecard.loading} error={scorecard.error} data={scorecard.data} label="risk status" retry={scorecard.reload}>
-          {(data) => {
-            const current = isRecord(data) ? data : {};
-            const band = textValue(current.risk_band, 'Baseline pending');
-            const bandColor =
-              current.risk_band === 'highest'
-                ? 'text-danger'
-                : current.risk_band === 'moderate'
-                  ? 'text-warning'
-                  : 'text-success';
-            return (
-              <div className="flex flex-wrap items-center gap-4">
-                <span className={`text-sm font-semibold ${bandColor}`}>
-                  {band.replaceAll('_', ' ')}
-                </span>
-                <span className="text-sm text-ink-secondary">Assessment: {textValue(current.assessment_type)}</span>
+            <div className="mt-4">
+              <p className="text-3xl font-bold tabular-nums text-ink-primary">{totalMovementHours}</p>
+              <p className="text-xs text-ink-secondary">
+                {activityRange === 'weekly' ? 'Movement Hours This Week' : 'Movement Hours Last 30 Days'}
+              </p>
+            </div>
+
+            <div className="mt-5">
+              <svg className="h-32 w-full" viewBox="0 0 300 120" role="img" aria-label="Activity trend">
+                {[20, 45, 70, 96].map((y) => (
+                  <line key={y} x1="12" y1={y} x2="288" y2={y} stroke="#E6E8E7" strokeWidth="1" />
+                ))}
+                <polyline
+                  points={chartPoints}
+                  fill="none"
+                  stroke="#18538A"
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+                {chartValues.map((val, idx) => {
+                  const x = 16 + (idx / Math.max(dayLabels.length - 1, 1)) * 268;
+                  const y = 96 - (val / maxVal) * 76;
+                  return <circle key={idx} cx={x} cy={y} r="3" fill="#18538A" />;
+                })}
+                {dayLabels.map((lbl, idx) => {
+                  const x = 16 + (idx / Math.max(dayLabels.length - 1, 1)) * 268;
+                  return (
+                    <text key={lbl + idx} x={x} y="114" textAnchor="middle" className="fill-[#68756E] text-[10px]">
+                      {lbl}
+                    </text>
+                  );
+                })}
+              </svg>
+              <p className="mt-1 text-center text-xs text-ink-secondary">Active Movement &amp; Check-in Cadence</p>
+            </div>
+
+            <div className="mt-6 border-t border-border pt-4">
+              <h3 className="text-sm font-semibold text-ink-primary">Fasting timer</h3>
+              <div className="mt-2">
+                <PortalState loading={fasting.loading} error={fasting.error} data={fasting.data} label="fasting status" retry={fasting.reload}>
+                  {(data) => {
+                    const activeSession = isRecord(data) && isRecord(data.session) ? data.session : isRecord(data) ? data : {};
+                    const active = Boolean(activeSession.id || activeSession.started_at || activeSession.active);
+                    return (
+                      <div className="space-y-3">
+                        {active ? (
+                          <FastingTimer startedAt={textValue(activeSession.started_at, '')} targetHours={Number(activeSession.target_hours ?? 0)} />
+                        ) : (
+                          <p className="text-xs text-ink-secondary">No active fast. Start when it fits your approved plan.</p>
+                        )}
+                        {active ? (
+                          <Button
+                            actionId="fasting.stop"
+                            size="sm"
+                            loading={action.busy === 'fasting.stop'}
+                            onClick={() => action.submit('fasting.stop', {}, 'Fasting window ended.', fasting.reload)}
+                          >
+                            End fast
+                          </Button>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            <Select aria-label="Fasting protocol" value={protocol} onChange={(e) => setProtocol(e.target.value)} className="w-28">
+                              <option>14:10</option>
+                              <option>16:8</option>
+                              <option>18:6</option>
+                            </Select>
+                            <Button
+                              actionId="fasting.start"
+                              size="sm"
+                              loading={action.busy === 'fasting.start'}
+                              onClick={() =>
+                                action.submit(
+                                  'fasting.start',
+                                  { protocol, target_hours: Number(protocol.split(':')[0]) },
+                                  'Fasting window started.',
+                                  fasting.reload,
+                                )
+                              }
+                            >
+                              Start fast
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }}
+                </PortalState>
               </div>
-            );
-          }}
-        </PortalState>
-      </Card>
+            </div>
+          </Card>
+        </div>
+
+        {/* Right Column: Curio-style Progress Rings + Today's Tasks */}
+        <div className="lg:col-span-7 space-y-5">
+          <Card title="Progress" description="Your daily care overview">
+            <div className="grid gap-5 sm:grid-cols-12 items-center">
+              <div className="sm:col-span-8 grid grid-cols-3 gap-3">
+                <ProgressRing
+                  percent={todayLogged ? 100 : 0}
+                  label="Today's check-in"
+                  sublabel={todayLogged ? 'Completed' : 'Pending'}
+                  color="#144D36"
+                />
+                <ProgressRing
+                  percent={mealPct}
+                  label="Planned meals"
+                  sublabel={`${confirmedMeals} of ${plannedMeals.length} today`}
+                  color="#18538A"
+                />
+                <ProgressRing
+                  percent={consistencyPct}
+                  label="7-day streak"
+                  sublabel={`${logRows.slice(0, 7).length} / 7 days`}
+                  color="#176B3E"
+                />
+              </div>
+
+              <div className="sm:col-span-4 rounded-[3px] border border-border bg-surface p-4 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Risk status</p>
+                <p className={`text-sm font-bold ${riskColor}`}>{riskBand}</p>
+                <p className="text-xs text-ink-secondary">
+                  Assessment: {textValue(currentScorecard.assessment_type)}
+                </p>
+                <a
+                  href="/member#journal"
+                  className="inline-block mt-1 px-3 py-1.5 rounded-[3px] bg-[#144D36] text-[#FFFFFF] text-xs font-semibold hover:bg-[#0E3928]"
+                >
+                  Open journal
+                </a>
+              </div>
+            </div>
+          </Card>
+
+          <Card title="Today's tasks" description="Your core daily actions and planned meals for today.">
+            <div className="space-y-3">
+              <div className="rounded-[3px] border border-border bg-surface p-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-ink-primary">Daily Journal Check-in</p>
+                  <p className="text-xs text-ink-secondary">Log fasting, glucose, movement, hydration, sleep, mood and symptoms.</p>
+                </div>
+                <span className={`text-xs font-semibold shrink-0 ${todayLogged ? 'text-success' : 'text-warning'}`}>
+                  {todayLogged ? 'Done' : 'Due today'}
+                </span>
+              </div>
+              <PortalState loading={plans.loading} error={plans.error} data={plans.data} label="planned meals" retry={plans.reload}>
+                {(data) => (
+                  <RecordList
+                    rows={rowsFrom(data)}
+                    emptyTitle="No planned meals today"
+                    emptyDescription="Your weekly meal plan slots will appear here."
+                    renderRow={(meal) => <PlannedMeal key={textValue(meal.id)} meal={meal} refresh={plans.reload} />}
+                  />
+                )}
+              </PortalState>
+            </div>
+          </Card>
+        </div>
+      </div>
       <Feedback action={action} />
     </div>
   );

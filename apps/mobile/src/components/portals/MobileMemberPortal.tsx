@@ -234,7 +234,27 @@ export function MobileMemberPortal({ section }: { section: string }) {
 
       {section === 'home' ? (
         <>
-          <SectionTitle title="Home" subtitle="Today's tasks, fasting timer and risk status." />
+          <SectionTitle title="Overview" subtitle="Your daily activity, care progress, and tasks." />
+          <Card>
+            <SectionTitle title="Progress" subtitle="Daily care overview" />
+            <View style={styles.row}>
+              <View style={styles.metricBox}>
+                <Text style={styles.metricValue}>{charts?.series.length ?? 0}</Text>
+                <Text style={styles.metricLabel}>Logged days</Text>
+              </View>
+              <View style={styles.metricBox}>
+                <Text style={styles.metricValue}>
+                  {(planned?.slots ?? []).filter((m) => m.status === 'confirmed').length}/{(planned?.slots ?? []).length}
+                </Text>
+                <Text style={styles.metricLabel}>Planned meals</Text>
+              </View>
+              <View style={styles.metricBox}>
+                <Text style={styles.metricValue}>{activeFast ? activeFast.protocol : 'Idle'}</Text>
+                <Text style={styles.metricLabel}>Fasting</Text>
+              </View>
+            </View>
+          </Card>
+
           <Card elevated>
             <SectionTitle title="Fasting timer" subtitle={activeFast ? `${activeFast.protocol} · Elapsed ${elapsed}` : 'No active fast'} />
             {!activeFast ? (
@@ -528,6 +548,17 @@ export function MobileMemberPortal({ section }: { section: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metricBox: {
+    flex: 1,
+    minWidth: 90,
+    borderWidth: 1,
+    borderColor: '#D2D6D4',
+    borderRadius: 3,
+    backgroundColor: '#F4F5F4',
+    padding: 10,
+  },
+  metricValue: { color: '#144D36', fontSize: 18, fontWeight: '700' },
+  metricLabel: { color: '#47544D', fontSize: 11, fontWeight: '600', marginTop: 2 },
   body: { color: '#3F5149', fontSize: 14, lineHeight: 20 },
   heading: { color: '#18372C', fontWeight: '700', fontSize: 14 },
   item: { gap: 6, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#D5DED8' },
