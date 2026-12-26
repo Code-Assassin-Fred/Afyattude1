@@ -155,7 +155,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#17211C] flex flex-col lg:flex-row">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:shrink-0 bg-[#144D36] text-[#FFFFFF] border-r border-[#0E3928]">
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:w-64 lg:flex-col lg:shrink-0 bg-[#144D36] text-[#FFFFFF] border-r border-[#0E3928]">
         <div className="px-6 py-6 border-b border-[#0E3928]">
           <Link
             href="/"
