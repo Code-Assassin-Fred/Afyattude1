@@ -222,7 +222,6 @@ export class OnboardingService {
             progress.enrollment_status === 'changes_requested' &&
             progress.account_completed &&
             progress.profile_completed &&
-            progress.plan_completed &&
             progress.letter_completed
           ) {
             await exec.query(
@@ -298,7 +297,6 @@ export class OnboardingService {
         if (
           !progress.account_completed ||
           !progress.profile_completed ||
-          !progress.plan_completed ||
           !progress.letter_completed
         ) {
           throw validationFailed(
@@ -536,11 +534,10 @@ export class OnboardingService {
         const progress = await queryOnboardingProgress(exec, actor.actorId, actor.tenantId);
         if (
           !progress.account_completed ||
-          !progress.profile_completed ||
-          !progress.plan_completed
+          !progress.profile_completed
         ) {
           throw validationFailed(
-            'Complete account consent, your baseline, and plan before submitting onboarding.',
+            'Complete account consent and your baseline before submitting onboarding.',
             actor.traceId,
           );
         }

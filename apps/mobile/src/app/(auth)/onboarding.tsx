@@ -1,5 +1,4 @@
 import type { BiologicalSex } from '@afyattude/clinical-math';
-import type { MealTrackCode } from '@afyattude/shared-types';
 import { CURRENT_KENYA_DPA_POLICY_VERSION } from '@afyattude/shared-types';
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
@@ -19,7 +18,6 @@ import { mobileApiClient } from '../../services/mobile-api';
 const WIZARD_STEPS = [
   { key: 'account', title: 'Account & consent' },
   { key: 'baseline', title: 'About you' },
-  { key: 'plan', title: 'Your plan' },
   { key: 'letter', title: 'Future-self note' },
 ] as const;
 
@@ -53,8 +51,6 @@ export default function OnboardingScreen() {
   const [conditions, setConditions] = useState('');
   const [medications, setMedications] = useState('');
   const [supportSystem, setSupportSystem] = useState('');
-  const [selectedTrack, setSelectedTrack] = useState<MealTrackCode | null>(null);
-  const [smartGoals, setSmartGoals] = useState('');
 
   // Day-90 future-self letter
   const [letterText, setLetterText] = useState('');
@@ -93,8 +89,6 @@ export default function OnboardingScreen() {
       profile.medications_supplements?.map((item) => item.name ?? '').filter(Boolean).join(', ') ?? '',
     );
     setSupportSystem(profile.support_system ?? '');
-    setSelectedTrack(profile.selected_track_code);
-    setSmartGoals(profile.weekly_smart_goals?.join('\n') ?? '');
   }, [profile, profileCompleted]);
 
   useEffect(() => {
@@ -109,7 +103,6 @@ export default function OnboardingScreen() {
         } else if (
           progress.account_completed &&
           progress.profile_completed &&
-          progress.plan_completed &&
           progress.letter_completed &&
           progress.enrollment_status !== 'paused'
         ) {
@@ -125,8 +118,6 @@ export default function OnboardingScreen() {
           setStep('baseline');
         } else if (!progress.profile_completed) {
           setStep('baseline');
-        } else if (!progress.plan_completed) {
-          setStep('plan');
         } else {
           setStep('letter');
         }
@@ -179,65 +170,6 @@ export default function OnboardingScreen() {
       setInfoMsg('Account details and consent preferences saved.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save account details and consent.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSaveBaselineAndPlan = async () => {
-    setErrorMsg(null);
-    const baselineValues = [Number(age), Number(heightCm), Number(weightKg), Number(waistCm)];
-    if (
-      !biologicalSex ||
-      baselineValues.some((value) => !Number.isFinite(value) || value <= 0)
-    ) {
-      setErrorMsg('Complete your age, biological sex, height, weight, and waist measurements.');
-      return;
-    }
-    if (!selectedTrack) {
-      setErrorMsg('Choose a meal track to continue.');
-      return;
-    }
-    if (!smartGoals.trim()) {
-      setErrorMsg('Add at least one weekly goal to continue.');
-      return;
-    }
-    const profileSex = biologicalSex;
-    const profileTrack = selectedTrack;
-    setLoading(true);
-    try {
-      const updated = await mobileApiClient.onboarding.submitBaseline({
-        age: Number(age),
-        biological_sex: profileSex,
-        height_cm: Number(heightCm),
-        baseline_weight_kg: Number(weightKg),
-        baseline_waist_cm: Number(waistCm),
-        medical_conditions: conditions
-          .split(',')
-          .map((c) => c.trim())
-          .filter(Boolean),
-        medications_supplements: medications
-          .split(',')
-          .map((name) => name.trim())
-          .filter(Boolean)
-          .map((name) => ({ name })),
-        support_system: supportSystem.trim() || null,
-        selected_track_code: profileTrack,
-        weekly_smart_goals: smartGoals
-          .split(/\r?\n/)
-          .map((g) => g.trim())
-          .filter(Boolean),
-      });
-      applyEnrollmentStatus(updated.enrollment_status, updated);
-      setProfileCompleted(true);
-      const session = await refreshSession();
-      if (session.enrollmentStatus === 'approved_active') {
-        router.replace('/(tabs)/today');
-      } else {
-        setStep('letter');
-      }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to save baseline.');
     } finally {
       setLoading(false);
     }
@@ -298,7 +230,7 @@ export default function OnboardingScreen() {
       });
       applyEnrollmentStatus(updated.enrollment_status, updated);
       setProfileCompleted(true);
-      setStep('plan');
+      setStep('letter');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save your baseline.');
     } finally {
@@ -541,58 +473,6 @@ export default function OnboardingScreen() {
         </Card>
       ) : null}
 
-      {step === 'plan' ? (
-        <Card>
-          <SectionTitle
-            title="Choose a starting plan"
-            subtitle="Choose the starting plan that best fits your preferences."
-          />
-          <Text style={styles.subLabel}>Preferred Afyattude meal track</Text>
-          <View style={styles.optionRow}>
-            {(['liberal', 'moderate', 'strict'] as const).map((track) => (
-              <TouchableOpacity
-                key={track}
-                style={[
-                  styles.optionPill,
-                  selectedTrack === track ? styles.optionPillActive : styles.optionPillInactive,
-                ]}
-                onPress={() => setSelectedTrack(track)}
-              >
-                <Text
-                  style={[
-                    styles.optionPillText,
-                    selectedTrack === track
-                      ? styles.optionPillTextActive
-                      : styles.optionPillTextInactive,
-                  ]}
-                >
-                  {track.toUpperCase()}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <TextField
-            label="One or more weekly goals (separate each with a new line)"
-            value={smartGoals}
-            onChangeText={setSmartGoals}
-            placeholder="For example: take a 20-minute walk after dinner"
-            multiline
-          />
-          <ActionButton
-            actionId="onboarding.submit_baseline"
-            label="Back"
-            onPress={() => setStep('baseline')}
-            variant="secondary"
-          />
-          <ActionButton
-            actionId="onboarding.submit_baseline"
-            label="Save and continue"
-            onPress={handleSaveBaselineAndPlan}
-            loading={loading}
-          />
-        </Card>
-      ) : null}
-
       {step === 'letter' ? (
         <Card>
           <SectionTitle
@@ -609,7 +489,7 @@ export default function OnboardingScreen() {
           <ActionButton
             actionId="onboarding.submit_baseline"
             label="Back"
-            onPress={() => setStep('plan')}
+            onPress={() => setStep('baseline')}
             variant="secondary"
           />
           <ActionButton

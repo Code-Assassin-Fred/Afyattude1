@@ -148,7 +148,7 @@ describe('PGlite core integration', () => {
     });
   });
 
-  it('completes onboarding without requiring a health markers scorecard', async () => {
+  it('completes onboarding without requiring a scorecard or meal plan', async () => {
     const audit = new AuditService();
     const outbox = new OutboxService();
     const identity = new IdentityService(db, new CryptoAuthService(), audit, new MailerService());
@@ -219,24 +219,12 @@ describe('PGlite core integration', () => {
       profile_completed: true,
       plan_completed: false,
     });
-    await onboarding.submitBaseline(actor, {
-      ...baseline,
-      selected_track_code: 'moderate',
-      weekly_smart_goals: ['Walk after dinner three times this week.'],
-    });
-    await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
-      account_completed: true,
-      profile_completed: true,
-      scorecard_completed: false,
-      plan_completed: true,
-      letter_completed: false,
-      enrollment_status: 'onboarding_incomplete',
-    });
 
     await onboarding.lockFutureSelfLetter(actor, {
       letter_text: 'A note for my future self.',
     });
     await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
+      plan_completed: false,
       letter_completed: true,
       enrollment_status: 'approved_active',
     });
@@ -263,7 +251,7 @@ describe('PGlite core integration', () => {
       account_completed: true,
       profile_completed: true,
       scorecard_completed: false,
-      plan_completed: true,
+      plan_completed: false,
       letter_completed: true,
       enrollment_status: 'approved_active',
     });

@@ -9,7 +9,6 @@ import {
   Lock,
   ShieldCheck,
   Sparkles,
-  Target,
 } from 'lucide-react';
 import type { BiologicalSex } from '@afyattude/clinical-math';
 import type { CoreSchemas } from '@afyattude/api-client';
@@ -17,7 +16,6 @@ import {
   CURRENT_KENYA_DPA_POLICY_VERSION,
   type EnrollmentStatus,
   type GlucoseUnit,
-  type MealTrackCode,
 } from '@afyattude/shared-types';
 import {
   bffAuth,
@@ -28,51 +26,23 @@ import {
 } from '@/lib/api';
 
 
-const TRACK_DETAILS: Array<{
-  code: MealTrackCode;
-  name: string;
-  carbRange: string;
-  description: string;
-}> = [
-  {
-    code: 'liberal',
-    name: 'Liberal Low-Carb (50–100g net carbs)',
-    carbRange: 'Gentle Transition',
-    description: 'Ideal for gradual Kenyan staple swaps (portion-controlled ugali, ndengu, sukuma).',
-  },
-  {
-    code: 'moderate',
-    name: 'Moderate Low-Carb (20–50g net carbs)',
-    carbRange: 'Insulin Reversal Core',
-    description: 'Afyattude flagship metabolic reset pairing Kenyan greens, fish/eggs, & avocado.',
-  },
-  {
-    code: 'strict',
-    name: 'Strict Therapeutic (< 20g net carbs)',
-    carbRange: 'Clinician Supervised',
-    description: 'Intensive insulin lowering for elevated HbA1c or clinician-guided targets.',
-  },
-];
-
-function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 | 1 | 2 | 3 {
+function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 | 1 | 2 {
   if (!progress.account_completed) return 0;
   if (progress.enrollment_status === 'changes_requested' || !progress.profile_completed) return 1;
-  if (!progress.plan_completed) return 2;
-  return 3;
+  return 2;
 }
 
 function hasCompletedOnboarding(progress: CoreSchemas['OnboardingProgress']): boolean {
   return (
     progress.account_completed &&
     progress.profile_completed &&
-    progress.plan_completed &&
     progress.letter_completed
   );
 }
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
   const [me, setMe] = useState<CoreSchemas['UserMeResponse'] | null>(null);
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus>('onboarding_incomplete');
   const [unit, setUnit] = useState<GlucoseUnit>('mmol_l');
@@ -91,10 +61,6 @@ export default function OnboardingPage() {
   const [conditionsRaw, setConditionsRaw] = useState('');
   const [medicationsRaw, setMedicationsRaw] = useState('');
   const [supportSystem, setSupportSystem] = useState('');
-
-  // Track & SMART goals
-  const [trackCode, setTrackCode] = useState<MealTrackCode | null>(null);
-  const [smartGoalsText, setSmartGoalsText] = useState('');
 
   // Day-90 future-self letter
   const [letterText, setLetterText] = useState('');
@@ -156,10 +122,6 @@ export default function OnboardingPage() {
           );
           setSupportSystem(profile.support_system ?? '');
         }
-        setTrackCode(savedProgress.plan_completed ? profile.selected_track_code : null);
-        setSmartGoalsText(
-          savedProgress.plan_completed ? (profile.weekly_smart_goals ?? []).join('\n') : '',
-        );
       }
     } catch (err) {
       setMe(null);
@@ -270,63 +232,6 @@ export default function OnboardingPage() {
     }
   }
 
-  async function handleSaveBaselineAndGoals() {
-    const baselineValues = [Number(age), Number(heightCm), Number(weightKg), Number(waistCm)];
-    if (!sex || baselineValues.some((value) => !Number.isFinite(value) || value <= 0)) {
-      setError('Complete your age, biological sex, height, weight, and waist measurements.');
-      return;
-    }
-    if (!trackCode || !smartGoalsText.trim()) {
-      setError(
-        !trackCode ? 'Choose a meal track to continue.' : 'Add at least one weekly goal to continue.',
-      );
-      return;
-    }
-    const profileSex = sex;
-    const selectedTrack = trackCode;
-    setSaving(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      const goals = smartGoalsText
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const conditions = conditionsRaw
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const medications = medicationsRaw
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((name) => ({ name }));
-
-      const profile = await webApiClient.onboarding.submitBaseline({
-        age: Number(age),
-        biological_sex: profileSex,
-        height_cm: Number(heightCm),
-        baseline_weight_kg: Number(weightKg),
-        baseline_waist_cm: Number(waistCm),
-        medical_conditions: conditions,
-        medications_supplements: medications,
-        support_system: supportSystem.trim() || null,
-        selected_track_code: selectedTrack,
-        weekly_smart_goals: goals,
-      });
-
-      const updatedMe = await bffAuth.me();
-      setEnrollmentStatus(updatedMe.enrollment_status);
-      setMe(updatedMe);
-      setStatusMessage('Baseline profile & meal track saved.');
-      setStep(3);
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function handleLockFutureSelfLetter(e: React.FormEvent) {
     e.preventDefault();
     if (!letterText.trim()) {
@@ -414,20 +319,20 @@ export default function OnboardingPage() {
         <section className="rounded-2xl border border-[#DFD6C7] bg-white p-4 sm:p-5" aria-label="Onboarding progress">
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-bold uppercase tracking-wide text-[#144D36]">
-              Step {step + 1} of 4
+              Step {step + 1} of 3
             </span>
             <span className="text-sm font-semibold text-[#17211C]">
-              {['Account & consent', 'About you', 'Your plan', 'Future-self note'][step]}
+              {['Account & consent', 'About you', 'Future-self note'][step]}
             </span>
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#ECE8DF]">
             <div
               className="h-full rounded-full bg-[#144D36] transition-all"
-              style={{ width: `${((step + 1) / 4) * 100}%` }}
+              style={{ width: `${((step + 1) / 3) * 100}%` }}
             />
           </div>
           <div className="mt-3 flex justify-between" aria-hidden="true">
-            {[0, 1, 2, 3].map((item) => (
+            {[0, 1, 2].map((item) => (
               <span
                 key={item}
                 className={`h-2 w-2 rounded-full ${item <= step ? 'bg-[#144D36]' : 'bg-[#D5CEC0]'}`}
@@ -643,77 +548,9 @@ export default function OnboardingPage() {
         {step === 2 ? (
           <section className="rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-5 space-y-5 sm:p-7">
             <div className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-[#9A4A1E]" />
-              <h2 className="text-lg font-bold text-[#17211C]">
-                Step 3: Select Meal Track &amp; Weekly SMART Goals
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {TRACK_DETAILS.map((track) => (
-                <button
-                  key={track.code}
-                  type="button"
-                  onClick={() => setTrackCode(track.code)}
-                  className={`rounded-xl p-4 text-left border transition-colors space-y-2 ${
-                    trackCode === track.code
-                      ? 'bg-[#E3EFEA] border-[#144D36] text-[#0E3928]'
-                      : 'bg-[#FAF7F2] border-[#DFD6C7] text-[#17211C] hover:bg-[#F3EDE3]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wide text-[#9A4A1E]">
-                      {track.carbRange}
-                    </span>
-                    {trackCode === track.code ? (
-                      <CheckCircle2 className="h-4 w-4 text-[#144D36]" />
-                    ) : null}
-                  </div>
-                  <p className="text-sm font-bold">{track.name}</p>
-                  <p className="text-xs text-[#47544D] leading-relaxed">{track.description}</p>
-                </button>
-              ))}
-            </div>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-[#17211C]">
-                Weekly SMART Goals (one per line)
-              </span>
-              <textarea
-                rows={4}
-                value={smartGoalsText}
-                onChange={(e) => setSmartGoalsText(e.target.value)}
-                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#17211C]"
-              />
-            </label>
-
-            <div className="flex justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] text-sm font-semibold"
-              >
-                &larr; Back
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveBaselineAndGoals}
-                disabled={saving}
-                data-action="onboarding.submit_baseline"
-                className="px-5 py-2.5 rounded-xl bg-[#144D36] text-[#FFFFFF] text-sm font-semibold hover:bg-[#0E3928] disabled:cursor-not-allowed disabled:bg-[#EAE2D6] disabled:text-[#68756E]"
-              >
-                {saving ? 'Saving Profile...' : 'Save Baseline & Continue to Day-90 Letter'}
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        {step === 3 ? (
-          <section className="rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-5 space-y-5 sm:p-7">
-            <div className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-[#144D36]" />
               <h2 className="text-lg font-bold text-[#17211C]">
-                Step 4: Day-90 Letter to Your Future Self
+                Step 3: Day-90 Letter to Your Future Self
               </h2>
             </div>
             <p className="text-sm text-[#47544D]">
@@ -734,7 +571,7 @@ export default function OnboardingPage() {
               <div className="flex justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => setStep(2)}
+                  onClick={() => setStep(1)}
                   className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] text-sm font-semibold"
                 >
                   &larr; Back
