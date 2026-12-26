@@ -5,13 +5,20 @@ import MemberWorkspace from '@/components/member/MemberWorkspace';
 
 const mocks = vi.hoisted(() => ({
   me: vi.fn(),
+  replace: vi.fn(),
   readPortalData: vi.fn(),
   runPortalAction: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: mocks.replace, refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => window.location.pathname,
+}));
 vi.mock('@/lib/api', () => ({
   bffAuth: { me: mocks.me, logout: vi.fn() },
   extractErrorMessage: (error: unknown) => error instanceof Error ? error.message : 'request failed',
+  homeRouteFor: (session: { user: { role: string } }) =>
+    session.user.role === 'admin' ? '/admin' : '/clinician',
 }));
 vi.mock('@/lib/portal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/portal')>();
@@ -44,6 +51,18 @@ function openMemberSection(section: string) {
 }
 
 describe('member workspace', () => {
+  it('redirects staff to their role-specific workspace', async () => {
+    mocks.me.mockResolvedValue({
+      user: { id: 'a1', full_name: 'Platform Admin', role: 'admin' },
+      enrollment_status: 'approved_active',
+    });
+
+    render(<MemberWorkspace />);
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/admin'));
+    expect(screen.queryByText('Member access only')).not.toBeInTheDocument();
+  });
+
   it('holds every daily feature behind the clinician approval gate', async () => {
     mocks.me.mockResolvedValue(member('pending_clinician_approval'));
     render(<MemberWorkspace />);

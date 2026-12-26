@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { Activity, CalendarDays, HeartPulse } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { AppShell, type NavItem } from '@/components/AppShell';
 import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Select, StatTile, TextArea, TextInput } from '@/components/ui';
 import { PortalState, RecordList, TrendChart } from '@/components/PortalStates';
-import { bffAuth, extractErrorMessage } from '@/lib/api';
+import { bffAuth, extractErrorMessage, homeRouteFor } from '@/lib/api';
 import { errorMessage, isRecord, PortalRecord, readPortalData, rowsFrom, runPortalAction, textValue, todayIso } from '@/lib/portal';
 
 type LoadResult<T> = { data: T | undefined; error: string | null; loading: boolean; reload: () => void };
@@ -70,12 +71,18 @@ const MEMBER_ENROLLMENT_NAV: NavItem[] = [
 ];
 
 export default function MemberWorkspace() {
+  const router = useRouter();
   const [session, setSession] = useState<Awaited<ReturnType<typeof bffAuth.me>>>();
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<MemberTab>('today');
   useEffect(() => {
     bffAuth.me().then(setSession).catch((cause: unknown) => setAuthError(extractErrorMessage(cause)));
   }, []);
+  useEffect(() => {
+    if (session && session.user.role !== 'member') {
+      router.replace(homeRouteFor(session));
+    }
+  }, [router, session]);
   useEffect(() => {
     const syncTabToHash = () => {
       const hash = window.location.hash.slice(1);
@@ -94,7 +101,11 @@ export default function MemberWorkspace() {
   }
   const { user, enrollment_status: enrollmentStatus } = session;
   if (user.role !== 'member') {
-    return <main className="min-h-screen bg-surface p-6"><Alert tone="warning" title="Member access only">This workspace is available to member accounts.</Alert></main>;
+    return (
+      <main className="min-h-screen bg-surface p-8 text-center text-ink-secondary" role="status">
+        Redirecting you to your {user.role} workspace…
+      </main>
+    );
   }
   if (enrollmentStatus !== 'approved_active') {
     return (
