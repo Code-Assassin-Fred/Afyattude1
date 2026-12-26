@@ -32,7 +32,7 @@ export default function RegisterPage() {
       full_name: name.trim() || undefined,
       create_account: true,
     });
-    router.replace(homeRouteFor(await bffAuth.me()));
+    router.replace('/onboarding');
   }
 
   useEffect(() => {
@@ -83,7 +83,10 @@ export default function RegisterPage() {
     setLoading(true);
     setError(null);
     try {
-      await signInWithGoogle();
+      const firebaseUser = await signInWithGoogle();
+      if (firebaseUser) {
+        await completeRegistration(firebaseUser);
+      }
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {

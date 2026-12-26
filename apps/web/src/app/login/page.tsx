@@ -72,7 +72,14 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      await signInWithGoogle();
+      const firebaseUser = await signInWithGoogle();
+      if (firebaseUser) {
+        await bffAuth.exchangeFirebase({
+          id_token: await firebaseUser.getIdToken(),
+          create_account: false,
+        });
+        router.replace(homeRouteFor(await bffAuth.me()));
+      }
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {

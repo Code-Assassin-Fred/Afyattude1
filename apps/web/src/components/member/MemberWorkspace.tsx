@@ -55,7 +55,7 @@ const TABS = [
   { id: 'meals', label: 'Meals' },
   { id: 'progress', label: 'Weekly progress' },
   { id: 'care', label: 'Care & reports' },
-  { id: 'privacy', label: 'Privacy & fertility' },
+  { id: 'privacy', label: 'Privacy' },
 ] as const;
 type MemberTab = (typeof TABS)[number]['id'];
 const MEMBER_NAV: NavItem[] = [
@@ -63,7 +63,7 @@ const MEMBER_NAV: NavItem[] = [
   { href: '/member#meals', label: 'Meals', icon: 'home' },
   { href: '/member#progress', label: 'Weekly progress', icon: 'onboarding' },
   { href: '/member#care', label: 'Care & reports', icon: 'clinician' },
-  { href: '/member#privacy', label: 'Privacy & fertility', icon: 'admin' },
+  { href: '/member#privacy', label: 'Privacy', icon: 'admin' },
 ];
 const MEMBER_ENROLLMENT_NAV: NavItem[] = [
   { href: '/member', label: 'Enrollment status', icon: 'member' },
@@ -119,7 +119,7 @@ export default function MemberWorkspace() {
         {tab === 'meals' ? <MealsPanel /> : null}
         {tab === 'progress' ? <ProgressPanel /> : null}
         {tab === 'care' ? <CarePanel /> : null}
-        {tab === 'privacy' ? <PrivacyPanel fertilityEnabled={Boolean(session.fertility_module_enabled)} /> : null}
+        {tab === 'privacy' ? <PrivacyPanel /> : null}
       </div>
     </AppShell>
   );
@@ -380,20 +380,12 @@ function CarePanel() {
   </div>;
 }
 
-function PrivacyPanel({ fertilityEnabled }: { fertilityEnabled: boolean }) {
-  const logs = usePortalResource<unknown>('/v1/journal/fertility-logs', fertilityEnabled);
+function PrivacyPanel() {
   const action = useActionFeedback();
-  const [cycleDay, setCycleDay] = useState('');
-  const [flow, setFlow] = useState('none');
-  const [bbt, setBbt] = useState('');
-  return <div className="grid gap-5 lg:grid-cols-2">
+  return <div className="grid gap-5">
     <Card title="Kenya DPA data rights" description="Request a copy of your data or ask for account deletion.">
       <p className="mb-4 text-sm text-ink-secondary">Export requests create a secure archive request. Deletion is a verified workflow and preserves anonymized legal audit integrity.</p>
       <div className="flex flex-wrap gap-3"><Button actionId="privacy.export_my_data" loading={action.busy === 'privacy.export_my_data'} onClick={() => action.submit('privacy.export_my_data', {}, 'Your data export request was queued.')}>Request data export</Button><Button actionId="privacy.request_account_deletion" variant="danger" loading={action.busy === 'privacy.request_account_deletion'} onClick={() => { if (globalThis.confirm('Request account deletion? This starts a verified deletion workflow.')) void action.submit('privacy.request_account_deletion', { immediate_anonymize: false }, 'Your deletion request was submitted.'); }}>Request account deletion</Button></div>
-      <Feedback action={action} />
-    </Card>
-    <Card title="Optional fertility & cycle tracking" description={fertilityEnabled ? 'This optional module is enabled for your care plan.' : 'This feature is optional and is not enabled in your current profile.'}>
-      {fertilityEnabled ? <><div className="grid gap-3 sm:grid-cols-2"><Field label="Cycle day" htmlFor="cycle-day"><TextInput id="cycle-day" type="number" min="1" max="180" value={cycleDay} onChange={(e) => setCycleDay(e.target.value)} /></Field><Field label="Menstrual flow" htmlFor="cycle-flow"><Select id="cycle-flow" value={flow} onChange={(e) => setFlow(e.target.value)}>{['none', 'spotting', 'light', 'medium', 'heavy'].map((item) => <option key={item}>{item}</option>)}</Select></Field><Field label="Basal body temperature °C" htmlFor="cycle-bbt"><TextInput id="cycle-bbt" type="number" step="0.01" min="34" max="41" value={bbt} onChange={(e) => setBbt(e.target.value)} /></Field></div><Button className="mt-3" actionId="fertility.log_cycle" disabled={!cycleDay} onClick={() => action.submit('fertility.log_cycle', { log_date: todayIso(), cycle_day: Number(cycleDay), menstrual_flow: flow, basal_body_temp_c: bbt ? Number(bbt) : null, pcos_symptoms: [] }, 'Cycle entry saved.', logs.reload)}>Save cycle entry</Button><PortalState loading={logs.loading} error={logs.error} data={logs.data} label="fertility logs" retry={logs.reload}>{(data) => <p className="mt-3 text-sm text-ink-secondary">{rowsFrom(data).length} cycle entry/entries.</p>}</PortalState></> : <EmptyState title="Not enabled" description="You can ask your clinician about enabling optional fertility tracking." />}
       <Feedback action={action} />
     </Card>
   </div>;

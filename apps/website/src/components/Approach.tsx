@@ -250,7 +250,7 @@ export default function OurApproach() {
             After you eat, insulin helps your cells take in sugar. If they
             respond poorly, your body releases more insulin to keep blood sugar
             in range. Over time this is linked to type 2 diabetes, heart disease
-            and polycystic ovary syndrome (PCOS).
+            and other metabolic complications.
           </p>
           <p className="mt-4 leading-relaxed">
             We use the Insulin IQ approach to help you work on one of the main

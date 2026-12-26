@@ -6,11 +6,11 @@ import { getSiteUrl } from '@/lib/site-config';
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
-    default: 'Afyattude | Metabolic and fertility wellness',
+    default: 'Afyattude | Metabolic wellness',
     template: '%s | Afyattude',
   },
   description:
-    'Learn about Afyattude, a 90-day clinician-supervised wellness program focused on metabolic health and fertility wellness.',
+    'Learn about Afyattude, a 90-day clinician-supervised wellness program focused on metabolic health.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

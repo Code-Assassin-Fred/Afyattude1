@@ -26,12 +26,6 @@ export default function JournalScreen() {
   const [wins, setWins] = useState('');
   const [challenges, setChallenges] = useState('');
   const [adjustments, setAdjustments] = useState('');
-  const [cycleDay, setCycleDay] = useState('');
-  const [flow, setFlow] = useState<NonNullable<CoreSchemas['FertilityLogInput']['menstrual_flow']>>('none');
-  const [ovulation, setOvulation] = useState<NonNullable<CoreSchemas['FertilityLogInput']['ovulation_indicator']>>('none');
-  const [temperature, setTemperature] = useState('');
-  const [symptoms, setSymptoms] = useState('');
-
   const start = useMemo(() => profile?.program_start_date ? new Date(`${profile.program_start_date}T00:00:00Z`) : new Date(weekStart()), [profile?.program_start_date]);
 
   const load = useCallback(async () => {
@@ -68,17 +62,6 @@ export default function JournalScreen() {
       next_week_adjustments: adjustments || null,
     };
     return submit('checkin.submit_weekly', { ...payload });
-  };
-
-  const saveFertility = () => {
-    const payload: CoreSchemas['FertilityLogInput'] = {
-      cycle_day: cycleDay ? Number(cycleDay) : null,
-      menstrual_flow: flow,
-      ovulation_indicator: ovulation,
-      basal_body_temp_c: temperature ? Number(temperature) : null,
-      pcos_symptoms: symptoms.split(',').map((item) => item.trim()).filter(Boolean),
-    };
-    return submit('fertility.log_cycle', { log_date: new Date().toISOString().slice(0, 10), ...payload });
   };
 
   const latest = charts?.series[charts.series.length - 1];
@@ -133,32 +116,6 @@ export default function JournalScreen() {
         ))}
       </Card>
 
-      {profile?.fertility_module_enabled ? (
-        <Card>
-          <SectionTitle title="Optional cycle tracking" subtitle="Private and optional; leave fields blank if you do not wish to track." />
-          <TextField label="Cycle day" value={cycleDay} onChangeText={setCycleDay} keyboardType="numeric" />
-          <Text style={styles.label}>Menstrual flow</Text>
-          <View style={styles.metrics}>
-            {(['none', 'spotting', 'light', 'medium', 'heavy'] as const).map((value) => (
-              <Text key={value} onPress={() => setFlow(value)} style={[styles.chip, flow === value && styles.activeChip]}>{value}</Text>
-            ))}
-          </View>
-          <Text style={styles.label}>Ovulation indicator</Text>
-          <View style={styles.metrics}>
-            {(['none', 'lh_surge', 'cervical_mucus', 'confirmed'] as const).map((value) => (
-              <Text key={value} onPress={() => setOvulation(value)} style={[styles.chip, ovulation === value && styles.activeChip]}>{value.replace(/_/g, ' ')}</Text>
-            ))}
-          </View>
-          <TextField label="Basal body temperature (°C)" value={temperature} onChangeText={setTemperature} keyboardType="decimal-pad" />
-          <TextField label="Symptoms (comma separated)" value={symptoms} onChangeText={setSymptoms} />
-          <ActionButton actionId="fertility.log_cycle" label="Save cycle note" onPress={saveFertility} loading={isSubmitting} />
-        </Card>
-      ) : (
-        <Card>
-          <SectionTitle title="Optional cycle tracking" subtitle="You can enable this in your profile at any time." />
-          <Text style={styles.body}>Fertility and cycle tracking is off. Your other check-ins work independently.</Text>
-        </Card>
-      )}
       {message ? <StatusBanner title="Check-in update" message={message} tone="info" /> : null}
     </ScreenContainer>
   );
@@ -171,7 +128,4 @@ const styles = StyleSheet.create({
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chartRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderTopWidth: 1, borderTopColor: afyattudeColors.border },
   date: { color: afyattudeColors.inkPrimary, fontWeight: '600' },
-  label: { color: afyattudeColors.inkSecondary, fontWeight: '600' },
-  chip: { color: afyattudeColors.inkPrimary, borderWidth: 1, borderColor: afyattudeColors.borderStrong, borderRadius: 16, padding: 8 },
-  activeChip: { color: afyattudeColors.onPrimary, borderColor: afyattudeColors.primary, backgroundColor: afyattudeColors.primary },
 });

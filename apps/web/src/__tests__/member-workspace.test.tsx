@@ -21,7 +21,6 @@ vi.mock('@/lib/portal', async (importOriginal) => {
 const member = (enrollment_status = 'approved_active') => ({
   user: { id: 'm1', full_name: 'Amina Member', role: 'member' },
   enrollment_status,
-  fertility_module_enabled: true,
 });
 
 beforeEach(() => {
@@ -119,8 +118,7 @@ describe('member workspace', () => {
     expect(await screen.findByText('Released progress reports')).toBeInTheDocument();
     openMemberSection('privacy');
     expect(await screen.findByRole('button', { name: 'Request data export' })).toHaveAttribute('data-action', 'privacy.export_my_data');
-    expect(screen.getByText('Optional fertility & cycle tracking')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save cycle entry' })).toHaveAttribute('data-action', 'fertility.log_cycle');
+    expect(screen.queryByText(/fertility|PCOS|cycle/i)).not.toBeInTheDocument();
   });
 
   it('preserves member loading and retry states without requesting saved meals', async () => {

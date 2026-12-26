@@ -78,9 +78,6 @@ export default function OnboardingScreen() {
   const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
   const [aiDraftConsent, setAiDraftConsent] = useState(false);
   const [termsConsent, setTermsConsent] = useState(false);
-  const [fertilityConsent, setFertilityConsent] = useState(
-    Boolean(profile?.fertility_module_enabled),
-  );
   // Step 1: Baseline & Track
   const [age, setAge] = useState('');
   const [biologicalSex, setBiologicalSex] = useState<BiologicalSex | null>(null);
@@ -90,7 +87,6 @@ export default function OnboardingScreen() {
   const [conditions, setConditions] = useState('');
   const [medications, setMedications] = useState('');
   const [supportSystem, setSupportSystem] = useState('');
-  const [fertilityEnabled, setFertilityEnabled] = useState(false);
   const [selectedTrack, setSelectedTrack] = useState<MealTrackCode | null>(null);
   const [smartGoals, setSmartGoals] = useState('');
 
@@ -140,7 +136,6 @@ export default function OnboardingScreen() {
       profile.medications_supplements?.map((item) => item.name ?? '').filter(Boolean).join(', ') ?? '',
     );
     setSupportSystem(profile.support_system ?? '');
-    setFertilityEnabled(Boolean(profile.fertility_module_enabled));
     setSelectedTrack(profile.selected_track_code);
     setSmartGoals(profile.weekly_smart_goals?.join('\n') ?? '');
   }, [profile, profileCompleted]);
@@ -148,18 +143,9 @@ export default function OnboardingScreen() {
   useEffect(() => {
     if (authLoading || sessionError || !isAuthenticated) return;
     let active = true;
-    Promise.all([mobileApiClient.onboarding.getProgress(), mobileApiClient.consent.list()])
-      .then(async ([progress, consentResponse]) => {
+    mobileApiClient.onboarding.getProgress()
+      .then(async (progress) => {
         if (!active) return;
-        const granted = new Set(
-          consentResponse.records
-            .filter(
-              (record) =>
-                record.policy_version === CURRENT_KENYA_DPA_POLICY_VERSION && record.granted,
-            )
-            .map((record) => record.consent_type),
-        );
-        setFertilityConsent(granted.has('fertility_tracking'));
         setProfileCompleted(progress.profile_completed);
         if (progress.enrollment_status === 'approved_active') {
           router.replace('/(tabs)/today');
@@ -227,7 +213,6 @@ export default function OnboardingScreen() {
           { consent_type: 'dpa_health_data' as const, granted: dpaHealthConsent },
           { consent_type: 'ai_draft_processing' as const, granted: aiDraftConsent },
           { consent_type: 'terms_of_service' as const, granted: termsConsent },
-          { consent_type: 'fertility_tracking' as const, granted: fertilityConsent },
         ].map((consent) =>
           mobileApiClient.consent.record({
             ...consent,
@@ -355,7 +340,6 @@ export default function OnboardingScreen() {
           .filter(Boolean)
           .map((name) => ({ name })),
         support_system: supportSystem.trim() || null,
-        fertility_module_enabled: fertilityEnabled,
         selected_track_code: profileTrack,
         weekly_smart_goals: smartGoals
           .split(/\r?\n/)
@@ -454,7 +438,6 @@ export default function OnboardingScreen() {
           .filter(Boolean)
           .map((name) => ({ name })),
         support_system: supportSystem.trim() || null,
-        fertility_module_enabled: fertilityEnabled,
       });
       applyEnrollmentStatus(updated.enrollment_status, updated);
       setProfileCompleted(true);
@@ -609,13 +592,6 @@ export default function OnboardingScreen() {
               <Text style={styles.switchHint}>I accept the Afyattude Terms of Service and Clinical Safety Notice.</Text>
             </View>
             <Switch value={termsConsent} onValueChange={setTermsConsent} />
-          </View>
-          <View style={styles.switchRow}>
-            <View style={styles.switchTextWrap}>
-              <Text style={styles.switchLabel}>PCOS & fertility tracking (Optional)</Text>
-              <Text style={styles.switchHint}>Enable optional cycle tracking and PCOS symptom correlation.</Text>
-            </View>
-            <Switch value={fertilityConsent} onValueChange={setFertilityConsent} />
           </View>
           <ActionButton
             actionId="consent.record"
@@ -837,15 +813,6 @@ export default function OnboardingScreen() {
             placeholder="For example: take a 20-minute walk after dinner"
             multiline
           />
-          <View style={styles.switchRow}>
-            <Text style={styles.subLabel}>Enable PCOS & fertility tracking</Text>
-            <Switch
-              value={fertilityEnabled}
-              onValueChange={setFertilityEnabled}
-              trackColor={{ false: afyattudeColors.mutedBorder, true: afyattudeColors.primary }}
-              thumbColor={afyattudeColors.card}
-            />
-          </View>
           <ActionButton
             actionId="scorecard.record_baseline"
             label="Back"

@@ -85,7 +85,7 @@ The same SQL migrations, RLS policies and audit rules run in both modes.
 | --- | --- | --- |
 | 1 | Kernel, auth, onboarding + approval gate, food DB, journal | Implemented |
 | 2 | Households, weekly meal scheduler, clinician + admin workspaces, mobile app | Implemented |
-| 3 | AI triage, coaching copilot, curated reports, Snap & Verify, fertility, Kenya DPA export and deletion | Implemented. Temporal is replaced by `worker.ts` schedules for now (see [operations](operations.md)) |
+| 3 | AI triage, coaching copilot, curated reports, Snap & Verify, Kenya DPA export and deletion | Implemented. Temporal is replaced by `worker.ts` schedules for now (see [operations](operations.md)) |
 | 4 | Public website, Play Store / APK release, production hardening | Website implemented; release and hardening steps are documented in [deployment](deployment.md) |
 
 Billing and payments are out of scope by design (spec §1.2).

@@ -19,7 +19,7 @@ export function SiteFooter() {
           <div>
             <p className="font-display text-2xl font-semibold">Afyattude</p>
             <p className="mt-2 max-w-xl leading-7">
-              A 90-day, clinician-supervised wellness program focused on metabolic health and fertility wellness.
+              A 90-day, clinician-supervised wellness program focused on metabolic health.
               Program information is pending final review.
             </p>
           </div>

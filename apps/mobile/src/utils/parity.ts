@@ -27,7 +27,6 @@ export const MOBILE_MEMBER_ACTION_IDS: readonly ActionId[] = [
   'fasting.stop',
   'journal.log_daily',
   'checkin.submit_weekly',
-  'fertility.log_cycle',
   'triage.submit_request',
   'snap_verify.presign_upload',
   'snap_verify.analyze_meal',

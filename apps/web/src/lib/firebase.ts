@@ -9,10 +9,13 @@ import {
   sendPasswordResetEmail,
   getRedirectResult,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signInWithRedirect,
   updateProfile,
   type User,
 } from 'firebase/auth';
+
+const GOOGLE_REDIRECT_PENDING_KEY = 'afyattude.googleRedirectPending';
 
 function getClientAuth() {
   const config = {
@@ -48,15 +51,49 @@ export async function signInWithEmail(email: string, password: string): Promise<
   return credential.user;
 }
 
-export async function signInWithGoogle(): Promise<void> {
+export async function signInWithGoogle(): Promise<User | null> {
+  const auth = getClientAuth();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  await signInWithRedirect(getClientAuth(), provider);
+  try {
+    const credential = await signInWithPopup(auth, provider);
+    return credential.user;
+  } catch (error) {
+    const code =
+      error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      sessionStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, 'true');
+      try {
+        await signInWithRedirect(auth, provider);
+        return null;
+      } catch (redirectError) {
+        sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+        throw redirectError;
+      }
+    }
+    throw error;
+  }
 }
 
 export async function consumeGoogleRedirect(): Promise<User | null> {
-  const result = await getRedirectResult(getClientAuth());
-  return result?.user ?? null;
+  const auth = getClientAuth();
+  const redirectPending = sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY) === 'true';
+  try {
+    const result = await getRedirectResult(auth);
+    if (result?.user) {
+      sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+      return result.user;
+    }
+    if (!redirectPending) return null;
+
+    sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+    await auth.authStateReady();
+    if (auth.currentUser) return auth.currentUser;
+    throw new Error('Google sign-in completed, but Firebase did not restore the signed-in user.');
+  } catch (error) {
+    if (redirectPending) sessionStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY);
+    throw error;
+  }
 }
 
 export async function signOutFirebase(): Promise<void> {

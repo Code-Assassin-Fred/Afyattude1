@@ -84,7 +84,6 @@ export default function OnboardingPage() {
   const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
   const [aiDraftConsent, setAiDraftConsent] = useState(false);
   const [tosConsent, setTosConsent] = useState(false);
-  const [fertilityConsent, setFertilityConsent] = useState(false);
 
   // Step 1: Baseline Profile
   const [age, setAge] = useState('');
@@ -95,7 +94,6 @@ export default function OnboardingPage() {
   const [conditionsRaw, setConditionsRaw] = useState('');
   const [medicationsRaw, setMedicationsRaw] = useState('');
   const [supportSystem, setSupportSystem] = useState('');
-  const [fertilityOptIn, setFertilityOptIn] = useState(false);
 
   // Step 2: 7-Marker Scorecard
   const [scorecardValues, setScorecardValues] = useState<ScorecardFormValues>({
@@ -140,7 +138,10 @@ export default function OnboardingPage() {
         savedProgress = await webApiClient.onboarding.complete();
         res = await bffAuth.me();
       }
-      if (savedProgress.enrollment_status === 'approved_active') {
+      if (
+        savedProgress.enrollment_status === 'approved_active' ||
+        savedProgress.enrollment_status === 'paused'
+      ) {
         router.replace('/member');
         return;
       }
@@ -149,16 +150,6 @@ export default function OnboardingPage() {
       setUnit(res.user.preferred_glucose_unit);
       setFullName(res.user.full_name);
       setPhone(res.user.phone ?? '');
-      const consentResponse = await webApiClient.consent.list();
-      const granted = new Set(
-        consentResponse.records
-          .filter(
-            (record) =>
-              record.policy_version === CURRENT_KENYA_DPA_POLICY_VERSION && record.granted,
-          )
-          .map((record) => record.consent_type),
-      );
-      setFertilityConsent(granted.has('fertility_tracking'));
       setStep(getFirstIncompleteStep(savedProgress));
       const profile = res.profile;
       if (profile) {
@@ -188,7 +179,6 @@ export default function OnboardingPage() {
         setSmartGoalsText(
           savedProgress.plan_completed ? (profile.weekly_smart_goals ?? []).join('\n') : '',
         );
-        setFertilityOptIn(Boolean(profile.fertility_module_enabled));
       }
     } catch (err) {
       setMe(null);
@@ -238,7 +228,6 @@ export default function OnboardingPage() {
           .filter(Boolean)
           .map((name) => ({ name })),
         support_system: supportSystem.trim() || null,
-        fertility_module_enabled: fertilityOptIn,
       });
       setMe((current: CoreSchemas['UserMeResponse'] | null) =>
         current ? { ...current, enrollment_status: profile.enrollment_status, profile } : current,
@@ -283,7 +272,6 @@ export default function OnboardingPage() {
           { consent_type: 'dpa_health_data' as const, granted: dpaHealthConsent },
           { consent_type: 'ai_draft_processing' as const, granted: aiDraftConsent },
           { consent_type: 'terms_of_service' as const, granted: tosConsent },
-          { consent_type: 'fertility_tracking' as const, granted: fertilityConsent },
         ].map((consent) =>
           webApiClient.consent.record({
             ...consent,
@@ -342,7 +330,6 @@ export default function OnboardingPage() {
         medical_conditions: conditions,
         medications_supplements: medications,
         support_system: supportSystem.trim() || null,
-        fertility_module_enabled: fertilityOptIn,
         selected_track_code: selectedTrack,
         weekly_smart_goals: goals,
       });
@@ -573,10 +560,6 @@ export default function OnboardingPage() {
                 <input type="checkbox" checked={tosConsent} onChange={(e) => setTosConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#144D36]" />
                 <span><strong>Required:</strong> I accept the Afyattude Terms of Service and Clinical Safety Notice.</span>
               </label>
-              <label className="flex items-start gap-2.5 text-xs text-[#47544D]">
-                <input type="checkbox" checked={fertilityConsent} onChange={(e) => setFertilityConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#144D36]" />
-                <span><strong>Optional:</strong> Enable PCOS and fertility cycle tracking.</span>
-              </label>
             </div>
             <div className="flex justify-between gap-3">
               <button
@@ -696,16 +679,6 @@ export default function OnboardingPage() {
                 />
               </label>
             </div>
-
-            <label className="flex items-center gap-2.5 text-sm text-[#17211C]">
-              <input
-                type="checkbox"
-                checked={fertilityOptIn}
-                onChange={(e) => setFertilityOptIn(e.target.checked)}
-                className="h-4 w-4 accent-[#144D36]"
-              />
-              <span>Enable optional PCOS &amp; Fertility Cycle tracking module</span>
-            </label>
 
             <div className="flex justify-end">
               <button
