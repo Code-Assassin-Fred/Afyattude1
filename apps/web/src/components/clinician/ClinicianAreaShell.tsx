@@ -7,18 +7,21 @@ import { StaffAreaShell, type StaffRole } from './shared';
 export const CLINICIAN_ALLOWED_ROLES: ReadonlyArray<StaffRole> = ['clinician', 'coach', 'admin'];
 
 export const CLINICIAN_NAV: NavItem[] = [
-  { href: '/clinician', label: 'Enrollment & Cohort', icon: 'clinician' },
-  { href: '/clinician/triage', label: 'AI Triage Inbox', icon: 'onboarding' },
-  { href: '/clinician/coaching', label: 'Coaching Copilot', icon: 'member' },
-  { href: '/clinician/reports', label: 'Report Review', icon: 'home' },
+  { href: '/clinician', label: 'Dashboard', icon: 'clinician' },
+  { href: '/clinician/triage', label: 'Triage Inbox', icon: 'triage' },
+  { href: '/clinician/messages', label: 'Messages', icon: 'messages' },
+  { href: '/clinician/members', label: 'Members', icon: 'users' },
+  { href: '/clinician/approvals', label: 'Approvals', icon: 'approvals' },
+  { href: '/clinician/labs', label: 'Lab Follow-ups', icon: 'labs' },
+  { href: '/clinician/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export function ClinicianAreaShell({ children }: { children: React.ReactNode }) {
   return (
     <StaffAreaShell
-      areaName="Clinician workspace"
+      areaName="Clinician portal"
       allowedRoles={CLINICIAN_ALLOWED_ROLES}
-      title="Clinician workspace"
+      title="Clinician portal"
       subtitle="Every AI draft is held here until a clinician confirms it."
       navItems={CLINICIAN_NAV}
     >

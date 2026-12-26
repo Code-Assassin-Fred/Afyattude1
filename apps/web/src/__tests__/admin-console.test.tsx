@@ -84,16 +84,16 @@ describe('admin console', () => {
 
   it('supports food records, meal templates, append-only audit and consent inspection', async () => {
     render(<AdminConsole />);
-    openPanel('foods');
+    openPanel('meal-plans');
     expect(await screen.findByText('Add or update Kenyan food')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save food record' })).toHaveAttribute('data-action', 'admin.food_upsert');
-    openPanel('templates');
-    expect(await screen.findByRole('button', { name: 'Publish template' })).toHaveAttribute('data-action', 'admin.template_upsert');
-    openPanel('audit');
-    expect(await screen.findByText('Append-only audit log')).toBeInTheDocument();
-    expect(await screen.findByText('Member consents')).toBeInTheDocument();
-    expect(screen.getByText('No audit records')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish template' })).toHaveAttribute('data-action', 'admin.template_upsert');
+    openPanel('consent');
+    expect(await screen.findByText('Consent Records')).toBeInTheDocument();
     expect(screen.getByText('No consent records')).toBeInTheDocument();
+    openPanel('audit');
+    expect(await screen.findByText('Audit Log')).toBeInTheDocument();
+    expect(screen.getByText('No audit records')).toBeInTheDocument();
   });
 
   it('renders a retryable error state when an admin resource fails', async () => {

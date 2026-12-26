@@ -5,15 +5,28 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
+  BookOpen,
+  CheckSquare,
   ClipboardCheck,
+  ClipboardList,
+  FileText,
+  FlaskConical,
   HeartPulse,
+  Home,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
+  MessageSquareWarning,
+  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Stethoscope,
+  Target,
+  TrendingUp,
   UserCheck,
+  Users,
+  Utensils,
   X,
 } from 'lucide-react';
 import { bffAuth } from '@/lib/api';
@@ -21,7 +34,25 @@ import { bffAuth } from '@/lib/api';
 export interface NavItem {
   href: string;
   label: string;
-  icon: 'home' | 'onboarding' | 'member' | 'clinician' | 'admin';
+  icon:
+    | 'home'
+    | 'onboarding'
+    | 'member'
+    | 'clinician'
+    | 'admin'
+    | 'journal'
+    | 'meals'
+    | 'goals'
+    | 'progress'
+    | 'reports'
+    | 'triage'
+    | 'messages'
+    | 'settings'
+    | 'users'
+    | 'consent'
+    | 'audit'
+    | 'approvals'
+    | 'labs';
   badge?: string;
 }
 
@@ -41,15 +72,41 @@ interface AppShellProps {
 function renderNavIcon(icon: NavItem['icon']) {
   switch (icon) {
     case 'home':
-      return <LayoutDashboard className="h-4 w-4 shrink-0" />;
+      return <Home className="h-4 w-4 shrink-0" />;
     case 'onboarding':
       return <ClipboardCheck className="h-4 w-4 shrink-0" />;
     case 'member':
       return <HeartPulse className="h-4 w-4 shrink-0" />;
     case 'clinician':
-      return <Stethoscope className="h-4 w-4 shrink-0" />;
+      return <LayoutDashboard className="h-4 w-4 shrink-0" />;
     case 'admin':
       return <SlidersHorizontal className="h-4 w-4 shrink-0" />;
+    case 'journal':
+      return <BookOpen className="h-4 w-4 shrink-0" />;
+    case 'meals':
+      return <Utensils className="h-4 w-4 shrink-0" />;
+    case 'goals':
+      return <Target className="h-4 w-4 shrink-0" />;
+    case 'progress':
+      return <TrendingUp className="h-4 w-4 shrink-0" />;
+    case 'reports':
+      return <FileText className="h-4 w-4 shrink-0" />;
+    case 'triage':
+      return <MessageSquareWarning className="h-4 w-4 shrink-0" />;
+    case 'messages':
+      return <MessageCircle className="h-4 w-4 shrink-0" />;
+    case 'settings':
+      return <Settings className="h-4 w-4 shrink-0" />;
+    case 'users':
+      return <Users className="h-4 w-4 shrink-0" />;
+    case 'consent':
+      return <ShieldCheck className="h-4 w-4 shrink-0" />;
+    case 'audit':
+      return <ClipboardList className="h-4 w-4 shrink-0" />;
+    case 'approvals':
+      return <CheckSquare className="h-4 w-4 shrink-0" />;
+    case 'labs':
+      return <FlaskConical className="h-4 w-4 shrink-0" />;
   }
 }
 

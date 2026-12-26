@@ -4,7 +4,7 @@ import { useAuthSession } from '../../services/app-providers';
 import { isEnrollmentApproved } from '../../services/auth-session';
 
 export default function MemberTabsLayout() {
-  const { isAuthenticated, isLoading, enrollmentStatus, sessionError } = useAuthSession();
+  const { isAuthenticated, isLoading, enrollmentStatus, user, sessionError } = useAuthSession();
 
   if (isLoading) {
     return (
@@ -26,16 +26,18 @@ export default function MemberTabsLayout() {
   if (!isAuthenticated) {
     return <Redirect href="/(auth)/login" />;
   }
-  if (!isEnrollmentApproved(enrollmentStatus)) {
+
+  const isStaff = user?.role === 'clinician' || user?.role === 'coach' || user?.role === 'admin';
+  if (!isStaff && !isEnrollmentApproved(enrollmentStatus)) {
     return <Redirect href="/(auth)/onboarding" />;
   }
 
   return (
-    <Tabs screenOptions={{ headerShown: true, tabBarActiveTintColor: '#144D36' }}>
-      <Tabs.Screen name="today" options={{ title: 'Today' }} />
-      <Tabs.Screen name="log" options={{ title: 'Log a Meal' }} />
-      <Tabs.Screen name="journal" options={{ title: 'Check-ins' }} />
-      <Tabs.Screen name="more" options={{ title: 'More' }} />
+    <Tabs screenOptions={{ headerShown: false, tabBarStyle: { display: 'none' } }}>
+      <Tabs.Screen name="today" options={{ title: 'Portal' }} />
+      <Tabs.Screen name="log" options={{ href: null }} />
+      <Tabs.Screen name="journal" options={{ href: null }} />
+      <Tabs.Screen name="more" options={{ href: null }} />
     </Tabs>
   );
 }

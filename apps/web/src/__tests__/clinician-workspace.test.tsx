@@ -21,20 +21,26 @@ beforeEach(() => {
 });
 
 describe('clinician workspace', () => {
-  it('renders enrollment, risk, wellness, meal audit, protocol, lab and PDF controls', async () => {
+  it('renders dashboard, members, lab follow-ups and PDF controls', async () => {
     mocks.readPortalData.mockImplementation(async (path: string) => path.includes('risk-flagged-cohort')
       ? { items: [{ id: 'member-1', full_name: 'Amina Member', risk_band: 'moderate' }] }
       : { items: [{ id: 'pending-1', full_name: 'New Member', enrollment_status: 'pending_clinician_approval' }] });
-    render(<ClinicianWorkspace />);
+    const view = render(<ClinicianWorkspace />);
     expect(await screen.findByText('Enrollment approval queue')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute('data-action', 'enrollment.approve');
-    expect(screen.getAllByText('Risk-flagged cohort').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByText('Amina Member'));
+    expect(screen.getAllByText('Flagged members').length).toBeGreaterThan(0);
+    view.unmount();
+
+    const membersView = render(<ClinicianWorkspace section="members" />);
+    fireEvent.click(await screen.findByText('Amina Member'));
     expect(await screen.findByText('Member wellness overlay')).toBeInTheDocument();
     expect(screen.getByText('Meal audit stream')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save protocol' })).toHaveAttribute('data-action', 'member.update_protocol');
-    expect(screen.getByRole('button', { name: 'Schedule lab follow-up' })).toHaveAttribute('data-action', 'lab_followup.schedule');
     expect(screen.getByRole('button', { name: 'Generate consultation PDF' })).toHaveAttribute('data-action', 'consultation.export_pdf');
+    membersView.unmount();
+
+    render(<ClinicianWorkspace section="labs" />);
+    expect(await screen.findByRole('button', { name: 'Schedule lab follow-up' })).toHaveAttribute('data-action', 'lab_followup.schedule');
   });
 
   it('allows clinician review, edit and rejection while keeping drafts held before action', async () => {

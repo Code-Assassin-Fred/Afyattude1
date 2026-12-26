@@ -7,17 +7,17 @@ export default function AdminLayout({
 }>) {
   return (
     <StaffAreaShell
-      areaName="Admin console"
+      areaName="Admin portal"
       allowedRoles={['admin']}
-      title="Admin console"
+      title="Admin portal"
       subtitle="Platform operations, governed settings and auditable changes."
       navItems={[
         { href: '/admin', label: 'Overview', icon: 'home' },
-        { href: '/admin#users', label: 'User management', icon: 'member' },
-        { href: '/admin#foods', label: 'Food database', icon: 'onboarding' },
-        { href: '/admin#templates', label: 'Templates', icon: 'home' },
-        { href: '/admin#ai', label: 'AI providers', icon: 'admin' },
-        { href: '/admin#audit', label: 'Audit & consent', icon: 'clinician' },
+        { href: '/admin#users', label: 'Users', icon: 'users' },
+        { href: '/admin#meal-plans', label: 'Meal Plans', icon: 'meals' },
+        { href: '/admin#consent', label: 'Consent Records', icon: 'consent' },
+        { href: '/admin#audit', label: 'Audit Log', icon: 'audit' },
+        { href: '/admin#settings', label: 'Settings', icon: 'settings' },
       ]}
     >
       {children}

@@ -6,7 +6,7 @@ import { useAuthSession } from '../services/app-providers';
 import { getPostAuthRoute } from '../services/auth-session';
 
 export default function IndexGateScreen() {
-  const { isLoading, isAuthenticated, enrollmentStatus, sessionError, refreshSession } =
+  const { isLoading, isAuthenticated, enrollmentStatus, user, sessionError, refreshSession } =
     useAuthSession();
   const [retryError, setRetryError] = useState<string | null>(null);
 
@@ -47,7 +47,7 @@ export default function IndexGateScreen() {
     );
   }
 
-  return <Redirect href={getPostAuthRoute(isAuthenticated, enrollmentStatus)} />;
+  return <Redirect href={getPostAuthRoute(isAuthenticated, enrollmentStatus, user?.role)} />;
 }
 
 const styles = StyleSheet.create({

@@ -68,9 +68,13 @@ function sessionFromMe(me: CoreSchemas['UserMeResponse']): AuthSessionState {
 export function getPostAuthRoute(
   isAuthenticated: boolean,
   enrollmentStatus: EnrollmentStatus | null | undefined,
+  role?: CoreSchemas['Role'] | null,
 ): '/(auth)/login' | '/(auth)/onboarding' | '/(tabs)/today' {
   if (!isAuthenticated) {
     return '/(auth)/login';
+  }
+  if (role === 'clinician' || role === 'coach' || role === 'admin') {
+    return '/(tabs)/today';
   }
   if (isEnrollmentApproved(enrollmentStatus)) {
     return '/(tabs)/today';
