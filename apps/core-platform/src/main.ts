@@ -46,6 +46,7 @@ export async function createCoreApp(
     r.traceId = extractTraceId(r);
   });
 
+  app.enableShutdownHooks();
   app.enableCors({ origin: true, credentials: true });
   app.useGlobalFilters(new ErrorEnvelopeFilter());
   app.useGlobalInterceptors(new IdempotencyInterceptor(app.get(IdempotencyService)));
