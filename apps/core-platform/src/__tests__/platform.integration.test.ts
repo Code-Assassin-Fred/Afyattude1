@@ -148,7 +148,7 @@ describe('PGlite core integration', () => {
     });
   });
 
-  it('derives onboarding step completion from persisted records and gates final submission', async () => {
+  it('completes onboarding without requiring a health markers scorecard', async () => {
     const audit = new AuditService();
     const outbox = new OutboxService();
     const identity = new IdentityService(db, new CryptoAuthService(), audit, new MailerService());
@@ -219,12 +219,6 @@ describe('PGlite core integration', () => {
       profile_completed: true,
       plan_completed: false,
     });
-    await onboarding.recordScorecard(actor, {
-      assessment_type: 'baseline',
-      input_unit: 'mmol_l',
-      weight_kg: 78,
-      waist_cm: 92,
-    });
     await onboarding.submitBaseline(actor, {
       ...baseline,
       selected_track_code: 'moderate',
@@ -233,7 +227,7 @@ describe('PGlite core integration', () => {
     await expect(onboarding.getProgress(actor)).resolves.toMatchObject({
       account_completed: true,
       profile_completed: true,
-      scorecard_completed: true,
+      scorecard_completed: false,
       plan_completed: true,
       letter_completed: false,
       enrollment_status: 'onboarding_incomplete',
@@ -268,7 +262,7 @@ describe('PGlite core integration', () => {
     await expect(onboarding.completeOnboarding(actor)).resolves.toMatchObject({
       account_completed: true,
       profile_completed: true,
-      scorecard_completed: true,
+      scorecard_completed: false,
       plan_completed: true,
       letter_completed: true,
       enrollment_status: 'approved_active',

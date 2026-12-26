@@ -1,58 +1,27 @@
-import {
-  computeBmi,
-  computeHomaIrFromMmol,
-  computeWhtr,
-  evaluate7MarkerScorecard,
-  hdlMgDlToMmol,
-  triglyceridesMgDlToMmol,
-  type BiologicalSex,
-  type ScorecardMarker,
-} from '@afyattude/clinical-math';
-import type { MealTrackCode, RiskBand } from '@afyattude/shared-types';
+import type { BiologicalSex } from '@afyattude/clinical-math';
+import type { MealTrackCode } from '@afyattude/shared-types';
 import { CURRENT_KENYA_DPA_POLICY_VERSION } from '@afyattude/shared-types';
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import {
   ActionButton,
-  Badge,
   Card,
   ScreenContainer,
   SectionTitle,
   StatusBanner,
   TextField,
-  UnitToggle,
-  type ToneVariant,
 } from '../../components/ThemeComponents';
 import { useAuthSession } from '../../services/app-providers';
 import { mobileApiClient } from '../../services/mobile-api';
-import { convertDisplayGlucoseToMmol, getGlucoseUnitLabel } from '../../utils/glucose';
-
-const MARKER_LABELS: Record<ScorecardMarker, string> = {
-  waist_circumference: 'Waist Circumference',
-  blood_pressure: 'Blood Pressure',
-  fasting_blood_sugar: 'Fasting Blood Sugar',
-  hba1c: 'HbA1c (%)',
-  fasting_insulin: 'Fasting Insulin (uIU/mL)',
-  triglycerides: 'Triglycerides',
-  hdl: 'HDL Cholesterol',
-};
 
 const WIZARD_STEPS = [
   { key: 'account', title: 'Account & consent' },
   { key: 'baseline', title: 'About you' },
-  { key: 'scorecard', title: 'Health markers' },
   { key: 'plan', title: 'Your plan' },
   { key: 'letter', title: 'Future-self note' },
 ] as const;
-
-function riskBandTone(band: RiskBand | null): ToneVariant {
-  if (band === 'highest') return 'danger';
-  if (band === 'moderate') return 'warning';
-  if (band === 'low') return 'success';
-  return 'muted';
-}
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -63,22 +32,19 @@ export default function OnboardingScreen() {
     profile,
     user,
     glucoseUnit,
-    setGlucoseUnit,
     refreshSession,
     applyEnrollmentStatus,
     logout,
   } = useAuthSession();
 
-  const [step, setStep] = useState<'account' | 'baseline' | 'scorecard' | 'plan' | 'letter'>(
-    'account',
-  );
+  const [step, setStep] = useState<'account' | 'baseline' | 'plan' | 'letter'>('account');
 
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
   const [aiDraftConsent, setAiDraftConsent] = useState(false);
   const [termsConsent, setTermsConsent] = useState(false);
-  // Step 1: Baseline & Track
+  // Baseline and meal plan
   const [age, setAge] = useState('');
   const [biologicalSex, setBiologicalSex] = useState<BiologicalSex | null>(null);
   const [heightCm, setHeightCm] = useState('');
@@ -90,16 +56,7 @@ export default function OnboardingScreen() {
   const [selectedTrack, setSelectedTrack] = useState<MealTrackCode | null>(null);
   const [smartGoals, setSmartGoals] = useState('');
 
-  // Step 2: 7-Marker Scorecard
-  const [systolicBp, setSystolicBp] = useState('');
-  const [diastolicBp, setDiastolicBp] = useState('');
-  const [fastingGlucoseInput, setFastingGlucoseInput] = useState('');
-  const [hba1c, setHba1c] = useState('');
-  const [fastingInsulin, setFastingInsulin] = useState('');
-  const [triglyceridesInput, setTriglyceridesInput] = useState('');
-  const [hdlInput, setHdlInput] = useState('');
-
-  // Step 3: Day-90 Future Self Letter
+  // Day-90 future-self letter
   const [letterText, setLetterText] = useState('');
 
   const [loading, setLoading] = useState(false);
@@ -152,7 +109,6 @@ export default function OnboardingScreen() {
         } else if (
           progress.account_completed &&
           progress.profile_completed &&
-          progress.scorecard_completed &&
           progress.plan_completed &&
           progress.letter_completed &&
           progress.enrollment_status !== 'paused'
@@ -169,8 +125,6 @@ export default function OnboardingScreen() {
           setStep('baseline');
         } else if (!progress.profile_completed) {
           setStep('baseline');
-        } else if (!progress.scorecard_completed) {
-          setStep('scorecard');
         } else if (!progress.plan_completed) {
           setStep('plan');
         } else {
@@ -229,78 +183,6 @@ export default function OnboardingScreen() {
       setLoading(false);
     }
   };
-
-  const liveScorecard = useMemo(() => {
-    try {
-      const w = Number(weightKg);
-      const h = Number(heightCm);
-      const waist = Number(waistCm);
-      const fbgRaw = Number(fastingGlucoseInput);
-      const tgRaw = Number(triglyceridesInput);
-      const hdlRaw = Number(hdlInput);
-      const ins = Number(fastingInsulin);
-      const a1c = Number(hba1c);
-      const sbp = Number(systolicBp);
-      const dbp = Number(diastolicBp);
-
-      if (!biologicalSex) return null;
-
-      const fbgMmol =
-        Number.isFinite(fbgRaw) && fbgRaw > 0
-          ? convertDisplayGlucoseToMmol(fbgRaw, glucoseUnit)
-          : null;
-      const tgMmol =
-        Number.isFinite(tgRaw) && tgRaw > 0
-          ? glucoseUnit === 'mg_dl'
-            ? triglyceridesMgDlToMmol(tgRaw)
-            : tgRaw
-          : null;
-      const hdlMmol =
-        Number.isFinite(hdlRaw) && hdlRaw > 0
-          ? glucoseUnit === 'mg_dl'
-            ? hdlMgDlToMmol(hdlRaw)
-            : hdlRaw
-          : null;
-
-      const evaluation = evaluate7MarkerScorecard(
-        {
-          waistCm: Number.isFinite(waist) && waist > 0 ? waist : null,
-          systolicBp: Number.isFinite(sbp) && sbp > 0 ? sbp : null,
-          diastolicBp: Number.isFinite(dbp) && dbp > 0 ? dbp : null,
-          fastingGlucoseMmol: fbgMmol,
-          hba1cPercent: Number.isFinite(a1c) && a1c > 0 ? a1c : null,
-          fastingInsulinUiuMl: Number.isFinite(ins) && ins >= 0 ? ins : null,
-          triglyceridesMmol: tgMmol,
-          hdlMmol,
-        },
-        biologicalSex,
-      );
-
-      const bmi = w > 0 && h > 0 ? computeBmi(w, h) : null;
-      const whtr = waist > 0 && h > 0 ? computeWhtr(waist, h) : null;
-      const homaIr =
-        fbgMmol !== null && Number.isFinite(ins) && ins >= 0
-          ? computeHomaIrFromMmol(fbgMmol, ins)
-          : null;
-
-      return { evaluation, bmi, whtr, homaIr };
-    } catch {
-      return null;
-    }
-  }, [
-    weightKg,
-    heightCm,
-    waistCm,
-    fastingGlucoseInput,
-    triglyceridesInput,
-    hdlInput,
-    fastingInsulin,
-    hba1c,
-    systolicBp,
-    diastolicBp,
-    glucoseUnit,
-    biologicalSex,
-  ]);
 
   const handleSaveBaselineAndPlan = async () => {
     setErrorMsg(null);
@@ -361,31 +243,6 @@ export default function OnboardingScreen() {
     }
   };
 
-  const handleSubmitScorecard = async () => {
-    setErrorMsg(null);
-    setLoading(true);
-    try {
-      await mobileApiClient.onboarding.recordScorecard({
-        assessment_type: 'baseline',
-        input_unit: glucoseUnit,
-        weight_kg: Number(weightKg) || undefined,
-        waist_cm: Number(waistCm) || undefined,
-        systolic_bp: Number(systolicBp) || undefined,
-        diastolic_bp: Number(diastolicBp) || undefined,
-        fasting_glucose: Number(fastingGlucoseInput) || undefined,
-        hba1c_percent: Number(hba1c) || undefined,
-        fasting_insulin_uiu_ml: Number(fastingInsulin) || undefined,
-        triglycerides: Number(triglyceridesInput) || undefined,
-        hdl: Number(hdlInput) || undefined,
-      });
-      setStep('plan');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to record 7-marker scorecard.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleLockLetter = async () => {
     setErrorMsg(null);
     if (!letterText.trim()) {
@@ -441,7 +298,7 @@ export default function OnboardingScreen() {
       });
       applyEnrollmentStatus(updated.enrollment_status, updated);
       setProfileCompleted(true);
-      setStep('scorecard');
+      setStep('plan');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save your baseline.');
     } finally {
@@ -684,97 +541,6 @@ export default function OnboardingScreen() {
         </Card>
       ) : null}
 
-      {step === 'scorecard' ? (
-        <Card>
-          <SectionTitle
-            title="Your health markers"
-            subtitle="Add any recent results you have. Leave a field blank if you do not know it."
-          />
-          <UnitToggle unit={glucoseUnit} onChange={setGlucoseUnit} />
-
-          <TextField
-            label="Systolic BP (mmHg)"
-            value={systolicBp}
-            onChangeText={setSystolicBp}
-            keyboardType="numeric"
-          />
-          <TextField
-            label="Diastolic BP (mmHg)"
-            value={diastolicBp}
-            onChangeText={setDiastolicBp}
-            keyboardType="numeric"
-          />
-          <TextField
-            label={`Fasting Glucose (${getGlucoseUnitLabel(glucoseUnit)})`}
-            value={fastingGlucoseInput}
-            onChangeText={setFastingGlucoseInput}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label="HbA1c (%)"
-            value={hba1c}
-            onChangeText={setHba1c}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label="Fasting insulin (uIU/mL)"
-            value={fastingInsulin}
-            onChangeText={setFastingInsulin}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label={`Triglycerides (${getGlucoseUnitLabel(glucoseUnit)})`}
-            value={triglyceridesInput}
-            onChangeText={setTriglyceridesInput}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label={`HDL Cholesterol (${getGlucoseUnitLabel(glucoseUnit)})`}
-            value={hdlInput}
-            onChangeText={setHdlInput}
-            keyboardType="decimal-pad"
-          />
-
-          {liveScorecard ? (
-            <View style={styles.previewBox}>
-              <Text style={styles.previewHeading}>Deterministic Clinical Preview</Text>
-              <Text style={styles.previewMetric}>
-                BMI: {liveScorecard.bmi ?? '—'} kg/m² • WHtR: {liveScorecard.whtr ?? '—'} (Target
-                &lt; 0.50) • HOMA-IR: {liveScorecard.homaIr ?? '—'}
-              </Text>
-              <Badge
-                label={`Overall Risk: ${liveScorecard.evaluation.summary.overallRisk.toUpperCase()}`}
-                tone={riskBandTone(liveScorecard.evaluation.summary.overallRisk)}
-              />
-              {(Object.keys(MARKER_LABELS) as ScorecardMarker[]).map((marker) => (
-                <View key={marker} style={styles.markerRow}>
-                  <Text style={styles.markerName}>{MARKER_LABELS[marker]}</Text>
-                  <Badge
-                    label={(liveScorecard.evaluation.markers[marker] ?? 'unassessed').toUpperCase()}
-                    tone={riskBandTone(liveScorecard.evaluation.markers[marker])}
-                  />
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          <View style={styles.navigationRow}>
-            <ActionButton
-              actionId="onboarding.submit_baseline"
-              label="Back"
-              onPress={() => setStep('baseline')}
-              variant="secondary"
-            />
-            <ActionButton
-              actionId="scorecard.record_baseline"
-              label="Continue"
-              onPress={handleSubmitScorecard}
-              loading={loading}
-            />
-          </View>
-        </Card>
-      ) : null}
-
       {step === 'plan' ? (
         <Card>
           <SectionTitle
@@ -813,9 +579,9 @@ export default function OnboardingScreen() {
             multiline
           />
           <ActionButton
-            actionId="scorecard.record_baseline"
+            actionId="onboarding.submit_baseline"
             label="Back"
-            onPress={() => setStep('scorecard')}
+            onPress={() => setStep('baseline')}
             variant="secondary"
           />
           <ActionButton
@@ -1006,31 +772,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: afyattudeColors.inkSecondary,
     lineHeight: 15,
-  },
-  previewBox: {
-    backgroundColor: afyattudeColors.surfaceSubtle,
-    borderColor: afyattudeColors.borderStrong,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  previewHeading: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: afyattudeColors.inkPrimary,
-  },
-  previewMetric: {
-    fontSize: 13,
-    color: afyattudeColors.inkSecondary,
-  },
-  markerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  markerName: {
-    fontSize: 13,
-    color: afyattudeColors.inkPrimary,
   },
 });

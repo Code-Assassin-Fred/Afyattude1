@@ -222,7 +222,6 @@ export class OnboardingService {
             progress.enrollment_status === 'changes_requested' &&
             progress.account_completed &&
             progress.profile_completed &&
-            progress.scorecard_completed &&
             progress.plan_completed &&
             progress.letter_completed
           ) {
@@ -299,7 +298,6 @@ export class OnboardingService {
         if (
           !progress.account_completed ||
           !progress.profile_completed ||
-          !progress.scorecard_completed ||
           !progress.plan_completed ||
           !progress.letter_completed
         ) {
@@ -539,11 +537,10 @@ export class OnboardingService {
         if (
           !progress.account_completed ||
           !progress.profile_completed ||
-          !progress.scorecard_completed ||
           !progress.plan_completed
         ) {
           throw validationFailed(
-            'Complete account consent, your baseline, health markers, and plan before submitting onboarding.',
+            'Complete account consent, your baseline, and plan before submitting onboarding.',
             actor.traceId,
           );
         }

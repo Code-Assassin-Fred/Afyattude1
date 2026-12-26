@@ -19,7 +19,6 @@ import {
   type GlucoseUnit,
   type MealTrackCode,
 } from '@afyattude/shared-types';
-import { ScorecardFormValues, ScorecardWidget } from '@/components/ScorecardWidget';
 import {
   bffAuth,
   extractErrorMessage,
@@ -55,19 +54,17 @@ const TRACK_DETAILS: Array<{
   },
 ];
 
-function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 | 1 | 2 | 3 | 4 {
+function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 | 1 | 2 | 3 {
   if (!progress.account_completed) return 0;
   if (progress.enrollment_status === 'changes_requested' || !progress.profile_completed) return 1;
-  if (!progress.scorecard_completed) return 2;
-  if (!progress.plan_completed) return 3;
-  return 4;
+  if (!progress.plan_completed) return 2;
+  return 3;
 }
 
 function hasCompletedOnboarding(progress: CoreSchemas['OnboardingProgress']): boolean {
   return (
     progress.account_completed &&
     progress.profile_completed &&
-    progress.scorecard_completed &&
     progress.plan_completed &&
     progress.letter_completed
   );
@@ -75,7 +72,7 @@ function hasCompletedOnboarding(progress: CoreSchemas['OnboardingProgress']): bo
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
+  const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
   const [me, setMe] = useState<CoreSchemas['UserMeResponse'] | null>(null);
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus>('onboarding_incomplete');
   const [unit, setUnit] = useState<GlucoseUnit>('mmol_l');
@@ -85,7 +82,7 @@ export default function OnboardingPage() {
   const [aiDraftConsent, setAiDraftConsent] = useState(false);
   const [tosConsent, setTosConsent] = useState(false);
 
-  // Step 1: Baseline Profile
+  // Baseline profile
   const [age, setAge] = useState('');
   const [sex, setSex] = useState<BiologicalSex | null>(null);
   const [heightCm, setHeightCm] = useState('');
@@ -95,23 +92,11 @@ export default function OnboardingPage() {
   const [medicationsRaw, setMedicationsRaw] = useState('');
   const [supportSystem, setSupportSystem] = useState('');
 
-  // Step 2: 7-Marker Scorecard
-  const [scorecardValues, setScorecardValues] = useState<ScorecardFormValues>({
-    waistCm: '',
-    systolicBp: '',
-    diastolicBp: '',
-    fastingGlucoseMmol: '',
-    hba1cPercent: '',
-    fastingInsulinUiuMl: '',
-    triglyceridesMmol: '',
-    hdlMmol: '',
-  });
-
-  // Step 3: Track & SMART Goals
+  // Track & SMART goals
   const [trackCode, setTrackCode] = useState<MealTrackCode | null>(null);
   const [smartGoalsText, setSmartGoalsText] = useState('');
 
-  // Step 4: Day-90 Future Self Letter
+  // Day-90 future-self letter
   const [letterText, setLetterText] = useState('');
 
   const [saving, setSaving] = useState(false);
@@ -170,10 +155,6 @@ export default function OnboardingPage() {
               .join(', '),
           );
           setSupportSystem(profile.support_system ?? '');
-          setScorecardValues((prev) => ({
-            ...prev,
-            waistCm: String(profile.baseline_waist_cm),
-          }));
         }
         setTrackCode(savedProgress.plan_completed ? profile.selected_track_code : null);
         setSmartGoalsText(
@@ -338,33 +319,6 @@ export default function OnboardingPage() {
       setEnrollmentStatus(updatedMe.enrollment_status);
       setMe(updatedMe);
       setStatusMessage('Baseline profile & meal track saved.');
-      setStep(4);
-    } catch (err) {
-      setError(extractErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleRecordScorecard() {
-    setSaving(true);
-    setError(null);
-    setStatusMessage(null);
-    try {
-      await webApiClient.onboarding.recordScorecard({
-        assessment_type: 'baseline',
-        input_unit: 'mmol_l',
-        weight_kg: Number(weightKg) || undefined,
-        waist_cm: Number(scorecardValues.waistCm) || undefined,
-        systolic_bp: Number(scorecardValues.systolicBp) || undefined,
-        diastolic_bp: Number(scorecardValues.diastolicBp) || undefined,
-        fasting_glucose: Number(scorecardValues.fastingGlucoseMmol) || undefined,
-        hba1c_percent: Number(scorecardValues.hba1cPercent) || undefined,
-        fasting_insulin_uiu_ml: Number(scorecardValues.fastingInsulinUiuMl) || undefined,
-        triglycerides: Number(scorecardValues.triglyceridesMmol) || undefined,
-        hdl: Number(scorecardValues.hdlMmol) || undefined,
-      });
-      setStatusMessage('Baseline 7-marker scorecard recorded cleanly.');
       setStep(3);
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -460,20 +414,20 @@ export default function OnboardingPage() {
         <section className="rounded-2xl border border-[#DFD6C7] bg-white p-4 sm:p-5" aria-label="Onboarding progress">
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-bold uppercase tracking-wide text-[#144D36]">
-              Step {step + 1} of 5
+              Step {step + 1} of 4
             </span>
             <span className="text-sm font-semibold text-[#17211C]">
-              {['Account & consent', 'About you', 'Health markers', 'Your plan', 'Future-self note'][step]}
+              {['Account & consent', 'About you', 'Your plan', 'Future-self note'][step]}
             </span>
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#ECE8DF]">
             <div
               className="h-full rounded-full bg-[#144D36] transition-all"
-              style={{ width: `${((step + 1) / 5) * 100}%` }}
+              style={{ width: `${((step + 1) / 4) * 100}%` }}
             />
           </div>
           <div className="mt-3 flex justify-between" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((item) => (
+            {[0, 1, 2, 3].map((item) => (
               <span
                 key={item}
                 className={`h-2 w-2 rounded-full ${item <= step ? 'bg-[#144D36]' : 'bg-[#D5CEC0]'}`}
@@ -626,10 +580,7 @@ export default function OnboardingPage() {
                   type="number"
                   step="0.1"
                   value={waistCm}
-                  onChange={(e) => {
-                    setWaistCm(e.target.value);
-                    setScorecardValues((prev) => ({ ...prev, waistCm: e.target.value }));
-                  }}
+                  onChange={(e) => setWaistCm(e.target.value)}
                   className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-3 py-2 text-sm"
                 />
               </label>
@@ -690,29 +641,6 @@ export default function OnboardingPage() {
         ) : null}
 
         {step === 2 ? (
-          <div className="space-y-4">
-            <ScorecardWidget
-              biologicalSex={sex ?? 'female'}
-              heightCm={Number(heightCm)}
-              weightKg={Number(weightKg)}
-              unit={unit}
-              onToggleUnit={setUnit}
-              values={scorecardValues}
-              onChangeValues={setScorecardValues}
-              onSubmitScorecard={handleRecordScorecard}
-              submitting={saving}
-            />
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="px-4 py-2.5 rounded-xl bg-[#FFFFFF] border border-[#DFD6C7] text-sm font-semibold"
-            >
-              &larr; Back
-            </button>
-          </div>
-        ) : null}
-
-        {step === 3 ? (
           <section className="rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-5 space-y-5 sm:p-7">
             <div className="flex items-center gap-2">
               <Target className="h-5 w-5 text-[#9A4A1E]" />
@@ -762,7 +690,7 @@ export default function OnboardingPage() {
             <div className="flex justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(1)}
                 className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] text-sm font-semibold"
               >
                 &larr; Back
@@ -780,7 +708,7 @@ export default function OnboardingPage() {
           </section>
         ) : null}
 
-        {step === 4 ? (
+        {step === 3 ? (
           <section className="rounded-2xl bg-[#FFFFFF] border border-[#DFD6C7] p-5 space-y-5 sm:p-7">
             <div className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-[#144D36]" />
@@ -806,7 +734,7 @@ export default function OnboardingPage() {
               <div className="flex justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => setStep(3)}
+                  onClick={() => setStep(2)}
                   className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#DFD6C7] text-sm font-semibold"
                 >
                   &larr; Back
