@@ -107,14 +107,11 @@ const TONE_MAP: Record<ToneVariant, { bg: string; border: string; fg: string }> 
 
 export function Badge({ label, tone = 'muted' }: { label: string; tone?: ToneVariant }) {
   const palette = TONE_MAP[tone];
+  const toneColor =
+    tone === 'muted' ? afyattudeColors.inkSecondary : palette.fg;
   return (
-    <View
-      style={[
-        styles.badge,
-        { backgroundColor: palette.bg, borderColor: palette.border },
-      ]}
-    >
-      <Text style={[styles.badgeText, { color: palette.fg }]}>{label}</Text>
+    <View style={styles.badge}>
+      <Text style={[styles.badgeText, { color: toneColor }]}>{label}</Text>
     </View>
   );
 }
@@ -378,7 +375,7 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
   },
   card: {
-    borderRadius: 16,
+    borderRadius: 3,
     borderWidth: 1,
     padding: 16,
     gap: 10,
@@ -405,17 +402,14 @@ const styles = StyleSheet.create({
   },
   badge: {
     alignSelf: 'flex-start',
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '600',
   },
   banner: {
-    borderRadius: 12,
+    borderRadius: 3,
     borderWidth: 1,
     padding: 12,
     gap: 4,
@@ -430,7 +424,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   button: {
-    borderRadius: 12,
+    borderRadius: 3,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -450,10 +444,10 @@ const styles = StyleSheet.create({
     color: afyattudeColors.inkSecondary,
   },
   input: {
-    backgroundColor: afyattudeColors.surfaceSubtle,
+    backgroundColor: afyattudeColors.card,
     borderColor: afyattudeColors.borderStrong,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 3,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
@@ -470,7 +464,7 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.surfaceSubtle,
     borderColor: afyattudeColors.border,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 3,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
@@ -484,7 +478,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   unitPill: {
-    borderRadius: 8,
+    borderRadius: 3,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,

@@ -7,17 +7,17 @@
  */
 
 export const afyattudeColors = {
-  // Warm sand & cream solid surfaces
-  surface: '#FAF7F2',
-  surfaceSubtle: '#F3EDE3',
-  surfaceMuted: '#EAE2D6',
+  // Crisp rough-white & stone-white solid surfaces (no warm reddish/cream tint)
+  surface: '#F4F5F4',
+  surfaceSubtle: '#EAECEB',
+  surfaceMuted: '#DFE2E0',
 
   // Crisp solid card surfaces
   card: '#FFFFFF',
-  cardElevated: '#FCFBF8',
-  cardBorder: '#DFD6C7',
-  border: '#DFD6C7',
-  borderStrong: '#C6BAA6',
+  cardElevated: '#F9FAFA',
+  cardBorder: '#D2D6D4',
+  border: '#D2D6D4',
+  borderStrong: '#B5BBB8',
 
   // Brand Forest Green
   primary: '#144D36',
@@ -27,10 +27,10 @@ export const afyattudeColors = {
   primaryTextOnSoft: '#0E3928',
   onPrimary: '#FFFFFF',
 
-  // Warm Earthy Accent (Afyattude Terracotta / Ochre)
-  accent: '#9A4A1E',
-  accentHover: '#7D3A16',
-  accentSoft: '#F8EAE1',
+  // Solid Blue Accent (replaces reddish terracotta)
+  accent: '#18538A',
+  accentHover: '#123F69',
+  accentSoft: '#E4EFF9',
   onAccent: '#FFFFFF',
 
   // Solid Typography Ink
@@ -61,8 +61,8 @@ export const afyattudeColors = {
   onInfo: '#FFFFFF',
 
   muted: '#5E6B64',
-  mutedSurface: '#ECE8DF',
-  mutedBorder: '#D5CEC0',
+  mutedSurface: '#E6E8E7',
+  mutedBorder: '#C8CDCA',
   onMuted: '#FFFFFF',
 } as const;
 
@@ -106,11 +106,11 @@ export const afyattudeSpacing = {
 
 export const afyattudeRadius = {
   none: '0px',
-  sm: '6px',
-  md: '10px',
-  lg: '14px',
-  xl: '20px',
-  full: '9999px',
+  sm: '2px',
+  md: '3px',
+  lg: '4px',
+  xl: '4px',
+  full: '4px',
 } as const;
 
 export const afyattudeTailwindPreset = {

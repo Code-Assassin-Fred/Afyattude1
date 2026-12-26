@@ -16,8 +16,6 @@ const mealSlots: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack_1', 'snack
 export default function MealLogScreen() {
   const { store } = useOfflineSync();
   const { submit, isSubmitting, message, setMessage } = useActionMutation();
-  const [query, setQuery] = useState('');
-  const [foods, setFoods] = useState<Food[]>([]);
   const [selected, setSelected] = useState<Food | null>(null);
   const [grams, setGrams] = useState('100');
   const [mealTitle, setMealTitle] = useState('');
@@ -33,18 +31,6 @@ export default function MealLogScreen() {
   const [busy, setBusy] = useState(false);
   const cameraRef = useRef<CameraViewType>(null);
 
-  const search = async () => {
-    if (!query.trim()) return;
-    try {
-      const result = await mobileApiClient.nutrition.searchFoods({ q: query.trim(), limit: 15 });
-      setFoods(result.items);
-      await store.upsertFoods(result.items);
-    } catch {
-      setFoods(await store.searchFoods(query));
-      setMessage('Search is offline; showing foods cached on this device.');
-    }
-  };
-
   const lookup = useCallback(async (value: string) => {
     const code = value.trim();
     if (!code) return;
@@ -56,11 +42,10 @@ export default function MealLogScreen() {
       setSnapCandidates([]);
       setClarifyingPrompts([]);
       setSelected(food);
-      setFoods([food]);
       setMealTitle(food.name);
       setMessage(cached ? 'Found in your offline food cache.' : `Found ${food.name}.`);
     } catch {
-      setMessage('No matching food was found. You can search by name instead.');
+      setMessage('No matching food was found. Enter the meal manually below.');
     } finally {
       setBusy(false);
     }
@@ -178,10 +163,6 @@ export default function MealLogScreen() {
       setMessage('Enter a portion greater than zero grams for every food.');
       return;
     }
-    if (items.length === 0) {
-      setMessage('Select a catalogue food before saving a meal.');
-      return;
-    }
     return submit('meal_log.create_manual', {
       log_date: new Date().toISOString().slice(0, 10),
       meal_slot: slot,
@@ -194,18 +175,7 @@ export default function MealLogScreen() {
 
   return (
     <ScreenContainer>
-      <SectionTitle title="Log a meal" subtitle="Search the food catalogue, scan a barcode or review a meal photo." />
-
-      <Card>
-        <SectionTitle title="Search food" />
-        <TextField label="Food name" value={query} onChangeText={setQuery} placeholder="e.g. githeri, avocado, eggs" />
-        <ActionButton actionId="food.search" label="Search foods" onPress={search} variant="secondary" />
-        {foods.map((food) => (
-          <Text key={food.id} onPress={() => { setSelected(food); setMealTitle(food.name); setSnapCandidates([]); setPhotoObjectKey(''); setClarifyingPrompts([]); setClarificationSelections({}); }} style={[styles.food, selected?.id === food.id && styles.selected]}>
-            {food.name} · {food.kcal_per_100g} kcal / 100g
-          </Text>
-        ))}
-      </Card>
+      <SectionTitle title="Log a meal" subtitle="Enter a meal manually, scan a barcode, or take a meal photo." />
 
       <Card>
         <SectionTitle title="Barcode scanner" subtitle="Point your camera at a packaged-food barcode." />
@@ -294,12 +264,12 @@ export default function MealLogScreen() {
 }
 
 const styles = StyleSheet.create({
-  food: { padding: 10, borderWidth: 1, borderColor: '#D5DED8', borderRadius: 8, color: '#18372C' },
-  selected: { borderColor: '#144D36', backgroundColor: '#E8F0EA', color: '#144D36' },
-  camera: { height: 260, width: '100%', borderRadius: 16, overflow: 'hidden' },
+  food: { padding: 10, borderWidth: 1, borderColor: '#D2D6D4', borderRadius: 3, color: '#18372C' },
+  selected: { borderColor: '#144D36', backgroundColor: '#E3EFEA', color: '#144D36' },
+  camera: { height: 260, width: '100%', borderRadius: 3, overflow: 'hidden' },
   body: { color: '#3F5149', fontSize: 14 },
   candidates: { gap: 8, paddingTop: 8 },
   candidate: { gap: 6, paddingVertical: 6 },
   slotRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  slot: { color: '#18372C', borderWidth: 1, borderColor: '#B9C9BF', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 7 },
+  slot: { color: '#18372C', borderWidth: 1, borderColor: '#B5BBB8', borderRadius: 3, paddingHorizontal: 10, paddingVertical: 7 },
 });

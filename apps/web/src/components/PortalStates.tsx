@@ -71,7 +71,7 @@ export function TrendChart({
     return `${x},${y}`;
   }).join(' ');
   return (
-    <figure className="rounded-md border border-border bg-card p-3">
+    <figure className="rounded-[3px] border border-border bg-card p-3">
       <figcaption className="text-xs font-semibold text-ink-secondary">{label}</figcaption>
       <svg className="mt-2 h-16 w-full" viewBox="0 0 300 64" role="img" aria-label={`${label} trend`}>
         <line x1="4" y1="60" x2="296" y2="60" stroke="currentColor" className="text-border-strong" />

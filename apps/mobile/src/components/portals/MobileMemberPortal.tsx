@@ -66,12 +66,16 @@ export function MobileMemberPortal({ section }: { section: string }) {
   const [smartMeasure, setSmartMeasure] = useState('');
   const [smartGoalsList, setSmartGoalsList] = useState<Array<{ id: string; goal: string; measure: string }>>([]);
   const [prefill, setPrefill] = useState<CoreSchemas['WeeklyCheckinPrefill'] | null>(null);
-  const [themes, setThemes] = useState<CoreSchemas['WeeklyTheme'][]>([]);
   const [weight, setWeight] = useState('');
   const [waist, setWaist] = useState('');
   const [wins, setWins] = useState('');
   const [challenges, setChallenges] = useState('');
   const [adjustments, setAdjustments] = useState('');
+
+  // Weekly meal schedule
+  const [scheduleDay, setScheduleDay] = useState('1');
+  const [scheduleSlot, setScheduleSlot] = useState<'breakfast' | 'lunch' | 'dinner'>('breakfast');
+  const [scheduleTitle, setScheduleTitle] = useState('');
 
   // Progress & calculators
   const [charts, setCharts] = useState<CoreSchemas['ProgressChartsResponse'] | null>(null);
@@ -91,13 +95,12 @@ export function MobileMemberPortal({ section }: { section: string }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [fasting, meals, triage, released, chartData, themeData, weeklyPrefill] = await Promise.all([
+      const [fasting, meals, triage, released, chartData, weeklyPrefill] = await Promise.all([
         mobileApiClient.journal.getActiveFasting(),
         mobileApiClient.weeklyPlans.getToday({ date: todayIso() }),
         mobileApiClient.triage.listMy(),
         mobileApiClient.reports.listMyReleased(),
         mobileApiClient.journal.getProgressCharts({ days: 30 }),
-        mobileApiClient.journal.listWeeklyThemes(),
         mobileApiClient.journal.prefillWeeklyCheckin({ week_number: 1 }),
       ]);
       setActiveFast(fasting.session);
@@ -107,7 +110,6 @@ export function MobileMemberPortal({ section }: { section: string }) {
       setTriageItems(triage.items);
       setReports(released.items.filter((r) => r.review_status === 'approved_released'));
       setCharts(chartData);
-      setThemes(themeData.themes);
       setPrefill(weeklyPrefill);
     } catch {
       const cached = await store.getWeeklyScheduleToday(todayIso());
@@ -175,15 +177,50 @@ export function MobileMemberPortal({ section }: { section: string }) {
     return (
       <View style={styles.flex}>
         <Card>
-          <SectionTitle title="Meal track & saved recipes" subtitle={`Active track: ${profile?.selected_track_code ?? 'moderate'}`} />
+          <SectionTitle title="Weekly meal plan & saved recipes" subtitle="Set a weekly meal schedule or log meals below." />
+          <TextField label="Day of week (1=Mon .. 7=Sun)" value={scheduleDay} onChangeText={setScheduleDay} keyboardType="numeric" />
+          <View style={styles.row}>
+            {(['breakfast', 'lunch', 'dinner'] as const).map((slotOption) => (
+              <ActionButton
+                key={slotOption}
+                actionId="weekly_plan.upsert"
+                label={slotOption}
+                variant={scheduleSlot === slotOption ? 'primary' : 'secondary'}
+                onPress={() => setScheduleSlot(slotOption)}
+              />
+            ))}
+          </View>
+          <TextField label="Planned meal title" value={scheduleTitle} onChangeText={setScheduleTitle} placeholder="e.g. Grilled tilapia & greens" />
+          <ActionButton
+            actionId="weekly_plan.upsert"
+            label="Add to weekly plan"
+            loading={isSubmitting}
+            onPress={async () => {
+              if (!scheduleTitle.trim()) return;
+              const ok = await submit(
+                'weekly_plan.upsert',
+                {
+                  slots: [
+                    {
+                      day_of_week: Math.min(7, Math.max(1, Number(scheduleDay) || 1)),
+                      meal_slot: scheduleSlot,
+                      planned_title: scheduleTitle.trim(),
+                    },
+                  ],
+                },
+                refresh,
+              );
+              if (ok) setScheduleTitle('');
+            }}
+          />
           {savedRecipes.length ? (
             savedRecipes.slice(0, 5).map((r, idx) => (
               <Text key={r.id ?? String(idx)} style={styles.body}>
-                • {r.name} ({r.total_net_carbs_g ?? '—'}g net carbs)
+                - {r.name} ({r.total_net_carbs_g ?? '—'}g net carbs)
               </Text>
             ))
           ) : (
-            <Text style={styles.body}>No saved recipes yet. Log or search foods below.</Text>
+            <Text style={styles.body}>No saved recipes yet. Log a meal below by barcode, photo, or manual entry.</Text>
           )}
         </Card>
         <MealLogScreen />
@@ -244,8 +281,9 @@ export function MobileMemberPortal({ section }: { section: string }) {
 
           <Card>
             <SectionTitle title="Risk status" subtitle="Clinician-reviewed metabolic risk band." />
-            <Badge label={`Track: ${profile?.selected_track_code ?? 'moderate'}`} tone="primary" />
-            <Text style={styles.body}>Enrollment: {profile?.enrollment_status?.replace(/_/g, ' ') ?? 'approved active'}</Text>
+            <Text style={styles.body}>
+              Status: {profile?.enrollment_status?.replace(/_/g, ' ') ?? 'approved active'}
+            </Text>
           </Card>
         </>
       ) : null}
@@ -306,7 +344,6 @@ export function MobileMemberPortal({ section }: { section: string }) {
 
           <Card>
             <SectionTitle title={`Week ${prefill?.week_number ?? 1} check-in`} />
-            {themes[0] ? <Text style={styles.body}>Theme: {themes[0].title}</Text> : null}
             <TextField label="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" />
             <TextField label="Waist (cm)" value={waist} onChangeText={setWaist} keyboardType="decimal-pad" />
             <TextField label="Wins" value={wins} onChangeText={setWins} multiline />
@@ -349,7 +386,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
             </View>
           </Card>
           <Card>
-            <SectionTitle title="Progress charts & risk scorecard" />
+            <SectionTitle title="Progress charts" />
             <Text style={styles.body}>Recorded series points: {charts?.series.length ?? 0}</Text>
             {charts?.series.slice(-5).map((pt, i) => (
               <Text key={String(i)} style={styles.body}>
@@ -452,7 +489,6 @@ export function MobileMemberPortal({ section }: { section: string }) {
             <Text style={styles.body}>Name: {user?.full_name ?? 'Member'}</Text>
             <Text style={styles.body}>Email: {user?.email ?? '—'}</Text>
             <Text style={styles.body}>Glucose unit: {glucoseUnit === 'mg_dl' ? 'mg/dL' : 'mmol/L'}</Text>
-            <Text style={styles.body}>Meal track: {profile?.selected_track_code ?? 'moderate'}</Text>
           </Card>
           <Card>
             <SectionTitle title="Password, data export & account deletion" />

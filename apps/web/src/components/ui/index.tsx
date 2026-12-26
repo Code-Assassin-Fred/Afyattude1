@@ -9,7 +9,6 @@
  */
 
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react';
 
 type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
 
@@ -64,7 +63,7 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cx(
-        'inline-flex items-center justify-center rounded-md font-semibold transition-colors',
+        'inline-flex items-center justify-center rounded-[3px] font-semibold transition-colors',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         'disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted disabled:border-border',
         BUTTON_VARIANTS[variant],
@@ -73,7 +72,7 @@ export function Button({
       )}
       {...rest}
     >
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icon}
+      {loading ? <span aria-hidden>...</span> : null}
       {children}
     </button>
   );
@@ -100,7 +99,7 @@ export function Card({
   ...rest
 }: CardProps) {
   return (
-    <Tag className={cx('rounded-lg bg-card border border-border', className)} {...rest}>
+    <Tag className={cx('rounded-[3px] bg-card border border-border', className)} {...rest}>
       {title || actions ? (
         <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
@@ -118,13 +117,13 @@ export function Card({
 /* ------------------------------------------------------------------- Badge */
 
 const BADGE_TONES: Record<Tone, string> = {
-  neutral: 'bg-muted-surface text-ink-secondary border-muted-border',
-  primary: 'bg-primary-soft text-[#0E3928] border-success-border',
-  success: 'bg-success-surface text-success border-success-border',
-  warning: 'bg-warning-surface text-warning border-warning-border',
-  danger: 'bg-danger-surface text-danger border-danger-border',
-  info: 'bg-info-surface text-info border-info-border',
-  accent: 'bg-accent-soft text-accent border-[#E8C4AE]',
+  neutral: 'text-ink-secondary',
+  primary: 'text-primary',
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-danger',
+  info: 'text-info',
+  accent: 'text-accent',
 };
 
 export function Badge({
@@ -139,7 +138,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+        'inline-flex items-center gap-1 text-xs font-semibold',
         BADGE_TONES[tone],
         className,
       )}
@@ -158,13 +157,6 @@ export function riskTone(band: string | null | undefined): Tone {
 }
 
 /* ------------------------------------------------------------------- Alert */
-
-const ALERT_ICON: Record<'info' | 'success' | 'warning' | 'danger', React.ReactNode> = {
-  info: <Info className="h-5 w-5 shrink-0" aria-hidden />,
-  success: <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />,
-  warning: <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden />,
-  danger: <XCircle className="h-5 w-5 shrink-0" aria-hidden />,
-};
 
 const ALERT_TONES = {
   info: 'bg-info-surface text-[#103A61] border-info-border',
@@ -189,9 +181,8 @@ export function Alert({
   return (
     <div
       role={role ?? (tone === 'danger' ? 'alert' : 'status')}
-      className={cx('flex gap-3 rounded-md border px-4 py-3 text-sm', ALERT_TONES[tone], className)}
+      className={cx('rounded-[3px] border px-4 py-3 text-sm', ALERT_TONES[tone], className)}
     >
-      {ALERT_ICON[tone]}
       <div className="min-w-0 space-y-0.5">
         {title ? <p className="font-semibold">{title}</p> : null}
         {children ? <div className="leading-relaxed">{children}</div> : null}
@@ -203,7 +194,7 @@ export function Alert({
 /* ------------------------------------------------------------ Form fields */
 
 const CONTROL =
-  'block w-full rounded-md border border-border-strong bg-card px-3 text-sm text-ink-primary placeholder:text-ink-muted ' +
+  'block w-full rounded-[3px] border border-border-strong bg-card px-3 text-sm text-ink-primary placeholder:text-ink-muted ' +
   'focus:border-primary focus:outline focus:outline-2 focus:outline-offset-0 focus:outline-primary ' +
   'disabled:bg-surface-subtle disabled:text-ink-muted';
 
@@ -262,7 +253,6 @@ export function StatTile({
   value,
   unit,
   hint,
-  tone = 'neutral',
 }: {
   label: string;
   value: React.ReactNode;
@@ -270,17 +260,8 @@ export function StatTile({
   hint?: React.ReactNode;
   tone?: Tone;
 }) {
-  const accent: Record<Tone, string> = {
-    neutral: 'border-l-border-strong',
-    primary: 'border-l-primary',
-    success: 'border-l-success',
-    warning: 'border-l-warning',
-    danger: 'border-l-danger',
-    info: 'border-l-info',
-    accent: 'border-l-accent',
-  };
   return (
-    <div className={cx('rounded-lg border border-border border-l-4 bg-card px-4 py-3', accent[tone])}>
+    <div className="rounded-[3px] border border-border bg-card px-4 py-3">
       <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</p>
       <p className="mt-1 flex items-baseline gap-1 text-2xl font-semibold tabular-nums text-ink-primary">
         {value}
@@ -296,7 +277,6 @@ export function StatTile({
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
     <div role="status" className="flex items-center gap-2 py-6 text-sm text-ink-secondary">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
       <span>{label}…</span>
     </div>
   );
@@ -312,7 +292,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-dashed border-border-strong bg-surface px-6 py-10 text-center">
+    <div className="rounded-[3px] border border-dashed border-border-strong bg-surface px-6 py-10 text-center">
       <p className="text-sm font-semibold text-ink-primary">{title}</p>
       {description ? <p className="mx-auto mt-1 max-w-md text-sm text-ink-secondary">{description}</p> : null}
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
@@ -354,7 +334,7 @@ export function Tabs<T extends string>({
           >
             {t.label}
             {t.badge !== undefined && t.badge !== 0 ? (
-              <span className="rounded-full bg-accent px-1.5 py-0.5 text-xs font-semibold leading-none text-accent-foreground">
+              <span className="rounded-[3px] bg-accent px-1.5 py-0.5 text-xs font-semibold leading-none text-accent-foreground">
                 {t.badge}
               </span>
             ) : null}
@@ -377,7 +357,7 @@ export function DataTable({
   caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div className="overflow-x-auto rounded-[3px] border border-border bg-card">
       <table className="min-w-full divide-y divide-border text-sm">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         <thead className="bg-surface-subtle">

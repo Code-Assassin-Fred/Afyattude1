@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   runPortalAction: vi.fn(),
 }));
 
+vi.mock('next/font/google', () => ({
+  Exo_2: () => ({ className: 'font-logo' }),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: mocks.replace, refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => window.location.pathname,
@@ -137,16 +140,20 @@ describe('member workspace', () => {
     expect(navigation).not.toHaveTextContent('Admin console');
     expect(screen.getByRole('link', { name: 'Meals' })).toHaveAttribute('href', '/member#meals');
     openMemberSection('meals');
-    expect(await screen.findByText('Typed meal logging & food search')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Search' })).toHaveAttribute('data-action', 'food.search');
+    expect(await screen.findByText('Barcode scan or lookup')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Look up barcode' })).toHaveAttribute('data-action', 'food.lookup_barcode');
     expect(screen.getByRole('button', { name: 'Log meal' })).toHaveAttribute('data-action', 'meal_log.create_manual');
+    expect(screen.getByRole('button', { name: 'Add to weekly plan' })).toHaveAttribute('data-action', 'weekly_plan.upsert');
     openMemberSection('goals');
-    expect(await screen.findByText('12-week learning themes')).toBeInTheDocument();
+    expect(await screen.findByText('Weekly check-in')).toBeInTheDocument();
+    expect(screen.queryByText('12-week learning themes')).not.toBeInTheDocument();
     openMemberSection('progress');
     expect(await screen.findByText(/Progress charts/)).toBeInTheDocument();
     expect(screen.getByText('Clinical calculators')).toBeInTheDocument();
+    expect(screen.queryByText('Risk scorecard')).not.toBeInTheDocument();
     openMemberSection('reports');
     expect(await screen.findByText('Approved weekly & monthly reports')).toBeInTheDocument();
+    expect(screen.queryByText('Letter to your future self')).not.toBeInTheDocument();
     openMemberSection('settings');
     expect(await screen.findByRole('button', { name: 'Request data export' })).toHaveAttribute('data-action', 'privacy.export_my_data');
   });
@@ -157,17 +164,19 @@ describe('member workspace', () => {
     mocks.readPortalData.mockImplementation((path: string) => path.includes('fasting/active') ? new Promise((resolve) => { settle = resolve; }) : Promise.resolve({ items: [] }));
     render(<MemberWorkspace />);
     expect(await screen.findByText('Loading fasting status…')).toBeInTheDocument();
-    settle?.({ active: false });
+    await act(async () => {
+      settle?.({ active: false });
+    });
     expect(await screen.findByText(/No active fast/)).toBeInTheDocument();
     openMemberSection('meals');
-    expect(await screen.findByText('Typed meal logging & food search')).toBeInTheDocument();
+    expect(await screen.findByText('Barcode scan or lookup')).toBeInTheDocument();
     expect(mocks.readPortalData).not.toHaveBeenCalledWith('/v1/nutrition/saved-meals?scope=all');
     mocks.readPortalData.mockImplementation(async (path: string) => {
-      if (path.includes('weekly-themes')) throw new Error('offline');
+      if (path.includes('weekly-checkins/prefill')) throw new Error('offline');
       return { items: [] };
     });
     openMemberSection('goals');
-    expect(await screen.findByText('Could not load weekly themes')).toBeInTheDocument();
+    expect(await screen.findByText('Could not load weekly check-in prefill')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });

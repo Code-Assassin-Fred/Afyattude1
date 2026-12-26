@@ -49,7 +49,7 @@ export function PortalDrawerShell({
           onPress={() => setDrawerOpen(true)}
           style={styles.menuButton}
         >
-          <Text style={styles.menuButtonText}>☰ Menu</Text>
+          <Text style={styles.menuButtonText}>Menu</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle} numberOfLines={1}>
@@ -87,7 +87,7 @@ export function PortalDrawerShell({
               onPress={() => setDrawerOpen(false)}
               style={styles.closeButton}
             >
-              <Text style={styles.closeButtonText}>✕ Close</Text>
+              <Text style={styles.closeButtonText}>Close</Text>
             </TouchableOpacity>
           </View>
 
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   },
   menuButton: {
     backgroundColor: afyattudeColors.primary,
-    borderRadius: 8,
+    borderRadius: 3,
     paddingHorizontal: 12,
     paddingVertical: 8,
     minHeight: 40,
@@ -172,12 +172,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   rolePill: {
-    backgroundColor: afyattudeColors.accentSoft,
-    borderWidth: 1,
-    borderColor: afyattudeColors.accent,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
   },
   roleText: {
     color: afyattudeColors.accent,

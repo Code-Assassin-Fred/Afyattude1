@@ -8,7 +8,6 @@ import {
   glucoseMgDlToMmol,
   glucoseMmolToMgDl,
 } from '@afyattude/clinical-math';
-import { Activity, HeartPulse } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { AppShell, type NavItem } from '@/components/AppShell';
 import {
@@ -196,7 +195,7 @@ export default function MemberWorkspace() {
 
   return (
     <AppShell
-      title="Member portal"
+      title=""
       subtitle="Small daily actions, grounded in your care plan."
       userName={user.full_name}
       userRole={user.role}
@@ -204,9 +203,6 @@ export default function MemberWorkspace() {
       navItems={MEMBER_NAV}
     >
       <div className="space-y-5">
-        <div className="flex items-center gap-2 text-sm text-ink-secondary">
-          <HeartPulse className="h-4 w-4" aria-hidden /> Your clinician-approved wellness plan
-        </div>
         {tab === 'home' ? <HomePanel /> : null}
         {tab === 'journal' ? <DailyJournalPanel /> : null}
         {tab === 'meals' ? <MealsPanel /> : null}
@@ -259,15 +255,13 @@ function HomePanel() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Today's check-in" value={todayLogged ? 'Completed' : 'Pending'} tone={todayLogged ? 'success' : 'warning'} />
-        <StatTile label="Planned meals today" value={plannedMeals.length} tone="primary" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatTile label="Today's check-in" value={todayLogged ? 'Completed' : 'Pending'} />
+        <StatTile label="Planned meals today" value={plannedMeals.length} />
         <StatTile
           label="Risk status"
           value={textValue(currentScorecard.risk_band, 'Baseline pending').replaceAll('_', ' ')}
-          tone={currentScorecard.risk_band === 'highest' ? 'danger' : currentScorecard.risk_band === 'moderate' ? 'warning' : 'success'}
         />
-        <StatTile label="Scorecard score" value={textValue(currentScorecard.score, '—')} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -322,12 +316,14 @@ function HomePanel() {
 
         <Card title="Today's tasks" description="Your core daily actions and planned meals for today.">
           <div className="space-y-3">
-            <div className="rounded-md border border-border bg-surface p-3 flex items-center justify-between">
+            <div className="rounded-[3px] border border-border bg-surface p-3 flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-ink-primary">Daily Journal Check-in</p>
                 <p className="text-xs text-ink-secondary">Log fasting, glucose, movement, hydration, sleep, mood and symptoms.</p>
               </div>
-              <Badge tone={todayLogged ? 'success' : 'warning'}>{todayLogged ? 'Done' : 'Due today'}</Badge>
+              <span className={`text-xs font-semibold shrink-0 ${todayLogged ? 'text-success' : 'text-warning'}`}>
+                {todayLogged ? 'Done' : 'Due today'}
+              </span>
             </div>
             <PortalState loading={plans.loading} error={plans.error} data={plans.data} label="planned meals" retry={plans.reload}>
               {(data) => (
@@ -347,12 +343,18 @@ function HomePanel() {
         <PortalState loading={scorecard.loading} error={scorecard.error} data={scorecard.data} label="risk status" retry={scorecard.reload}>
           {(data) => {
             const current = isRecord(data) ? data : {};
+            const band = textValue(current.risk_band, 'Baseline pending');
+            const bandColor =
+              current.risk_band === 'highest'
+                ? 'text-danger'
+                : current.risk_band === 'moderate'
+                  ? 'text-warning'
+                  : 'text-success';
             return (
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge tone={current.risk_band === 'highest' ? 'danger' : current.risk_band === 'moderate' ? 'warning' : 'success'}>
-                  {textValue(current.risk_band, 'No scorecard yet')}
-                </Badge>
-                <span className="text-sm text-ink-secondary">Score: {textValue(current.score)}</span>
+              <div className="flex flex-wrap items-center gap-4">
+                <span className={`text-sm font-semibold ${bandColor}`}>
+                  {band.replaceAll('_', ' ')}
+                </span>
                 <span className="text-sm text-ink-secondary">Assessment: {textValue(current.assessment_type)}</span>
               </div>
             );
@@ -509,7 +511,7 @@ function DailyJournalPanel() {
                 emptyTitle="No daily logs yet"
                 emptyDescription="Your recent daily journal entries will appear here."
                 renderRow={(entry) => (
-                  <div className="rounded-md border border-border bg-surface p-3 text-xs text-ink-secondary">
+                  <div className="rounded-[3px] border border-border bg-surface p-3 text-xs text-ink-secondary">
                     <span className="font-semibold text-ink-primary">{textValue(entry.log_date)}</span> · Glucose{' '}
                     {textValue(entry.fasting_glucose_mmol)} · Sleep {textValue(entry.sleep_hours)}h · Hydration{' '}
                     {textValue(entry.hydration_cups)} cups · Steps {textValue(entry.steps_count)}
@@ -552,7 +554,7 @@ function PlannedMeal({ meal, refresh }: { meal: PortalRecord; refresh: () => voi
   const slotId = textValue(meal.weekly_slot_id ?? meal.slot_id ?? meal.id, '');
   const logDate = textValue(meal.log_date, todayIso());
   return (
-    <article className="rounded-md border border-border bg-surface p-3">
+    <article className="rounded-[3px] border border-border bg-surface p-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-semibold text-ink-primary">
@@ -586,52 +588,63 @@ function PlannedMeal({ meal, refresh }: { meal: PortalRecord; refresh: () => voi
 /* ----------------------------------------------------------------- 3. Meals */
 function MealsPanel() {
   const weeklyPlan = usePortalResource<unknown>('/v1/meal-plans/weekly-schedules');
+  const todayPlan = usePortalResource<unknown>('/v1/meal-plans/weekly-schedules/today');
   const savedMeals = usePortalResource<unknown>('/v1/nutrition/saved-meals');
-  const me = usePortalResource<unknown>('/v1/auth/me');
   const action = useActionFeedback();
-  const [query, setQuery] = useState('');
-  const [foodResults, setFoodResults] = useState<PortalRecord[]>([]);
   const [foodError, setFoodError] = useState<string | null>(null);
   const [barcode, setBarcode] = useState('');
-  const [typedMeal, setTypedMeal] = useState('');
-  const [typedPreview, setTypedPreview] = useState(false);
-  const [mealItems, setMealItems] = useState<PortalRecord[]>([]);
+  const [barcodeResult, setBarcodeResult] = useState<PortalRecord | null>(null);
   const [mealName, setMealName] = useState('');
+  const [mealSlot, setMealSlot] = useState('breakfast');
   const [foodId, setFoodId] = useState('');
   const [grams, setGrams] = useState('100');
+  const [photoFileName, setPhotoFileName] = useState('');
+  const [photoKey, setPhotoKey] = useState('');
   const [recipeTitle, setRecipeTitle] = useState('');
-
-  const profile = isRecord(me.data) && isRecord(me.data.profile) ? me.data.profile : {};
-  const activeTrack = textValue(profile.selected_track_code, 'moderate');
-
-  async function searchFood(event: React.FormEvent) {
-    event.preventDefault();
-    if (!query.trim()) return;
-    setFoodError(null);
-    try {
-      const result = await runPortalAction<unknown>('food.search', { q: query.trim(), source: 'all', limit: 20 });
-      setFoodResults(rowsFrom(result));
-    } catch (cause) {
-      setFoodError(errorMessage(cause));
-    }
-  }
+  const [scheduleDay, setScheduleDay] = useState('1');
+  const [scheduleSlot, setScheduleSlot] = useState('breakfast');
+  const [scheduleTitle, setScheduleTitle] = useState('');
 
   async function lookupBarcode() {
     setFoodError(null);
     try {
       const result = await runPortalAction<unknown>('food.lookup_barcode', { barcode: barcode.trim() });
-      setFoodResults(rowsFrom(result));
+      const rows = rowsFrom(result);
+      const first = rows[0] ?? (isRecord(result) ? result : null);
+      if (first) {
+        setBarcodeResult(first);
+        const selectedId = textValue(first.id, '');
+        if (selectedId) setFoodId(selectedId);
+        if (!mealName) setMealName(textValue(first.name, ''));
+      } else {
+        setFoodError('No matching food found for that barcode. Enter the meal manually below.');
+      }
     } catch (cause) {
       setFoodError(errorMessage(cause));
     }
   }
 
-  async function parseMealText() {
+  async function handlePhotoUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
     setFoodError(null);
+    setPhotoFileName(file.name);
     try {
-      await runPortalAction('snap_verify.parse_text', { text: typedMeal.trim(), language: 'auto' });
-      setTypedPreview(true);
-      setMealName(typedMeal.trim());
+      const contentType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      const upload = await runPortalAction<{ upload_url?: string; object_key?: string }>('snap_verify.presign_upload', {
+        content_type: contentType,
+        byte_size: file.size,
+      });
+      if (upload?.upload_url) {
+        await fetch(upload.upload_url, {
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          body: file,
+        });
+      }
+      if (upload?.object_key) {
+        setPhotoKey(upload.object_key);
+      }
     } catch (cause) {
       setFoodError(errorMessage(cause));
     }
@@ -639,102 +652,87 @@ function MealsPanel() {
 
   return (
     <div className="space-y-5">
-      <Card title="Meal track" description="Your clinician-assigned Afyattude nutrition track.">
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge tone="primary">{activeTrack.toUpperCase()} TRACK</Badge>
-          <span className="text-sm text-ink-secondary">
-            Tracks govern daily net-carb targets and food-group priorities (Liberal, Moderate, Strict).
-          </span>
-        </div>
-      </Card>
+      <Card title="Log a meal" description="Enter a meal manually, scan or enter a barcode, or take a meal photo.">
+        {foodError ? <Alert tone="danger" title="Could not look up item">{foodError}</Alert> : null}
 
-      <Card title="Typed meal logging & food search" description="Type a meal in English or Kiswahili, scan a barcode, or search Kenyan food records.">
-        <form className="flex gap-2" onSubmit={searchFood}>
-          <Field label="Search foods" htmlFor="food-search">
-            <TextInput id="food-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. sukuma wiki" />
-          </Field>
-          <Button actionId="food.search" className="mt-6" type="submit">
-            Search
-          </Button>
-        </form>
-        {foodError ? <Alert tone="danger" title="Food search failed">{foodError}</Alert> : null}
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Barcode lookup" htmlFor="food-barcode">
-            <TextInput id="food-barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Barcode number" />
-          </Field>
-          <Button actionId="food.lookup_barcode" size="sm" variant="secondary" disabled={!barcode.trim()} onClick={lookupBarcode}>
-            Look up barcode
-          </Button>
-        </div>
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Typed meal (English or Kiswahili)" htmlFor="typed-meal">
-            <TextInput id="typed-meal" value={typedMeal} onChange={(e) => setTypedMeal(e.target.value)} placeholder="e.g. mayai mawili na sukuma" />
-          </Field>
-          <Button actionId="snap_verify.parse_text" size="sm" variant="secondary" disabled={!typedMeal.trim()} onClick={parseMealText}>
-            Parse text
-          </Button>
-        </div>
-        {typedPreview ? (
-          <div className="mt-2 rounded-md border border-info-border bg-info-surface p-3 text-xs text-ink-primary">
-            Review the text parse against real food records before saving. Nutrition values come from the food database.
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3 rounded-[3px] border border-border bg-surface p-4">
+            <h3 className="text-sm font-semibold text-ink-primary">Barcode scan or lookup</h3>
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Barcode number" htmlFor="food-barcode">
+                <TextInput id="food-barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Enter or scan barcode" />
+              </Field>
+              <Button actionId="food.lookup_barcode" size="sm" variant="secondary" disabled={!barcode.trim()} onClick={lookupBarcode}>
+                Look up barcode
+              </Button>
+            </div>
+            {barcodeResult ? (
+              <p className="text-xs text-ink-secondary">
+                Matched: <strong className="text-ink-primary">{textValue(barcodeResult.name)}</strong>
+              </p>
+            ) : null}
           </div>
-        ) : null}
-        {!foodResults.length ? (
-          <EmptyState title="Search the food database" description="KFCT, USDA, Open Food Facts and approved custom foods are available." />
-        ) : (
-          <div className="mt-3 space-y-2">
-            {foodResults.map((food, index) => (
-              <button
-                key={textValue(food.id, String(index))}
-                type="button"
-                className="w-full rounded-md border border-border bg-surface p-3 text-left hover:bg-surface-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                onClick={() => {
-                  const selectedId = textValue(food.id, '');
-                  setFoodId(selectedId);
-                  if (!mealName) setMealName(textValue(food.name, ''));
-                  setMealItems((existing) => [...existing, { food_id: selectedId, grams: Number(grams) || 100 }]);
-                }}
-              >
-                <span className="font-semibold text-ink-primary">{textValue(food.name)}</span>
-                <span className="ml-2 text-xs text-ink-secondary">
-                  {textValue(food.source)} · {textValue(food.carbs_g_per_100g)}g carbs/100g
-                </span>
-              </button>
-            ))}
+
+          <div className="space-y-3 rounded-[3px] border border-border bg-surface p-4">
+            <h3 className="text-sm font-semibold text-ink-primary">Take or upload a meal photo</h3>
+            <Field label="Meal photo" htmlFor="meal-photo-upload">
+              <input
+                id="meal-photo-upload"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoUpload}
+                className="block w-full text-xs text-ink-secondary file:mr-3 file:rounded-[3px] file:border file:border-border-strong file:bg-card file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink-primary"
+              />
+            </Field>
+            {photoFileName ? (
+              <p className="text-xs text-ink-secondary">Selected photo: {photoFileName}</p>
+            ) : null}
           </div>
-        )}
+        </div>
+
         <div className="mt-4 border-t border-border pt-4">
-          <h3 className="font-semibold text-ink-primary">Log a meal</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Field label="Meal title" htmlFor="manual-meal-title">
-              <TextInput id="manual-meal-title" value={mealName} onChange={(e) => setMealName(e.target.value)} />
+          <h3 className="text-sm font-semibold text-ink-primary">Manual meal entry</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Field label="Meal name" htmlFor="manual-meal-title">
+              <TextInput id="manual-meal-title" value={mealName} onChange={(e) => setMealName(e.target.value)} placeholder="e.g. Eggs and sukuma wiki" />
             </Field>
-            <Field label="Food record ID" htmlFor="manual-food-id">
-              <TextInput id="manual-food-id" value={foodId} onChange={(e) => setFoodId(e.target.value)} />
+            <Field label="Meal slot" htmlFor="manual-meal-slot">
+              <Select id="manual-meal-slot" value={mealSlot} onChange={(e) => setMealSlot(e.target.value)}>
+                <option value="breakfast">Breakfast</option>
+                <option value="lunch">Lunch</option>
+                <option value="dinner">Dinner</option>
+                <option value="snack_1">Snack 1</option>
+                <option value="snack_2">Snack 2</option>
+              </Select>
             </Field>
-            <Field label="Amount (grams)" htmlFor="manual-grams">
+            <Field label="Portion (grams)" htmlFor="manual-grams">
               <TextInput id="manual-grams" type="number" min="1" value={grams} onChange={(e) => setGrams(e.target.value)} />
             </Field>
           </div>
-          <p className="my-2 text-xs text-ink-secondary">
-            {mealItems.length} food item(s) selected. Select another result to build a multi-item meal.
-          </p>
           <Button
             className="mt-3"
             actionId="meal_log.create_manual"
-            disabled={!foodId || !mealName.trim()}
+            disabled={!mealName.trim()}
             loading={action.busy === 'meal_log.create_manual'}
             onClick={() =>
               action.submit(
                 'meal_log.create_manual',
                 {
                   log_date: todayIso(),
-                  meal_slot: 'breakfast',
-                  logging_method: typedPreview ? 'typed_text' : 'manual',
+                  meal_slot: mealSlot,
+                  logging_method: photoKey ? 'snap_verify' : 'manual',
                   title: mealName.trim(),
-                  items: mealItems.length ? mealItems : [{ food_id: foodId, grams: Number(grams) }],
+                  photo_object_key: photoKey || null,
+                  items: foodId ? [{ food_id: foodId, grams: Number(grams) || 100 }] : [],
                 },
                 'Meal logged.',
+                () => {
+                  setMealName('');
+                  setPhotoFileName('');
+                  setPhotoKey('');
+                  todayPlan.reload();
+                },
               )
             }
           >
@@ -744,16 +742,83 @@ function MealsPanel() {
         <Feedback action={action} />
       </Card>
 
+      <Card title="Today's scheduled meals" description="Tick off your planned meals for today.">
+        <PortalState loading={todayPlan.loading} error={todayPlan.error} data={todayPlan.data} label="today's planned meals" retry={todayPlan.reload}>
+          {(data) => (
+            <RecordList
+              rows={rowsFrom(data)}
+              emptyTitle="No meals scheduled for today"
+              emptyDescription="Add meals to your weekly meal plan below to tick them off each day."
+              renderRow={(meal) => <PlannedMeal key={textValue(meal.id)} meal={meal} refresh={todayPlan.reload} />}
+            />
+          )}
+        </PortalState>
+      </Card>
+
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Weekly meal plan" description="Your set-once weekly schedule for 1-tap daily confirmation.">
+        <Card title="Weekly meal plan" description="Set a fixed weekly meal schedule and confirm each day with one tap.">
+          <div className="mb-4 grid gap-3 sm:grid-cols-3">
+            <Field label="Day of week" htmlFor="schedule-day">
+              <Select id="schedule-day" value={scheduleDay} onChange={(e) => setScheduleDay(e.target.value)}>
+                <option value="1">Monday</option>
+                <option value="2">Tuesday</option>
+                <option value="3">Wednesday</option>
+                <option value="4">Thursday</option>
+                <option value="5">Friday</option>
+                <option value="6">Saturday</option>
+                <option value="7">Sunday</option>
+              </Select>
+            </Field>
+            <Field label="Meal slot" htmlFor="schedule-slot">
+              <Select id="schedule-slot" value={scheduleSlot} onChange={(e) => setScheduleSlot(e.target.value)}>
+                <option value="breakfast">Breakfast</option>
+                <option value="lunch">Lunch</option>
+                <option value="dinner">Dinner</option>
+                <option value="snack_1">Snack 1</option>
+                <option value="snack_2">Snack 2</option>
+              </Select>
+            </Field>
+            <Field label="Meal title" htmlFor="schedule-title">
+              <TextInput id="schedule-title" value={scheduleTitle} onChange={(e) => setScheduleTitle(e.target.value)} placeholder="e.g. Grilled tilapia & greens" />
+            </Field>
+          </div>
+          <Button
+            className="mb-4"
+            size="sm"
+            actionId="weekly_plan.upsert"
+            disabled={!scheduleTitle.trim()}
+            loading={action.busy === 'weekly_plan.upsert'}
+            onClick={() =>
+              action.submit(
+                'weekly_plan.upsert',
+                {
+                  slots: [
+                    {
+                      day_of_week: Number(scheduleDay),
+                      meal_slot: scheduleSlot,
+                      planned_title: scheduleTitle.trim(),
+                    },
+                  ],
+                },
+                'Weekly meal slot saved.',
+                () => {
+                  setScheduleTitle('');
+                  weeklyPlan.reload();
+                  todayPlan.reload();
+                },
+              )
+            }
+          >
+            Add to weekly plan
+          </Button>
           <PortalState loading={weeklyPlan.loading} error={weeklyPlan.error} data={weeklyPlan.data} label="weekly meal plan" retry={weeklyPlan.reload}>
             {(data) => (
               <RecordList
                 rows={rowsFrom(data)}
                 emptyTitle="No weekly meal slots configured"
-                emptyDescription="Add saved recipes or ask your clinician to apply a template."
+                emptyDescription="Add your recurring family or personal meals above."
                 renderRow={(slot) => (
-                  <div className="rounded-md border border-border bg-surface p-3">
+                  <div className="rounded-[3px] border border-border bg-surface p-3">
                     <p className="font-semibold text-ink-primary">{textValue(slot.planned_title ?? slot.title ?? slot.meal_slot)}</p>
                     <p className="text-xs text-ink-secondary">
                       Day {textValue(slot.day_of_week)} · {textValue(slot.meal_slot)}
@@ -765,7 +830,7 @@ function MealsPanel() {
           </PortalState>
         </Card>
 
-        <Card title="Saved recipes" description="Reusable meals with database-verified macros.">
+        <Card title="Saved recipes" description="Reusable meals you can quickly log anytime.">
           <div className="mb-3 flex gap-2">
             <Field label="New recipe title" htmlFor="saved-recipe-title">
               <TextInput id="saved-recipe-title" value={recipeTitle} onChange={(e) => setRecipeTitle(e.target.value)} placeholder="e.g. Sukuma & Grilled Tilapia" />
@@ -774,13 +839,16 @@ function MealsPanel() {
               className="mt-6"
               size="sm"
               actionId="saved_meal.create"
-              disabled={!recipeTitle.trim() || !foodId}
+              disabled={!recipeTitle.trim()}
               onClick={() =>
                 action.submit(
                   'saved_meal.create',
-                  { name: recipeTitle.trim(), items: mealItems.length ? mealItems : [{ food_id: foodId, grams: Number(grams) || 100 }] },
+                  { name: recipeTitle.trim(), items: foodId ? [{ food_id: foodId, grams: Number(grams) || 100 }] : [] },
                   'Recipe saved.',
-                  savedMeals.reload,
+                  () => {
+                    setRecipeTitle('');
+                    savedMeals.reload();
+                  },
                 )
               }
             >
@@ -792,9 +860,9 @@ function MealsPanel() {
               <RecordList
                 rows={rowsFrom(data)}
                 emptyTitle="No saved recipes yet"
-                emptyDescription="Select a food above and save it as a reusable recipe."
+                emptyDescription="Enter a recipe title above to save it for quick reuse."
                 renderRow={(recipe) => (
-                  <div className="rounded-md border border-border bg-surface p-3">
+                  <div className="rounded-[3px] border border-border bg-surface p-3">
                     <p className="font-semibold text-ink-primary">{textValue(recipe.name)}</p>
                     <p className="text-xs text-ink-secondary">{textValue(recipe.total_net_carbs_g)}g net carbs · {textValue(recipe.total_kcal)} kcal</p>
                   </div>
@@ -812,10 +880,8 @@ function MealsPanel() {
 function GoalsCheckinsPanel() {
   const [week, setWeek] = useState(1);
   const prefill = usePortalResource<unknown>(`/v1/journal/weekly-checkins/prefill?week_number=${week}`);
-  const themes = usePortalResource<unknown>('/v1/journal/weekly-themes');
   const action = useActionFeedback();
   const pre = isRecord(prefill.data) ? prefill.data : {};
-  const themeRows = rowsFrom(themes.data);
   const [smartSpecific, setSmartSpecific] = useState('');
   const [smartMeasurable, setSmartMeasurable] = useState('');
   const [smartTimebound, setSmartTimebound] = useState('This week (7 days)');
@@ -825,7 +891,14 @@ function GoalsCheckinsPanel() {
   const [adjustments, setAdjustments] = useState('');
   const [weight, setWeight] = useState('');
   const [waist, setWaist] = useState('');
-  const theme = themeRows.find((row) => Number(row.week_number) === week);
+
+  const summaryFields: Array<{ key: string; label: string; unit?: string }> = [
+    { key: 'weight_kg', label: 'Weight', unit: 'kg' },
+    { key: 'waist_cm', label: 'Waist', unit: 'cm' },
+    { key: 'avg_fasting_glucose_mmol', label: 'Avg fasting glucose', unit: 'mmol/L' },
+    { key: 'avg_daily_net_carbs_g', label: 'Avg daily net carbs', unit: 'g' },
+    { key: 'avg_daily_steps', label: 'Avg daily steps' },
+  ];
 
   return (
     <div className="space-y-5">
@@ -859,116 +932,98 @@ function GoalsCheckinsPanel() {
         {savedGoals.length ? (
           <div className="mt-3 space-y-2">
             {savedGoals.map((g) => (
-              <div key={g.id} className="rounded-md border border-border bg-surface p-3 flex items-center justify-between gap-2">
+              <div key={g.id} className="rounded-[3px] border border-border bg-surface p-3 flex items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-ink-primary">{g.goal}</p>
                   <p className="text-xs text-ink-secondary">{g.measure} · {g.due}</p>
                 </div>
-                <Badge tone="primary">Active</Badge>
+                <span className="text-xs font-semibold text-primary">Active</span>
               </div>
             ))}
           </div>
         ) : null}
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {['weight_kg', 'waist_cm', 'avg_fasting_glucose_mmol', 'avg_daily_net_carbs_g', 'avg_daily_steps'].map((key) => (
-          <StatTile key={key} label={key.replaceAll('_', ' ')} value={textValue(pre[`prefilled_${key}`] ?? pre[key])} />
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {summaryFields.map(({ key, label, unit }) => {
+          const val = textValue(pre[`prefilled_${key}`] ?? pre[key]);
+          return (
+            <StatTile
+              key={key}
+              label={label}
+              value={val}
+              unit={val !== '—' ? unit : undefined}
+              hint={val === '—' ? 'Populates from daily logs' : undefined}
+            />
+          );
+        })}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Weekly check-in" description="Confirm pre-filled measurements and reflect on your week.">
-          <Field label="Program week" htmlFor="week-number">
-            <Select
-              id="week-number"
-              value={String(week)}
-              onChange={(e) => {
-                setWeek(Number(e.target.value));
-                setWeight('');
-                setWaist('');
+      <Card title="Weekly check-in" description="Confirm pre-filled measurements from your daily logs and reflect on your week.">
+        <Field label="Program week" htmlFor="week-number">
+          <Select
+            id="week-number"
+            value={String(week)}
+            onChange={(e) => {
+              setWeek(Number(e.target.value));
+              setWeight('');
+              setWaist('');
+            }}
+          >
+            <option value="1">Week 1</option>
+            {Array.from({ length: 11 }, (_, i) => (
+              <option key={i + 2} value={i + 2}>
+                Week {i + 2}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <PortalState loading={prefill.loading} error={prefill.error} data={prefill.data} label="weekly check-in prefill" retry={prefill.reload}>
+          {(data) => (
+            <form
+              className="mt-3 space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void action.submit(
+                  'checkin.submit_weekly',
+                  {
+                    week_number: week,
+                    week_start_date: isRecord(data) ? textValue(data.week_start_date, todayIso()) : todayIso(),
+                    confirmed_weight_kg: weight ? Number(weight) : isRecord(data) ? data.prefilled_weight_kg : null,
+                    confirmed_waist_cm: waist ? Number(waist) : isRecord(data) ? data.prefilled_waist_cm : null,
+                    wins,
+                    challenges,
+                    next_week_adjustments: adjustments,
+                  },
+                  'Weekly check-in submitted.',
+                );
               }}
             >
-              <option value="1">Week 1</option>
-              {Array.from({ length: 11 }, (_, i) => (
-                <option key={i + 2} value={i + 2}>
-                  Week {i + 2}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <PortalState loading={prefill.loading} error={prefill.error} data={prefill.data} label="weekly check-in prefill" retry={prefill.reload}>
-            {(data) => (
-              <form
-                className="mt-3 space-y-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void action.submit(
-                    'checkin.submit_weekly',
-                    {
-                      week_number: week,
-                      week_start_date: isRecord(data) ? textValue(data.week_start_date, todayIso()) : todayIso(),
-                      confirmed_weight_kg: weight ? Number(weight) : isRecord(data) ? data.prefilled_weight_kg : null,
-                      confirmed_waist_cm: waist ? Number(waist) : isRecord(data) ? data.prefilled_waist_cm : null,
-                      wins,
-                      challenges,
-                      next_week_adjustments: adjustments,
-                    },
-                    'Weekly check-in submitted.',
-                  );
-                }}
-              >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Weight (kg)" htmlFor="weekly-weight">
-                    <TextInput id="weekly-weight" type="number" step="0.1" value={weight || textValue(pre.prefilled_weight_kg, '')} onChange={(e) => setWeight(e.target.value)} />
-                  </Field>
-                  <Field label="Waist (cm)" htmlFor="weekly-waist">
-                    <TextInput id="weekly-waist" type="number" step="0.1" value={waist || textValue(pre.prefilled_waist_cm, '')} onChange={(e) => setWaist(e.target.value)} />
-                  </Field>
-                </div>
-                <Field label="Wins" htmlFor="weekly-wins">
-                  <TextArea id="weekly-wins" value={wins} onChange={(e) => setWins(e.target.value)} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Weight (kg)" htmlFor="weekly-weight">
+                  <TextInput id="weekly-weight" type="number" step="0.1" value={weight || textValue(pre.prefilled_weight_kg, '')} onChange={(e) => setWeight(e.target.value)} />
                 </Field>
-                <Field label="Challenges" htmlFor="weekly-challenges">
-                  <TextArea id="weekly-challenges" value={challenges} onChange={(e) => setChallenges(e.target.value)} />
+                <Field label="Waist (cm)" htmlFor="weekly-waist">
+                  <TextInput id="weekly-waist" type="number" step="0.1" value={waist || textValue(pre.prefilled_waist_cm, '')} onChange={(e) => setWaist(e.target.value)} />
                 </Field>
-                <Field label="Next-week adjustments" htmlFor="weekly-adjustments">
-                  <TextArea id="weekly-adjustments" value={adjustments} onChange={(e) => setAdjustments(e.target.value)} />
-                </Field>
-                <Button actionId="checkin.submit_weekly" type="submit" loading={action.busy === 'checkin.submit_weekly'}>
-                  Submit weekly check-in
-                </Button>
-              </form>
-            )}
-          </PortalState>
-          <Feedback action={action} />
-        </Card>
-
-        <Card title="12-week learning themes" description="Weekly curriculum and milestone themes.">
-          <PortalState loading={themes.loading} error={themes.error} data={themes.data} label="weekly themes" retry={themes.reload}>
-            {() => (
-              <>
-                <RecordList
-                  rows={themeRows}
-                  emptyTitle="Themes are not available yet"
-                  emptyDescription="Your curriculum will appear here when it is published."
-                  renderRow={(row) => (
-                    <div className="rounded-md border border-border bg-surface p-3">
-                      <div className="flex flex-wrap gap-2">
-                        <Badge tone={Number(row.week_number) === week ? 'primary' : 'neutral'}>Week {textValue(row.week_number)}</Badge>
-                        <span className="font-semibold">{textValue(row.title)}</span>
-                      </div>
-                      <p className="mt-1 text-sm text-ink-secondary">{textValue(row.summary)}</p>
-                      {Number(row.week_number) === week ? <p className="mt-2 text-sm text-ink-primary">{textValue(row.reflection_prompt)}</p> : null}
-                    </div>
-                  )}
-                />
-                {theme ? <p className="mt-3 text-sm text-ink-secondary">Affirmation: {textValue(theme.daily_affirmation)}</p> : null}
-              </>
-            )}
-          </PortalState>
-        </Card>
-      </div>
+              </div>
+              <Field label="Wins" htmlFor="weekly-wins">
+                <TextArea id="weekly-wins" value={wins} onChange={(e) => setWins(e.target.value)} />
+              </Field>
+              <Field label="Challenges" htmlFor="weekly-challenges">
+                <TextArea id="weekly-challenges" value={challenges} onChange={(e) => setChallenges(e.target.value)} />
+              </Field>
+              <Field label="Next-week adjustments" htmlFor="weekly-adjustments">
+                <TextArea id="weekly-adjustments" value={adjustments} onChange={(e) => setAdjustments(e.target.value)} />
+              </Field>
+              <Button actionId="checkin.submit_weekly" type="submit" loading={action.busy === 'checkin.submit_weekly'}>
+                Submit weekly check-in
+              </Button>
+            </form>
+          )}
+        </PortalState>
+        <Feedback action={action} />
+      </Card>
     </div>
   );
 }
@@ -980,7 +1035,6 @@ function ProgressPanel() {
 
   return (
     <div className="space-y-5">
-      <ScorecardPanel />
       <CalculatorsPanel />
       <Card title="Progress charts" description="Longitudinal trends for glucose, WHtR, BMI, HOMA-IR and daily net carbohydrates.">
         <PortalState loading={charts.loading} error={charts.error} data={charts.data} label="progress charts" retry={charts.reload}>
@@ -1082,80 +1136,13 @@ function CalculatorsPanel() {
   );
 }
 
-function ScorecardPanel() {
-  const scorecard = usePortalResource<unknown>('/v1/onboarding/scorecard', true, true);
-  const action = useActionFeedback();
-  const [unit, setUnit] = useState<'mmol_l' | 'mg_dl'>('mmol_l');
-  const [glucose, setGlucose] = useState('');
-  const [weight, setWeight] = useState('');
-  const [waist, setWaist] = useState('');
-  return (
-    <Card title="Risk scorecard" description="Record a clinician-reviewed milestone assessment. Glucose unit is explicit; platform calculations stay deterministic.">
-      <PortalState loading={scorecard.loading} error={scorecard.error} data={scorecard.data} label="latest scorecard" retry={scorecard.reload}>
-        {(data) => {
-          const current = isRecord(data) ? data : {};
-          return (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-3">
-                <Badge tone={current.risk_band === 'highest' ? 'danger' : 'primary'}>{textValue(current.risk_band, 'No scorecard yet')}</Badge>
-                <span className="text-sm text-ink-secondary">Latest assessment: {textValue(current.assessment_type)}</span>
-                <span className="text-sm text-ink-secondary">Score: {textValue(current.score)}</span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Glucose input unit" htmlFor="scorecard-unit">
-                  <Select id="scorecard-unit" value={unit} onChange={(e) => setUnit(e.target.value as 'mmol_l' | 'mg_dl')}>
-                    <option value="mmol_l">mmol/L</option>
-                    <option value="mg_dl">mg/dL</option>
-                  </Select>
-                </Field>
-                <Field label={`Fasting glucose (${unit === 'mmol_l' ? 'mmol/L' : 'mg/dL'})`} htmlFor="scorecard-glucose">
-                  <TextInput id="scorecard-glucose" type="number" step="0.1" value={glucose} onChange={(e) => setGlucose(e.target.value)} />
-                </Field>
-                <Field label="Weight (kg)" htmlFor="scorecard-weight">
-                  <TextInput id="scorecard-weight" type="number" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} />
-                </Field>
-                <Field label="Waist (cm)" htmlFor="scorecard-waist">
-                  <TextInput id="scorecard-waist" type="number" step="0.1" value={waist} onChange={(e) => setWaist(e.target.value)} />
-                </Field>
-              </div>
-              <Button
-                actionId="scorecard.record_baseline"
-                disabled={!glucose && !weight && !waist}
-                onClick={() =>
-                  action.submit(
-                    'scorecard.record_baseline',
-                    {
-                      assessment_type: 'adhoc',
-                      input_unit: unit,
-                      fasting_glucose: glucose ? Number(glucose) : undefined,
-                      weight_kg: weight ? Number(weight) : undefined,
-                      waist_cm: waist ? Number(waist) : undefined,
-                    },
-                    'Scorecard updated.',
-                    scorecard.reload,
-                  )
-                }
-              >
-                Record scorecard
-              </Button>
-            </div>
-          );
-        }}
-      </PortalState>
-      <Feedback action={action} />
-    </Card>
-  );
-}
-
 /* --------------------------------------------------------------- 6. Reports */
 function ReportsPanel() {
   const reports = usePortalResource<unknown>('/v1/ai/reports/my-released');
-  const letter = usePortalResource<unknown>('/v1/onboarding/future-self-letter', true, true);
   const action = useActionFeedback();
-  const [letterText, setLetterText] = useState('');
   const [period, setPeriod] = useState('weekly');
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="space-y-5">
       <Card title="Approved weekly & monthly reports" description="Only reports approved and released by your clinician appear here.">
         <PortalState loading={reports.loading} error={reports.error} data={reports.data} label="released reports" retry={reports.reload}>
           {(data) => (
@@ -1164,9 +1151,9 @@ function ReportsPanel() {
               emptyTitle="No released reports yet"
               emptyDescription="Reports stay private until your clinician reviews and releases them."
               renderRow={(report) => (
-                <article className="rounded-md border border-border bg-surface p-3">
+                <article className="rounded-[3px] border border-border bg-surface p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="success">Released</Badge>
+                    <span className="text-xs font-semibold text-success">Released</span>
                     <span className="font-semibold">{textValue(report.report_period)} report</span>
                     <span className="text-xs text-ink-muted">
                       {textValue(report.period_start)} – {textValue(report.period_end)}
@@ -1187,56 +1174,14 @@ function ReportsPanel() {
         >
           Export released report as PDF
         </Button>
-        <Feedback action={action} />
-      </Card>
-      <Card title="Letter to your future self" description="Write a private note to be unlocked at your Day-90 milestone.">
-        <PortalState loading={letter.loading} error={letter.error} data={letter.data} label="future-self letter" retry={letter.reload}>
-          {(data) => {
-            const currentLetter = isRecord(data) ? data : {};
-            const hasSavedLetter = Boolean(currentLetter.id);
-            const unlocked = currentLetter.is_unlocked === true;
-            return (
-              <div className="space-y-3">
-                {hasSavedLetter && !unlocked ? (
-                  <Alert tone="info" title="Your letter is locked until Day 90">
-                    The letter has been safely saved. Its contents remain hidden until your milestone.
-                  </Alert>
-                ) : unlocked ? (
-                  <Alert tone="success" title="Your Day-90 letter is unlocked">
-                    {textValue(currentLetter.letter_text, 'Your letter is ready.')}
-                  </Alert>
-                ) : (
-                  <>
-                    <Field label="Letter" htmlFor="future-letter">
-                      <TextArea
-                        id="future-letter"
-                        rows={6}
-                        value={letterText}
-                        onChange={(e) => setLetterText(e.target.value)}
-                        placeholder="Write a note for the person you will be in 90 days."
-                      />
-                    </Field>
-                    <Button
-                      actionId="letter.lock_future_self"
-                      disabled={letterText.trim().length < 10}
-                      onClick={() => action.submit('letter.lock_future_self', { letter_text: letterText.trim() }, 'Your Day-90 letter is locked.', letter.reload)}
-                    >
-                      Lock letter
-                    </Button>
-                  </>
-                )}
-              </div>
-            );
-          }}
-        </PortalState>
         <div className="mt-4 border-t border-border pt-4">
-          <h3 className="font-semibold">Report schedule</h3>
-          <div className="mt-2 flex gap-2">
+          <h3 className="font-semibold text-ink-primary">Report schedule</h3>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
             <Select aria-label="Report period" value={period} onChange={(e) => setPeriod(e.target.value)}>
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
             </Select>
-            <Badge tone="neutral">Clinician release required</Badge>
+            <span className="text-xs font-semibold text-ink-secondary">Clinician release required</span>
           </div>
         </div>
         <Feedback action={action} />
@@ -1290,11 +1235,11 @@ function AskTriagePanel() {
               renderRow={(item) => {
                 const reviewed = item.clinician_status === 'confirmed' || item.clinician_status === 'edited_confirmed';
                 return (
-                  <div className="rounded-md border border-border bg-surface p-3">
+                  <div className="rounded-[3px] border border-border bg-surface p-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone={item.is_urgent_red_flag === true ? 'danger' : 'neutral'}>
+                      <span className={`text-xs font-semibold ${item.is_urgent_red_flag === true ? 'text-danger' : 'text-ink-secondary'}`}>
                         {item.is_urgent_red_flag === true ? 'Urgent' : textValue(item.clinician_status, 'Pending review')}
-                      </Badge>
+                      </span>
                       <span className="text-xs text-ink-muted">{textValue(item.created_at)}</span>
                     </div>
                     {item.symptoms_text ? <p className="mt-2 text-xs text-ink-secondary">{textValue(item.symptoms_text)}</p> : null}
@@ -1335,15 +1280,15 @@ function MessagesPanel({ userName }: { userName: string }) {
               emptyTitle="No clinician messages yet"
               emptyDescription="Send a message below to reach your assigned clinician."
               renderRow={(msg) => (
-                <div className="rounded-md border border-border bg-surface p-3 space-y-2">
+                <div className="rounded-[3px] border border-border bg-surface p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <Badge tone="success">Clinician verified</Badge>
+                    <span className="text-xs font-semibold text-success">Clinician verified</span>
                     <span className="text-xs text-ink-muted">{textValue(msg.created_at)}</span>
                   </div>
                   <p className="text-xs text-ink-secondary">
                     <strong>{userName}:</strong> {textValue(msg.symptoms_text)}
                   </p>
-                  <p className="text-sm text-ink-primary border-l-2 border-primary pl-3">
+                  <p className="text-sm text-ink-primary pt-1">
                     <strong>Clinician:</strong> {textValue(msg.final_member_response)}
                   </p>
                 </div>
@@ -1388,7 +1333,6 @@ function MessagesPanel({ userName }: { userName: string }) {
 /* ---------------------------------------------------- 9. Profile & Settings */
 function ProfileSettingsPanel({
   user,
-  profile,
 }: {
   user: { full_name: string; email?: string; role: string; preferred_glucose_unit?: string };
   profile?: Record<string, unknown> | null;
@@ -1399,12 +1343,11 @@ function ProfileSettingsPanel({
 
   return (
     <div className="space-y-5">
-      <Card title="Health baseline & profile" description="Your active clinical profile and baseline track.">
-        <div className="grid gap-3 sm:grid-cols-2">
+      <Card title="Health baseline & profile" description="Your active clinical profile.">
+        <div className="grid gap-3 sm:grid-cols-3">
           <StatTile label="Member name" value={user.full_name} />
           <StatTile label="Email" value={user.email ?? '—'} />
           <StatTile label="Preferred glucose unit" value={user.preferred_glucose_unit === 'mg_dl' ? 'mg/dL' : 'mmol/L'} />
-          <StatTile label="Meal track" value={textValue(profile?.selected_track_code, 'moderate')} />
         </div>
       </Card>
 
