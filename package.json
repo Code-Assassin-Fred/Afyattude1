@@ -14,6 +14,7 @@
     "parity:audit": "tsx infra/scripts/parity-audit.ts",
     "ui:opacity-audit": "tsx infra/scripts/ui-opacity-audit.ts",
     "dev": "turbo run dev",
+    "dev:mobile": "turbo run dev --filter=@afyattude/core-platform --filter=@afyattude/mobile",
     "build": "turbo run build",
     "test": "turbo run test && vitest run infra/scripts",
     "lint": "turbo run lint",

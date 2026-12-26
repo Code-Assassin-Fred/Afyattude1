@@ -40,6 +40,20 @@ pnpm dev
 apps\ai-service\.venv\Scripts\python.exe -m uvicorn afyattude_ai.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+### Test on a physical Android phone
+
+Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env.local` to this computer's Wi-Fi IPv4
+address, for example `http://192.168.1.25:4000`. Keep the phone and computer on the
+same Wi-Fi network, then run this from the repository root:
+
+```powershell
+pnpm dev:mobile
+```
+
+This starts the Core API and Expo in offline mode. Scan the Expo QR code with
+Expo Go. Local Expo Go testing does not require an Expo/EAS account; EAS login is
+only needed for EAS-hosted builds or updates.
+
 ## Firebase authentication (web and Android)
 
 Firebase Auth handles email/password and Google identity; the Core API exchanges Firebase ID tokens
@@ -53,7 +67,7 @@ scorecard, meal-track, and Day-90 letter onboarding flow.
 Local client settings are stored in ignored files:
 
 - `apps/web/.env.local` contains the Firebase web app configuration.
-- `apps/mobile/.env.local` contains the Android app configuration and emulator API URL.
+- `apps/mobile/.env.local` contains the Android app configuration and Core API URL.
 - `apps/core-platform/.env.local` contains `FIREBASE_PROJECT_ID` for token verification.
 
 Do not commit these files or any service-account private key. Firebase client API keys are public
@@ -72,8 +86,8 @@ After adding the SHA-1 fingerprint to the Android app in Firebase, download the 
 `google-services.json` and copy its Android OAuth client ID (`client_type: 1`) into
 `EXPO_PUBLIC_FIREBASE_GOOGLE_ANDROID_CLIENT_ID` in `apps/mobile/.env.local`. The supplied app currently
 has a web OAuth client but no Android OAuth client, so mobile Google sign-in stays disabled until
-that step is done. Android emulator API traffic uses `10.0.2.2`; for a physical device, change
-`EXPO_PUBLIC_API_URL` to this computer's LAN IP and ensure port 4000 is reachable.
+that step is done. Android emulator API traffic uses `10.0.2.2`; a physical device must use this
+computer's Wi-Fi IPv4 address and be able to reach port 4000.
 
 ## AI service setup
 
