@@ -37,7 +37,8 @@
         {
           "cameraPermission": "Allow Afyattude to access your camera to scan food barcodes and snap meal photos."
         }
-      ]
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "experiments": {
       "typedRoutes": true

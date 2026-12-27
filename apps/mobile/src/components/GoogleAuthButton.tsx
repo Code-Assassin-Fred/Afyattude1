@@ -1,15 +1,14 @@
-import { useIdTokenAuthRequest } from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useRef } from 'react';
+import {
+  GoogleSignin,
+  isErrorWithCode,
+  isSuccessResponse,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { ActionId } from '@afyattude/shared-types';
 import { ActionButton, StatusBanner } from './ThemeComponents';
-import {
-  firebaseGoogleAndroidClientId,
-  firebaseGoogleWebClientId,
-} from '../services/firebase';
-
-WebBrowser.maybeCompleteAuthSession();
+import { firebaseGoogleWebClientId } from '../services/firebase';
 
 export function GoogleAuthButton({
   actionId,
@@ -22,12 +21,12 @@ export function GoogleAuthButton({
   loading: boolean;
   onIdToken: (idToken: string) => Promise<void>;
 }) {
-  if (!firebaseGoogleAndroidClientId) {
+  if (!firebaseGoogleWebClientId) {
     return (
       <View>
         <StatusBanner
           title="Google sign-in setup needed"
-          message="Add the Android OAuth client ID to apps/mobile/.env.local after registering this app's SHA-1 fingerprint in Firebase."
+          message="Add EXPO_PUBLIC_FIREBASE_GOOGLE_WEB_CLIENT_ID to apps/mobile/.env.local to enable native Google sign-in."
           tone="warning"
         />
         <ActionButton
@@ -61,31 +60,61 @@ function ConfiguredGoogleAuthButton({
   loading: boolean;
   onIdToken: (idToken: string) => Promise<void>;
 }) {
-  const [request, response, promptAsync] = useIdTokenAuthRequest({
-    androidClientId: firebaseGoogleAndroidClientId,
-    webClientId: firebaseGoogleWebClientId,
-    scopes: ['openid', 'profile', 'email'],
-  });
-  const handledResponse = useRef(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (response?.type !== 'success' || handledResponse.current) return;
-    handledResponse.current = true;
-    const idToken = response.params.id_token;
-    if (!idToken) return;
-    void onIdToken(idToken);
-  }, [response, onIdToken]);
+    GoogleSignin.configure({
+      webClientId: firebaseGoogleWebClientId,
+    });
+  }, []);
+
+  const handlePress = async () => {
+    setErrorMsg(null);
+    setSigningIn(true);
+    try {
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const response = await GoogleSignin.signIn();
+      if (!isSuccessResponse(response)) {
+        return;
+      }
+      const idToken = response.data.idToken;
+      if (!idToken) {
+        setErrorMsg(
+          'Google sign-in did not return an ID token. Verify EXPO_PUBLIC_FIREBASE_GOOGLE_WEB_CLIENT_ID is your Web OAuth client ID.',
+        );
+        return;
+      }
+      await onIdToken(idToken);
+    } catch (error) {
+      if (isErrorWithCode(error)) {
+        if (error.code === statusCodes.SIGN_IN_CANCELLED || error.code === statusCodes.IN_PROGRESS) {
+          return;
+        }
+        if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+          setErrorMsg('Google Play Services is not available or needs an update on this device.');
+          return;
+        }
+      }
+      setErrorMsg(error instanceof Error ? error.message : 'Google sign-in failed.');
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   return (
-    <ActionButton
-      actionId={actionId}
-      label={label}
-      onPress={() => {
-        void promptAsync();
-      }}
-      loading={loading}
-      disabled={!request || loading}
-      variant="secondary"
-    />
+    <View>
+      {errorMsg ? <StatusBanner title="Google sign-in error" message={errorMsg} tone="danger" /> : null}
+      <ActionButton
+        actionId={actionId}
+        label={label}
+        onPress={() => {
+          void handlePress();
+        }}
+        loading={loading || signingIn}
+        disabled={loading || signingIn}
+        variant="secondary"
+      />
+    </View>
   );
 }
