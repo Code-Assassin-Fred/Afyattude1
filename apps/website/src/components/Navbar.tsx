@@ -117,7 +117,7 @@ export default function Navbar() {
     pathname === href ? "text-[#FF4444]" : "text-white hover:text-[#FF6B6B]";
 
   const menuItem = (href: string) =>
-    `block border-b border-white/15 py-4 text-base font-bold uppercase transition-colors sm:py-5 sm:text-lg ${linkColor(href)} ${focusRing}`;
+    `block border-b border-white/10 py-2.5 text-sm font-semibold uppercase tracking-wide transition-colors ${linkColor(href)} ${focusRing}`;
 
   return (
     <>
@@ -164,12 +164,12 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Dimmed page behind the menu */}
+      {/* Subtle dimmed backdrop so the page stays visible behind the menu */}
       <div
         aria-hidden="true"
         onClick={close}
-        className={`fixed inset-0 z-50 bg-[#172018] transition-[visibility] duration-300 ${
-          open ? "visible" : "pointer-events-none invisible"
+        className={`fixed inset-0 z-50 bg-black/35 backdrop-blur-[1px] transition-opacity duration-200 ${
+          open ? "visible opacity-100" : "pointer-events-none invisible opacity-0"
         }`}
       />
 
@@ -179,25 +179,25 @@ export default function Navbar() {
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
-        className={`fixed right-0 top-0 z-[60] flex h-dvh w-full max-w-sm flex-col overflow-y-auto bg-gradient-to-br from-[#2F5D20] via-[#172C10] to-[#091405] shadow-2xl transition-[translate,transform,visibility] duration-300 motion-reduce:transition-none ${
-          open ? "visible translate-x-0" : "pointer-events-none invisible translate-x-full"
+        className={`fixed right-3 top-3 z-[60] flex max-h-[calc(100dvh-1.5rem)] w-64 flex-col overflow-y-auto rounded-xl border border-white/15 bg-gradient-to-br from-[#2F5D20] via-[#172C10] to-[#091405] shadow-2xl transition-[transform,opacity,visibility] duration-200 motion-reduce:transition-none sm:right-5 sm:top-4 sm:w-72 ${
+          open ? "visible translate-x-0 opacity-100" : "pointer-events-none invisible translate-x-4 opacity-0"
         }`}
       >
-        <div className="flex justify-end border-b border-white/15 p-4">
+        <div className="flex justify-end border-b border-white/10 px-3 py-2">
           <button
             ref={closeRef}
             type="button"
             onClick={close}
             aria-label="Close menu"
-            className={`rounded-md p-2 text-white hover:text-[#FF6B6B] ${focusRing}`}
+            className={`rounded-md p-1.5 text-white hover:text-[#FF6B6B] ${focusRing}`}
           >
-            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
         </div>
 
-        <nav aria-label="Menu" className="px-6 pb-8 pt-3 sm:px-8 sm:py-4">
+        <nav aria-label="Menu" className="px-5 pb-5 pt-2">
           {/* Shown here only when the top bar has no room for them */}
           <div className="lg:hidden">
             <Link href="/#download" onClick={close} className={`md:hidden ${menuItem("/#download")}`}>
@@ -228,7 +228,7 @@ export default function Navbar() {
           <Link
             href="/#contact"
             onClick={close}
-            className={`mt-8 block rounded-md bg-[#C62828] py-4 text-center text-base font-bold uppercase text-white hover:bg-[#A91F1F] ${focusRing}`}
+            className={`mt-4 block rounded-md bg-[#C62828] py-2.5 text-center text-xs font-bold uppercase tracking-wide text-white hover:bg-[#A91F1F] sm:text-sm ${focusRing}`}
           >
             Book appointment
           </Link>
