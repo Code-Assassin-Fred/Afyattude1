@@ -2153,7 +2153,7 @@ function MessagesPanel({ userName }: { userName: string }) {
 function ProfileSettingsPanel({
   user,
 }: {
-  user: { full_name: string; email?: string; role: string; preferred_glucose_unit?: string };
+  user: { full_name: string; email?: string; role: string };
   profile?: Record<string, unknown> | null;
 }) {
   const action = useActionFeedback();
@@ -2163,10 +2163,9 @@ function ProfileSettingsPanel({
   return (
     <div className="space-y-5">
       <Card title="Health baseline & profile" description="Your active clinical profile.">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <StatTile label="Member name" value={user.full_name} />
           <StatTile label="Email" value={user.email ?? '—'} />
-          <StatTile label="Preferred glucose unit" value={user.preferred_glucose_unit === 'mg_dl' ? 'mg/dL' : 'mmol/L'} />
         </div>
       </Card>
 

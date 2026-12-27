@@ -151,7 +151,7 @@ export default function OnboardingScreen() {
       await mobileApiClient.auth.updateMe({
         full_name: fullName.trim(),
         phone: phone.trim() || null,
-        preferred_glucose_unit: glucoseUnit,
+        preferred_glucose_unit: 'mmol_l',
       });
       await Promise.all(
         [

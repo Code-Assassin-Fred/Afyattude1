@@ -43,7 +43,7 @@ const weekStart = () => {
 };
 
 export function MobileMemberPortal({ section }: { section: string }) {
-  const { user, profile, glucoseUnit } = useAuthSession();
+  const { user, profile } = useAuthSession();
   const { store } = useOfflineSync();
   const { submit, isSubmitting, message, setMessage } = useActionMutation();
 
@@ -659,7 +659,6 @@ export function MobileMemberPortal({ section }: { section: string }) {
             <SectionTitle title="Profile & health baseline" />
             <Text style={styles.body}>Name: {user?.full_name ?? 'Member'}</Text>
             <Text style={styles.body}>Email: {user?.email ?? '—'}</Text>
-            <Text style={styles.body}>Glucose unit: {glucoseUnit === 'mg_dl' ? 'mg/dL' : 'mmol/L'}</Text>
           </Card>
           <Card>
             <SectionTitle title="Password, data export & account deletion" />

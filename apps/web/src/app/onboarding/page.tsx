@@ -209,7 +209,7 @@ export default function OnboardingPage() {
       await webApiClient.auth.updateMe({
         full_name: fullName.trim(),
         phone: phone.trim() || null,
-        preferred_glucose_unit: unit,
+        preferred_glucose_unit: 'mmol_l',
       });
       await Promise.all(
         [
