@@ -35,8 +35,9 @@ export function SiteFooter() {
             </ul>
           </nav>
         </div>
-        <div className="mt-10 border-t border-white/20 pt-6">
+        <div className="mt-10 flex flex-col gap-4 border-t border-white/20 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm">© {new Date().getFullYear()} Afyattude. Information on this site is not medical advice.</p>
+          <span className="text-sm font-semibold">Privacy Policy</span>
         </div>
       </div>
     </footer>

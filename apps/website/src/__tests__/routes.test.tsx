@@ -33,6 +33,7 @@ describe('single-page website', () => {
     expect(screen.queryByText(/Sends through WhatsApp/)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your Best Self-Care Starts Here' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Seven markers, one clear picture' })).not.toBeInTheDocument();
+    expect(screen.getByText('Privacy Policy')).toBeInTheDocument();
     const siteFooter = screen.getByRole('contentinfo');
     expect(siteFooter).toHaveClass('bg-[#091405]');
     expect(screen.getByRole('navigation', { name: 'Footer' }).querySelector('ul')).toHaveClass('grid-cols-2');

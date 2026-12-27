@@ -19,11 +19,11 @@ export default function Download() {
     <section
       id="download"
       aria-labelledby="download-heading"
-      className={`${font.className} relative flex min-h-[20rem] flex-col justify-end overflow-hidden bg-[#02150B] text-white lg:min-h-[26rem]`}
+      className={`${font.className} relative flex min-h-[20rem] flex-col justify-end overflow-hidden bg-[#091405] text-white lg:min-h-[26rem]`}
     >
       <div aria-hidden="true" className="absolute inset-0">
         <Image src={STAIRS_IMAGE} alt="" fill sizes="100vw" className="object-cover object-center" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(2,21,11,0.2)_58%,rgba(2,21,11,0.8)_82%,#02150B_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(9,20,5,0.2)_58%,rgba(9,20,5,0.8)_82%,#091405_100%)]" />
       </div>
 
       <div className="relative px-6 pb-6 sm:px-12 lg:pb-10">
