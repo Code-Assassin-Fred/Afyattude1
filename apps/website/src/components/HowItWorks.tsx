@@ -6,25 +6,23 @@ import { createElement, useEffect, useRef, useState, type ReactNode } from "reac
 const headingFont = Bricolage_Grotesque({ subsets: ["latin"], weight: "800" });
 
 const START_STEPS = [
-  { title: "Sign up", text: "Create your account and consent to us handling your health information." },
-  { title: "Share your baseline", text: "Age, height, weight, waist, conditions, medicines and support at home." },
-  { title: "Add your markers", text: "Enter your seven health markers, then choose a meal track and weekly goals." },
-  { title: "Write your letter", text: "A note to your future self, to open on day 90." },
-  { title: "Clinician review", text: "Daily logging opens once a clinician approves your plan." },
+  { title: "Create your account", text: "Sign up with Google or email, then choose your health-data consent preferences." },
+  { title: "Share your baseline", text: "Tell your care team about your age, sex, height, weight, waist, conditions, medicines and support at home." },
+  { title: "Clinician review", text: "Your care team reviews your baseline. Daily programme tools open once your enrollment is approved." },
 ];
 
 const RHYTHM = [
   {
     when: "Every day",
-    items: ["Start or end your fast", "Confirm or swap your planned meals", "Note sugar, movement, water, sleep, energy and stress"],
+    items: ["Start or end a fast", "Log blood sugar, movement, hydration, sleep, mood and symptoms", "Record meals manually, by barcode or photo"],
   },
   {
     when: "Every week",
-    items: ["A check-in filled from your daily entries", "A new weekly theme", "A progress report, released after your clinician approves it"],
+    items: ["Set a weekly goal and complete a check-in", "Review your progress charts and daily trends", "Reflect on wins, challenges and next steps"],
   },
   {
-    when: "Days 30, 60 and 90",
-    items: ["Lab follow-ups as your clinician advises", "A fresh look at your progress", "On day 90, your letter unlocks"],
+    when: "With your care team",
+    items: ["Send symptoms or questions to your clinician", "Receive clinical responses only after clinician review", "Access progress reports after your clinician releases them"],
   },
 ];
 
@@ -84,7 +82,7 @@ export default function HowItWorks() {
         </Reveal>
 
         <h3 className={`${headingFont.className} mt-16 text-2xl lg:text-center`}>Kick off</h3>
-        <ol className="mt-8 grid lg:grid-cols-5">
+        <ol className="mt-8 grid lg:grid-cols-3">
           {START_STEPS.map((step, i) => (
             <li key={step.title} className="relative">
               {/* Connector to the next step: down on small screens, across on large ones */}
@@ -135,9 +133,9 @@ export default function HowItWorks() {
           <div>
             <p className={`${headingFont.className} text-xl`}>A clinician stays with you</p>
             <p className="mt-3 text-sm leading-relaxed">
-              Your clinician follows your trends between visits, so concerns can be
-              picked up early and your plan adjusted. AI helps prepare drafts, and a
-              clinician reviews them before they reach you.
+              Your care team reviews your baseline, symptoms and progress. Clinical
+              responses and reports are shared only after clinician review. AI can
+              help prepare drafts, but a clinician approves them before they reach you.
             </p>
           </div>
           <div>

@@ -1,11 +1,24 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import Navbar from '@/components/Navbar';
+import HowItWorks from '@/components/HowItWorks';
 import HomePage from '@/app/page';
 import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
 
 describe('single-page website', () => {
+  it('describes the current app onboarding and member features', () => {
+    render(<HowItWorks />);
+
+    expect(screen.getByText('Clinician review')).toBeInTheDocument();
+    expect(screen.getByText(/Sign up with Google or email/)).toBeInTheDocument();
+    expect(screen.getByText(/daily programme tools open once your enrollment is approved/i)).toBeInTheDocument();
+    expect(screen.getByText('With your care team')).toBeInTheDocument();
+    expect(screen.getByText(/Log blood sugar, movement, hydration, sleep, mood and symptoms/)).toBeInTheDocument();
+    expect(screen.getByText(/Set a weekly goal and complete a check-in/)).toBeInTheDocument();
+    expect(screen.queryByText(/Add your markers|Write your letter|letter unlocks|Days 30, 60 and 90/i)).not.toBeInTheDocument();
+  });
+
   it('renders the navbar and hero on the homepage', () => {
     render(<HomePage />);
     expect(screen.getByRole('heading', { name: 'Your Path to Better Health' })).toBeInTheDocument();
