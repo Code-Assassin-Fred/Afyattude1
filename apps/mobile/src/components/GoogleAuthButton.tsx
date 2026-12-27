@@ -1,14 +1,21 @@
-import {
-  GoogleSignin,
-  isErrorWithCode,
-  isSuccessResponse,
-  statusCodes,
-} from '@react-native-google-signin/google-signin';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { TurboModuleRegistry, View } from 'react-native';
 import type { ActionId } from '@afyattude/shared-types';
 import { ActionButton, StatusBanner } from './ThemeComponents';
 import { firebaseGoogleWebClientId } from '../services/firebase';
+
+type GoogleSigninModule = typeof import('@react-native-google-signin/google-signin');
+
+function getNativeGoogleSignin(): GoogleSigninModule | null {
+  try {
+    if (!TurboModuleRegistry?.get?.('RNGoogleSignin')) {
+      return null;
+    }
+    return require('@react-native-google-signin/google-signin') as GoogleSigninModule;
+  } catch {
+    return null;
+  }
+}
 
 export function GoogleAuthButton({
   actionId,
@@ -39,8 +46,29 @@ export function GoogleAuthButton({
     );
   }
 
+  const nativeGoogleSignin = getNativeGoogleSignin();
+  if (!nativeGoogleSignin) {
+    return (
+      <View>
+        <StatusBanner
+          title="Google sign-in requires a Dev Build / APK"
+          message="Expo Go does not include the native Google Sign-In module. Use email & password in Expo Go, or run a development/preview APK build to test Google sign-in."
+          tone="info"
+        />
+        <ActionButton
+          actionId={actionId}
+          label="Google sign-in unavailable in Expo Go"
+          onPress={() => undefined}
+          disabled
+          variant="secondary"
+        />
+      </View>
+    );
+  }
+
   return (
     <ConfiguredGoogleAuthButton
+      nativeGoogleSignin={nativeGoogleSignin}
       actionId={actionId}
       label={label}
       loading={loading}
@@ -50,16 +78,19 @@ export function GoogleAuthButton({
 }
 
 function ConfiguredGoogleAuthButton({
+  nativeGoogleSignin,
   actionId,
   label,
   loading,
   onIdToken,
 }: {
+  nativeGoogleSignin: GoogleSigninModule;
   actionId: ActionId;
   label: string;
   loading: boolean;
   onIdToken: (idToken: string) => Promise<void>;
 }) {
+  const { GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes } = nativeGoogleSignin;
   const [signingIn, setSigningIn] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -67,7 +98,7 @@ function ConfiguredGoogleAuthButton({
     GoogleSignin.configure({
       webClientId: firebaseGoogleWebClientId,
     });
-  }, []);
+  }, [GoogleSignin]);
 
   const handlePress = async () => {
     setErrorMsg(null);
