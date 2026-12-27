@@ -122,7 +122,7 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#091405]">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:h-24 sm:px-6 lg:h-28">
+        <div className="mx-auto flex h-[6.25rem] max-w-7xl items-center justify-between gap-4 px-4 sm:h-24 sm:px-6 lg:h-28">
           <Logo />
 
           <div className="flex items-center gap-3 sm:gap-5 2xl:gap-8">
