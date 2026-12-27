@@ -52,11 +52,16 @@ export interface AiReportNarrativeRequest {
 
 export interface AiVisionAnalyzeRequest {
   object_key: string;
+  image_url?: string | null;
+  image_base64?: string | null;
+  image_mime_type?: 'image/jpeg' | 'image/png' | 'image/webp';
   caption?: string | null;
 }
 
 export interface AiParsedCandidate {
   food_query: string;
+  food_name?: string;
+  search_keywords?: string[];
   household_qty_label: string | null;
   estimated_grams: number;
   confidence: number;
@@ -91,6 +96,7 @@ export class AiServiceClient {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
+          'x-internal-secret': this.internalSecret,
           'x-internal-service-secret': this.internalSecret,
         },
         body: JSON.stringify(body),
@@ -163,10 +169,34 @@ export class AiServiceClient {
     return `During this ${req.report_period} period, average daily net carbs were ${avgCarbs} g, average fasting glucose was ${avgGlucose} mmol/L, and ${fastingCount} fasting session(s) were completed. Pending clinician review and guidance.`;
   }
 
+  private normalizeSnapResult(raw: {
+    candidates?: Array<{
+      food_query?: string;
+      food_name?: string;
+      search_keywords?: string[];
+      household_qty_label?: string | null;
+      estimated_grams?: number;
+      confidence?: number;
+    }>;
+    clarifying_prompts?: Array<{ id: string; question: string; options: string[] }>;
+  }): AiSnapResult {
+    return {
+      candidates: (raw.candidates ?? []).map((c) => ({
+        food_query: c.food_query ?? c.food_name ?? c.search_keywords?.[0] ?? 'meal item',
+        food_name: c.food_name ?? c.food_query,
+        search_keywords: c.search_keywords ?? [],
+        household_qty_label: c.household_qty_label ?? null,
+        estimated_grams: Number(c.estimated_grams) > 0 ? Number(c.estimated_grams) : 100,
+        confidence: Number(c.confidence) || 0.7,
+      })),
+      clarifying_prompts: raw.clarifying_prompts ?? [],
+    };
+  }
+
   async analyzeMealPhoto(req: AiVisionAnalyzeRequest): Promise<AiSnapResult> {
-    const remote = await this.postJson<AiSnapResult>('/internal/v1/vision/analyze-meal', req);
+    const remote = await this.postJson<Record<string, unknown>>('/internal/v1/vision/analyze-meal', req);
     if (remote) {
-      return remote;
+      return this.normalizeSnapResult(remote as Parameters<AiServiceClient['normalizeSnapResult']>[0]);
     }
 
     const captionText = (req.caption ?? 'sukuma wiki and boiled eggs').trim();
@@ -174,9 +204,9 @@ export class AiServiceClient {
   }
 
   async parseMealText(req: { text: string; language: string }): Promise<AiSnapResult> {
-    const remote = await this.postJson<AiSnapResult>('/internal/v1/nlp/parse-meal', req);
+    const remote = await this.postJson<Record<string, unknown>>('/internal/v1/nutrition/parse-text', req);
     if (remote) {
-      return remote;
+      return this.normalizeSnapResult(remote as Parameters<AiServiceClient['normalizeSnapResult']>[0]);
     }
 
     const lower = req.text.toLowerCase();

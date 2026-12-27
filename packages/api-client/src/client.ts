@@ -392,11 +392,21 @@ export class AfyattudeApiClient {
   };
 
   readonly weeklyPlans = {
+    getActive: (options?: RequestOptions) =>
+      this.request<NutritionSchemas['WeeklySchedule']>('GET', '/v1/meal-plans/weekly-schedules', {
+        options,
+      }),
     upsert: (input: NutritionSchemas['WeeklyScheduleInput'], options?: RequestOptions) =>
       this.request<NutritionSchemas['WeeklySchedule']>('PUT', '/v1/meal-plans/weekly-schedules', {
         body: input,
         options,
       }),
+    removeSlot: (slotId: string, options?: RequestOptions) =>
+      this.request<NutritionSchemas['WeeklySchedule']>(
+        'DELETE',
+        `/v1/meal-plans/weekly-schedules/slots/${encodeURIComponent(slotId)}`,
+        { options },
+      ),
     getToday: (params?: { date?: string }, options?: RequestOptions) =>
       this.request<NutritionSchemas['TodayPlannedMealsResponse']>(
         'GET',

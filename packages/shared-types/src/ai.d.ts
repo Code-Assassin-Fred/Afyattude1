@@ -372,11 +372,13 @@ export interface components {
         };
         SnapVerifyCandidate: {
             /** Format: uuid */
-            food_id: string;
+            food_id: string | null;
             food_name: string;
             household_qty_label?: string | null;
             estimated_grams: number;
             confidence: number;
+            estimated_kcal?: number | null;
+            estimated_net_carbs_g?: number | null;
         };
         SnapVerifyClarifyingPrompt: {
             id: string;

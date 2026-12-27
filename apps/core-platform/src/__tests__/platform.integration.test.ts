@@ -61,7 +61,7 @@ describe('PGlite core integration', () => {
       const migrationCount = await exec.query<{ count: string }>(
         'SELECT COUNT(*)::text AS count FROM public._schema_migrations',
       );
-      expect(Number(migrationCount.rows[0]!.count)).toBe(11);
+      expect(Number(migrationCount.rows[0]!.count)).toBe(12);
     });
   });
 

@@ -72,10 +72,19 @@ export function MobileMemberPortal({ section }: { section: string }) {
   const [challenges, setChallenges] = useState('');
   const [adjustments, setAdjustments] = useState('');
 
-  // Weekly meal schedule
+  // Weekly meal schedule & saved recipes
+  const [mealCardTab, setMealCardTab] = useState<'weekly' | 'recipes'>('weekly');
+  const [weeklySchedule, setWeeklySchedule] = useState<NutritionSchemas['WeeklySchedule'] | null>(null);
+  const [scheduleMode, setScheduleMode] = useState<'direct' | 'recipe'>('direct');
   const [scheduleDay, setScheduleDay] = useState('1');
-  const [scheduleSlot, setScheduleSlot] = useState<'breakfast' | 'lunch' | 'dinner'>('breakfast');
+  const [scheduleSlot, setScheduleSlot] = useState<'breakfast' | 'lunch' | 'dinner' | 'snack_1' | 'snack_2'>('breakfast');
   const [scheduleTitle, setScheduleTitle] = useState('');
+  const [scheduleGrams, setScheduleGrams] = useState('200');
+  const [scheduleRecipeId, setScheduleRecipeId] = useState('');
+  const [scheduleMultiplier, setScheduleMultiplier] = useState('1');
+  const [scheduleNotes, setScheduleNotes] = useState('');
+  const [recipeTitle, setRecipeTitle] = useState('');
+  const [recipeGrams, setRecipeGrams] = useState('150');
 
   // Progress & calculators
   const [charts, setCharts] = useState<CoreSchemas['ProgressChartsResponse'] | null>(null);
@@ -90,14 +99,16 @@ export function MobileMemberPortal({ section }: { section: string }) {
   const [triageItems, setTriageItems] = useState<AiSchemas['TriageMemberView'][]>([]);
   const [reports, setReports] = useState<AiSchemas['ProgressReport'][]>([]);
   const [messageText, setMessageText] = useState('');
-  const [savedRecipes, setSavedRecipes] = useState<Array<{ id?: string; name?: string; total_net_carbs_g?: number }>>([]);
+  const [savedRecipes, setSavedRecipes] = useState<NutritionSchemas['SavedMeal'][]>([]);
   const [reportUrl, setReportUrl] = useState('');
 
   const refresh = useCallback(async () => {
     try {
-      const [fasting, meals, triage, released, chartData, weeklyPrefill] = await Promise.all([
+      const [fasting, meals, activeWeekly, savedMealsRes, triage, released, chartData, weeklyPrefill] = await Promise.all([
         mobileApiClient.journal.getActiveFasting(),
         mobileApiClient.weeklyPlans.getToday({ date: todayIso() }),
+        mobileApiClient.weeklyPlans.getActive(),
+        mobileApiClient.nutrition.listSavedMeals({ scope: 'all' }),
         mobileApiClient.triage.listMy(),
         mobileApiClient.reports.listMyReleased(),
         mobileApiClient.journal.getProgressCharts({ days: 30 }),
@@ -106,6 +117,8 @@ export function MobileMemberPortal({ section }: { section: string }) {
       setActiveFast(fasting.session);
       await store.saveActiveFasting(fasting.session);
       setPlanned(meals);
+      setWeeklySchedule(activeWeekly);
+      setSavedRecipes(savedMealsRes.items ?? []);
       await store.saveWeeklyScheduleToday(meals);
       setTriageItems(triage.items);
       setReports(released.items.filter((r) => r.review_status === 'approved_released'));
@@ -115,15 +128,6 @@ export function MobileMemberPortal({ section }: { section: string }) {
       const cached = await store.getWeeklyScheduleToday(todayIso());
       setPlanned(cached);
       setActiveFast(await store.getActiveFasting());
-    }
-    try {
-      const saved = await mobileApiClient.request<{ items?: Array<{ id?: string; name?: string; total_net_carbs_g?: number }> }>(
-        'GET',
-        '/v1/nutrition/saved-meals',
-      );
-      setSavedRecipes(saved.items ?? []);
-    } catch {
-      // Optional offline fallback
     }
   }, [store]);
 
@@ -174,53 +178,200 @@ export function MobileMemberPortal({ section }: { section: string }) {
   };
 
   if (section === 'meals') {
+    const dayNames: Record<number, string> = {
+      1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun',
+    };
+    const weeklySlots = weeklySchedule?.slots ?? [];
     return (
       <ScreenContainer>
+        {message ? <StatusBanner title="Meals" message={message} tone="info" /> : null}
         <Card>
-          <SectionTitle title="Weekly meal plan & saved recipes" subtitle="Set a weekly meal schedule or log meals below." />
-          <TextField label="Day of week (1=Mon .. 7=Sun)" value={scheduleDay} onChangeText={setScheduleDay} keyboardType="numeric" />
+          <SectionTitle title="Weekly meal plans & saved recipes" subtitle="Switch between your weekly meal schedule and saved recipes." />
           <View style={styles.row}>
-            {(['breakfast', 'lunch', 'dinner'] as const).map((slotOption) => (
-              <ActionButton
-                key={slotOption}
-                actionId="weekly_plan.upsert"
-                label={slotOption}
-                variant={scheduleSlot === slotOption ? 'primary' : 'secondary'}
-                onPress={() => setScheduleSlot(slotOption)}
-              />
-            ))}
+            <ActionButton
+              actionId="weekly_plan.upsert"
+              label="Weekly meal plans"
+              variant={mealCardTab === 'weekly' ? 'primary' : 'secondary'}
+              onPress={() => setMealCardTab('weekly')}
+            />
+            <ActionButton
+              actionId="saved_meal.create"
+              label={`Saved recipes (${savedRecipes.length})`}
+              variant={mealCardTab === 'recipes' ? 'primary' : 'secondary'}
+              onPress={() => setMealCardTab('recipes')}
+            />
           </View>
-          <TextField label="Planned meal title" value={scheduleTitle} onChangeText={setScheduleTitle} placeholder="e.g. Grilled tilapia & greens" />
-          <ActionButton
-            actionId="weekly_plan.upsert"
-            label="Add to weekly plan"
-            loading={isSubmitting}
-            onPress={async () => {
-              if (!scheduleTitle.trim()) return;
-              const ok = await submit(
-                'weekly_plan.upsert',
-                {
-                  slots: [
+
+          {mealCardTab === 'weekly' ? (
+            <>
+              <View style={styles.row}>
+                <ActionButton
+                  actionId="weekly_plan.upsert"
+                  label="Write directly"
+                  variant={scheduleMode === 'direct' ? 'primary' : 'secondary'}
+                  onPress={() => setScheduleMode('direct')}
+                />
+                <ActionButton
+                  actionId="weekly_plan.upsert"
+                  label="From saved recipes"
+                  variant={scheduleMode === 'recipe' ? 'primary' : 'secondary'}
+                  onPress={() => setScheduleMode('recipe')}
+                />
+              </View>
+              <TextField label="Day of week (1=Mon .. 7=Sun)" value={scheduleDay} onChangeText={setScheduleDay} keyboardType="numeric" />
+              <View style={styles.row}>
+                {(['breakfast', 'lunch', 'dinner', 'snack_1', 'snack_2'] as const).map((slotOption) => (
+                  <ActionButton
+                    key={slotOption}
+                    actionId="weekly_plan.upsert"
+                    label={slotOption}
+                    variant={scheduleSlot === slotOption ? 'primary' : 'secondary'}
+                    onPress={() => setScheduleSlot(slotOption)}
+                  />
+                ))}
+              </View>
+              {scheduleMode === 'recipe' ? (
+                <>
+                  <Text style={styles.body}>Tap a saved recipe to assign:</Text>
+                  <View style={styles.row}>
+                    {savedRecipes.map((r) => (
+                      <ActionButton
+                        key={r.id}
+                        actionId="weekly_plan.upsert"
+                        label={r.name}
+                        variant={scheduleRecipeId === r.id ? 'primary' : 'secondary'}
+                        onPress={() => setScheduleRecipeId(r.id)}
+                      />
+                    ))}
+                  </View>
+                  <TextField label="Servings / multiplier" value={scheduleMultiplier} onChangeText={setScheduleMultiplier} keyboardType="decimal-pad" />
+                </>
+              ) : (
+                <>
+                  <TextField label="Planned meal / recipe title" value={scheduleTitle} onChangeText={setScheduleTitle} placeholder="e.g. Grilled tilapia & greens" />
+                  <TextField label="Amount (grams)" value={scheduleGrams} onChangeText={setScheduleGrams} keyboardType="numeric" />
+                </>
+              )}
+              <TextField label="Notes (optional)" value={scheduleNotes} onChangeText={setScheduleNotes} placeholder="e.g. 2 eggs + 1.5 cups sukuma" />
+              <ActionButton
+                actionId="weekly_plan.upsert"
+                label="Add to weekly plan"
+                loading={isSubmitting}
+                onPress={async () => {
+                  const chosen = savedRecipes.find((r) => r.id === scheduleRecipeId);
+                  const titleToSave = scheduleMode === 'recipe' ? (chosen?.name ?? 'Saved recipe') : scheduleTitle.trim();
+                  if (!titleToSave) return;
+                  const ok = await submit(
+                    'weekly_plan.upsert',
                     {
-                      day_of_week: Math.min(7, Math.max(1, Number(scheduleDay) || 1)),
-                      meal_slot: scheduleSlot,
-                      planned_title: scheduleTitle.trim(),
+                      name: 'My Weekly Meal Plan',
+                      slots: [
+                        {
+                          day_of_week: Math.min(7, Math.max(1, Number(scheduleDay) || 1)),
+                          meal_slot: scheduleSlot,
+                          saved_meal_id: scheduleMode === 'recipe' ? scheduleRecipeId : null,
+                          planned_title: titleToSave,
+                          grams: scheduleMode === 'direct' ? Number(scheduleGrams) || 100 : null,
+                          portion_multiplier: scheduleMode === 'recipe' ? Number(scheduleMultiplier) || 1 : 1,
+                          notes: scheduleNotes.trim() || null,
+                        },
+                      ],
                     },
-                  ],
-                },
-                refresh,
-              );
-              if (ok) setScheduleTitle('');
-            }}
-          />
-          {savedRecipes.length ? (
-            savedRecipes.slice(0, 5).map((r, idx) => (
-              <Text key={r.id ?? String(idx)} style={styles.body}>
-                - {r.name} ({r.total_net_carbs_g ?? '—'}g net carbs)
-              </Text>
-            ))
+                    refresh,
+                  );
+                  if (ok) {
+                    setScheduleTitle('');
+                    setScheduleNotes('');
+                  }
+                }}
+              />
+              {weeklySlots.length > 0 ? (
+                weeklySlots.map((slot, idx) => (
+                  <View key={slot.id ?? String(idx)} style={styles.slotRowItem}>
+                    <Text style={styles.body}>
+                      {dayNames[slot.day_of_week] ?? `Day ${slot.day_of_week}`} · {slot.meal_slot}: {slot.planned_title ?? slot.saved_meal_name ?? slot.food_name ?? 'Meal'} ({slot.grams ? `${slot.grams}g` : `${slot.portion_multiplier}x`})
+                    </Text>
+                    {slot.id ? (
+                      <ActionButton
+                        actionId="weekly_plan.upsert"
+                        label="Remove"
+                        variant="secondary"
+                        onPress={async () => {
+                          try {
+                            await mobileApiClient.weeklyPlans.removeSlot(slot.id!);
+                            await refresh();
+                          } catch {
+                            setMessage('Could not remove weekly slot.');
+                          }
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                ))
+              ) : (
+                <Text style={styles.body}>No weekly meal slots configured yet.</Text>
+              )}
+            </>
           ) : (
-            <Text style={styles.body}>No saved recipes yet. Log a meal below by barcode, photo, or manual entry.</Text>
+            <>
+              <TextField label="New recipe title" value={recipeTitle} onChangeText={setRecipeTitle} placeholder="e.g. Sukuma & Grilled Tilapia" />
+              <TextField label="Amount (grams)" value={recipeGrams} onChangeText={setRecipeGrams} keyboardType="numeric" />
+              <ActionButton
+                actionId="saved_meal.create"
+                label="Save recipe"
+                loading={isSubmitting}
+                onPress={async () => {
+                  if (!recipeTitle.trim()) return;
+                  const ok = await submit(
+                    'saved_meal.create',
+                    { name: recipeTitle.trim(), scope: 'personal', items: [] },
+                    refresh,
+                  );
+                  if (ok) setRecipeTitle('');
+                }}
+              />
+              {savedRecipes.length ? (
+                savedRecipes.map((r, idx) => (
+                  <View key={r.id ?? String(idx)} style={styles.slotRowItem}>
+                    <Text style={styles.body}>
+                      {r.name} ({r.serving_net_carbs_g ?? 0}g net carbs · {r.serving_kcal ?? 0} kcal)
+                    </Text>
+                    <View style={styles.row}>
+                      <ActionButton
+                        actionId="meal_log.create_manual"
+                        label="Log now"
+                        onPress={() =>
+                          submit(
+                            'meal_log.create_manual',
+                            {
+                              log_date: todayIso(),
+                              meal_slot: 'lunch',
+                              logging_method: 'saved_meal',
+                              saved_meal_id: r.id,
+                              title: r.name,
+                              items: r.items ?? [],
+                            },
+                            refresh,
+                          )
+                        }
+                      />
+                      <ActionButton
+                        actionId="weekly_plan.upsert"
+                        label="Add to plan"
+                        variant="secondary"
+                        onPress={() => {
+                          setScheduleMode('recipe');
+                          setScheduleRecipeId(r.id);
+                          setMealCardTab('weekly');
+                        }}
+                      />
+                    </View>
+                  </View>
+                ))
+              ) : (
+                <Text style={styles.body}>No saved recipes yet. Save a recipe above or log a meal below.</Text>
+              )}
+            </>
           )}
         </Card>
         <MealLogScreen embedded />
@@ -548,6 +699,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  slotRowItem: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#E1E5E3' },
   metricBox: {
     flex: 1,
     minWidth: 90,

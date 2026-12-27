@@ -306,11 +306,11 @@ export const ACTION_CATALOG: ReadonlyArray<RegisteredAction> = [
     requiresApprovedEnrollment: false,
     inputSchema: {
       type: 'object',
-      required: ['name', 'scope', 'items'],
+      required: ['name'],
       properties: {
         name: { type: 'string', minLength: 1 },
         scope: { type: 'string', enum: ['personal', 'family', 'admin_template'] },
-        items: { type: 'array', minItems: 1 },
+        items: { type: 'array' },
       },
     },
   },
@@ -341,9 +341,9 @@ export const ACTION_CATALOG: ReadonlyArray<RegisteredAction> = [
     requiresApprovedEnrollment: false,
     inputSchema: {
       type: 'object',
-      required: ['name', 'slots'],
+      required: ['slots'],
       properties: {
-        name: { type: 'string', minLength: 1 },
+        name: { type: 'string' },
         slots: { type: 'array' },
       },
     },
@@ -392,13 +392,13 @@ export const ACTION_CATALOG: ReadonlyArray<RegisteredAction> = [
     requiresApprovedEnrollment: true,
     inputSchema: {
       type: 'object',
-      required: ['log_date', 'meal_slot', 'logging_method', 'title', 'items'],
+      required: ['log_date', 'meal_slot', 'logging_method', 'title'],
       properties: {
         log_date: { type: 'string', format: 'date' },
         meal_slot: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack_1', 'snack_2'] },
         logging_method: { type: 'string', enum: ['manual', 'saved_meal', 'barcode', 'typed_text', 'snap_verify'] },
         title: { type: 'string', minLength: 1 },
-        items: { type: 'array', minItems: 1 },
+        items: { type: 'array' },
       },
     },
   },
@@ -782,9 +782,9 @@ export const ACTION_CATALOG: ReadonlyArray<RegisteredAction> = [
     requiresApprovedEnrollment: false,
     inputSchema: {
       type: 'object',
-      required: ['name', 'slots'],
+      required: ['slots'],
       properties: {
-        name: { type: 'string', minLength: 1 },
+        name: { type: 'string' },
         slots: { type: 'array' },
       },
     },

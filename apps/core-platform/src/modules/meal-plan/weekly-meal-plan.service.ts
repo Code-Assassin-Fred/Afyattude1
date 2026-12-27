@@ -12,16 +12,19 @@ export type ScheduleSlotInput = {
   meal_slot: 'breakfast' | 'lunch' | 'dinner' | 'snack_1' | 'snack_2';
   saved_meal_id?: string | null;
   custom_food_id?: string | null;
+  planned_title?: string | null;
+  grams?: number | null;
   portion_multiplier?: number;
   notes?: string | null;
 }
 
 export interface WeeklyScheduleInput {
   id?: string | null;
-  name: string;
+  name?: string | null;
   household_id?: string | null;
   track_code?: MealTrackCode | null;
   auto_rollover?: boolean;
+  replace_all?: boolean;
   slots: ScheduleSlotInput[];
 }
 
@@ -34,10 +37,14 @@ export class WeeklyMealPlanService {
 
   private async hydrateSchedule(exec: DbExecutor, row: Record<string, unknown>) {
     const slotsRes = await exec.query<Record<string, unknown>>(
-      `SELECT id, day_of_week, meal_slot, saved_meal_id, custom_food_id, portion_multiplier, notes
-       FROM meal_plan.schedule_slots
-       WHERE schedule_id = $1
-       ORDER BY day_of_week ASC, meal_slot ASC`,
+      `SELECT ss.id, ss.day_of_week, ss.meal_slot, ss.saved_meal_id, ss.custom_food_id,
+              ss.planned_title, ss.grams, ss.portion_multiplier, ss.notes,
+              sm.name AS saved_meal_name, f.name AS food_name
+       FROM meal_plan.schedule_slots ss
+       LEFT JOIN nutrition.saved_meals sm ON sm.id = ss.saved_meal_id
+       LEFT JOIN nutrition.foods f ON f.id = ss.custom_food_id
+       WHERE ss.schedule_id = $1
+       ORDER BY ss.day_of_week ASC, ss.meal_slot ASC`,
       [row.id],
     );
     return {
@@ -45,9 +52,82 @@ export class WeeklyMealPlanService {
       slots: slotsRes.rows.map((s) => ({
         ...s,
         day_of_week: Number(s.day_of_week),
+        grams: s.grams != null ? Number(s.grams) : null,
         portion_multiplier: Number(s.portion_multiplier),
+        planned_title:
+          (s.planned_title as string | null) ??
+          (s.saved_meal_name as string | null) ??
+          (s.food_name as string | null) ??
+          null,
       })),
     };
+  }
+
+  private async findActiveScheduleId(exec: DbExecutor, actor: AuthenticatedActor): Promise<string | null> {
+    const schedRes = await exec.query<{ id: string }>(
+      `SELECT id FROM meal_plan.weekly_schedules
+       WHERE tenant_id = $1 AND is_active = true AND is_admin_template = false
+         AND (
+           household_id IN (
+             SELECT household_id FROM nutrition.household_members
+             WHERE user_id = $2 AND share_weekly_schedule = true
+           )
+           OR owner_user_id = $2
+         )
+       ORDER BY (household_id IS NOT NULL) DESC, created_at DESC
+       LIMIT 1`,
+      [actor.tenantId, actor.actorId],
+    );
+    return schedRes.rows[0]?.id ?? null;
+  }
+
+  async getActiveSchedule(actor: AuthenticatedActor) {
+    return this.db.withActorContext(
+      { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
+      async (exec) => {
+        const scheduleId = await this.findActiveScheduleId(exec, actor);
+        if (!scheduleId) {
+          return {
+            id: null,
+            name: 'My Weekly Meal Plan',
+            is_active: true,
+            auto_rollover: true,
+            slots: [],
+          };
+        }
+        const rowRes = await exec.query<Record<string, unknown>>(
+          'SELECT * FROM meal_plan.weekly_schedules WHERE id = $1',
+          [scheduleId],
+        );
+        return this.hydrateSchedule(exec, rowRes.rows[0]!);
+      },
+    );
+  }
+
+  async removeSlot(actor: AuthenticatedActor, slotId: string) {
+    return this.db.withActorContext(
+      { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
+      async (exec) => {
+        const delRes = await exec.query<{ id: string; schedule_id: string }>(
+          `DELETE FROM meal_plan.schedule_slots ss
+           USING meal_plan.weekly_schedules ws
+           WHERE ss.id = $1 AND ss.schedule_id = ws.id AND ws.tenant_id = $2
+             AND (ws.owner_user_id = $3 OR ws.household_id IN (
+               SELECT household_id FROM nutrition.household_members WHERE user_id = $3
+             ))
+           RETURNING ss.id, ss.schedule_id`,
+          [slotId, actor.tenantId, actor.actorId],
+        );
+        if (!delRes.rows[0]) {
+          throw notFound('Weekly schedule slot not found', actor.traceId);
+        }
+        const rowRes = await exec.query<Record<string, unknown>>(
+          'SELECT * FROM meal_plan.weekly_schedules WHERE id = $1',
+          [delRes.rows[0].schedule_id],
+        );
+        return this.hydrateSchedule(exec, rowRes.rows[0]!);
+      },
+    );
   }
 
   async upsertSchedule(
@@ -62,8 +142,13 @@ export class WeeklyMealPlanService {
     return this.db.withActorContext(
       { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
       async (exec) => {
-        const scheduleId = input.id ?? crypto.randomUUID();
+        const existingId =
+          !input.id && !isAdminTemplate && !input.household_id
+            ? await this.findActiveScheduleId(exec, actor)
+            : null;
+        const scheduleId = input.id ?? existingId ?? crypto.randomUUID();
         const ownerUserId = isAdminTemplate || input.household_id ? null : actor.actorId;
+        const scheduleName = (input.name ?? '').trim() || 'My Weekly Meal Plan';
 
         const res = await exec.query<Record<string, unknown>>(
           `INSERT INTO meal_plan.weekly_schedules (
@@ -71,9 +156,9 @@ export class WeeklyMealPlanService {
             is_admin_template, name, is_active, auto_rollover
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8)
           ON CONFLICT (id) DO UPDATE SET
-            name = EXCLUDED.name,
-            household_id = EXCLUDED.household_id,
-            track_code = EXCLUDED.track_code,
+            name = COALESCE(NULLIF($9, ''), meal_plan.weekly_schedules.name),
+            household_id = COALESCE(EXCLUDED.household_id, meal_plan.weekly_schedules.household_id),
+            track_code = COALESCE(EXCLUDED.track_code, meal_plan.weekly_schedules.track_code),
             auto_rollover = EXCLUDED.auto_rollover,
             is_active = true
           RETURNING *`,
@@ -84,26 +169,39 @@ export class WeeklyMealPlanService {
             input.household_id ?? null,
             input.track_code ?? null,
             isAdminTemplate,
-            input.name,
+            scheduleName,
             input.auto_rollover ?? true,
+            (input.name ?? '').trim(),
           ],
         );
 
-        await exec.query('DELETE FROM meal_plan.schedule_slots WHERE schedule_id = $1', [
-          scheduleId,
-        ]);
+        const shouldReplaceAll = input.replace_all === true || Boolean(input.id && !existingId && input.slots.length > 1);
+        if (shouldReplaceAll) {
+          await exec.query('DELETE FROM meal_plan.schedule_slots WHERE schedule_id = $1', [
+            scheduleId,
+          ]);
+        }
 
         for (const slot of input.slots) {
           await exec.query(
             `INSERT INTO meal_plan.schedule_slots
-              (schedule_id, day_of_week, meal_slot, saved_meal_id, custom_food_id, portion_multiplier, notes)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+              (schedule_id, day_of_week, meal_slot, saved_meal_id, custom_food_id, planned_title, grams, portion_multiplier, notes)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             ON CONFLICT (schedule_id, day_of_week, meal_slot) DO UPDATE SET
+               saved_meal_id = EXCLUDED.saved_meal_id,
+               custom_food_id = EXCLUDED.custom_food_id,
+               planned_title = EXCLUDED.planned_title,
+               grams = EXCLUDED.grams,
+               portion_multiplier = EXCLUDED.portion_multiplier,
+               notes = EXCLUDED.notes`,
             [
               scheduleId,
               slot.day_of_week,
               slot.meal_slot,
               slot.saved_meal_id ?? null,
               slot.custom_food_id ?? null,
+              slot.planned_title ?? null,
+              slot.grams ?? null,
               slot.portion_multiplier ?? 1.0,
               slot.notes ?? null,
             ],
@@ -238,11 +336,15 @@ export class WeeklyMealPlanService {
           meal_slot: string;
           saved_meal_id: string | null;
           custom_food_id: string | null;
+          planned_title: string | null;
+          grams: string | number | null;
           portion_multiplier: string | number;
+          notes: string | null;
           saved_meal_name: string | null;
           food_name: string | null;
         }>(
-          `SELECT ss.id, ss.meal_slot, ss.saved_meal_id, ss.custom_food_id, ss.portion_multiplier,
+          `SELECT ss.id, ss.meal_slot, ss.saved_meal_id, ss.custom_food_id,
+                  ss.planned_title, ss.grams, ss.portion_multiplier, ss.notes,
                   sm.name AS saved_meal_name, f.name AS food_name
            FROM meal_plan.schedule_slots ss
            LEFT JOIN nutrition.saved_meals sm ON sm.id = ss.saved_meal_id
@@ -299,8 +401,10 @@ export class WeeklyMealPlanService {
             weekly_slot_id: s.id,
             meal_slot: s.meal_slot,
             status: logStatusBySlot.get(s.id) ?? 'unconfirmed',
-            planned_title: s.saved_meal_name ?? s.food_name ?? null,
+            planned_title: s.planned_title ?? s.saved_meal_name ?? s.food_name ?? null,
+            grams: s.grams != null ? Number(s.grams) : null,
             portion_multiplier: Number(s.portion_multiplier),
+            notes: s.notes ?? null,
             saved_meal: savedMeal,
           });
         }

@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
+  Param,
   Post,
   Put,
   Query,
@@ -21,9 +23,19 @@ export class MealPlanController {
     @Inject(WeeklyMealPlanService) private readonly mealPlan: WeeklyMealPlanService,
   ) {}
 
+  @Get('meal-plans/weekly-schedules')
+  getActiveSchedule(@Req() req: RequestWithActor) {
+    return this.mealPlan.getActiveSchedule(req.actor!);
+  }
+
   @Put('meal-plans/weekly-schedules')
   upsertSchedule(@Req() req: RequestWithActor, @Body() body: WeeklyScheduleInput) {
     return this.mealPlan.upsertSchedule(req.actor!, body, false);
+  }
+
+  @Delete('meal-plans/weekly-schedules/slots/:slot_id')
+  removeSlot(@Req() req: RequestWithActor, @Param('slot_id') slotId: string) {
+    return this.mealPlan.removeSlot(req.actor!, slotId);
   }
 
   @Get('meal-plans/weekly-schedules/today')

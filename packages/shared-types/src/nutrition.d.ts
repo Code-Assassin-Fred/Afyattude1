@@ -376,12 +376,18 @@ export interface components {
             items: components["schemas"]["SavedMealItemInput"][];
         };
         ScheduleSlotInput: {
+            /** Format: uuid */
+            id?: string;
             day_of_week: number;
             meal_slot: components["schemas"]["MealSlotType"];
             /** Format: uuid */
             saved_meal_id?: string | null;
             /** Format: uuid */
             custom_food_id?: string | null;
+            planned_title?: string | null;
+            grams?: number | null;
+            saved_meal_name?: string | null;
+            food_name?: string | null;
             /** @default 1 */
             portion_multiplier: number;
             notes?: string | null;
@@ -415,7 +421,9 @@ export interface components {
                 /** @enum {string} */
                 status: "unconfirmed" | "confirmed" | "swapped";
                 planned_title?: string | null;
+                grams?: number | null;
                 portion_multiplier?: number;
+                notes?: string | null;
                 saved_meal?: components["schemas"]["SavedMeal"] | null;
             }[];
         };

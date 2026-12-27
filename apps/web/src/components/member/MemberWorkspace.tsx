@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeBmi,
   computeHomaIrFromMmol,
@@ -24,7 +24,7 @@ import {
   TextInput,
 } from '@/components/ui';
 import { PortalState, RecordList, TrendChart } from '@/components/PortalStates';
-import { bffAuth, extractErrorMessage, homeRouteFor } from '@/lib/api';
+import { bffAuth, extractErrorMessage, homeRouteFor, webApiClient } from '@/lib/api';
 import {
   errorMessage,
   isRecord,
@@ -750,6 +750,32 @@ function PlannedMeal({ meal, refresh }: { meal: PortalRecord; refresh: () => voi
 }
 
 /* ----------------------------------------------------------------- 3. Meals */
+const WEEKDAY_NAMES: Record<string, string> = {
+  '1': 'Monday',
+  '2': 'Tuesday',
+  '3': 'Wednesday',
+  '4': 'Thursday',
+  '5': 'Friday',
+  '6': 'Saturday',
+  '7': 'Sunday',
+};
+
+type SnapCandidateRow = {
+  food_id: string | null;
+  food_name: string;
+  household_qty_label: string | null;
+  estimated_grams: number;
+  confidence: number;
+  estimated_kcal?: number | null;
+  estimated_net_carbs_g?: number | null;
+};
+
+type ClarifyingPromptRow = {
+  id: string;
+  question: string;
+  options: string[];
+};
+
 function MealsPanel() {
   const weeklyPlan = usePortalResource<unknown>('/v1/meal-plans/weekly-schedules');
   const todayPlan = usePortalResource<unknown>('/v1/meal-plans/weekly-schedules/today');
@@ -758,28 +784,89 @@ function MealsPanel() {
   const [foodError, setFoodError] = useState<string | null>(null);
   const [barcode, setBarcode] = useState('');
   const [barcodeResult, setBarcodeResult] = useState<PortalRecord | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerNote, setScannerNote] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const [foodSearchQuery, setFoodSearchQuery] = useState('');
+  const [foodSearchResults, setFoodSearchResults] = useState<PortalRecord[]>([]);
+  const [searchingFoods, setSearchingFoods] = useState(false);
+
   const [mealName, setMealName] = useState('');
   const [mealSlot, setMealSlot] = useState('breakfast');
   const [foodId, setFoodId] = useState('');
   const [grams, setGrams] = useState('100');
+  const [selectedRecipeId, setSelectedRecipeId] = useState('');
+  const [selectedPlanDay, setSelectedPlanDay] = useState(() => {
+    const d = new Date().getDay();
+    return String(d === 0 ? 7 : d);
+  });
+
   const [photoFileName, setPhotoFileName] = useState('');
   const [photoKey, setPhotoKey] = useState('');
+  const [analyzingPhoto, setAnalyzingPhoto] = useState(false);
+  const [snapCandidates, setSnapCandidates] = useState<SnapCandidateRow[]>([]);
+  const [clarifyingPrompts, setClarifyingPrompts] = useState<ClarifyingPromptRow[]>([]);
+  const [clarificationSelections, setClarificationSelections] = useState<Record<string, string>>({});
+
+  // Combined card state: 'weekly' | 'recipes'
+  const [planTab, setPlanTab] = useState<'weekly' | 'recipes'>('weekly');
   const [recipeTitle, setRecipeTitle] = useState('');
+  const [recipeGrams, setRecipeGrams] = useState('150');
+  const [recipeFoodId, setRecipeFoodId] = useState('');
+
+  const [scheduleMode, setScheduleMode] = useState<'direct' | 'recipe'>('direct');
   const [scheduleDay, setScheduleDay] = useState('1');
   const [scheduleSlot, setScheduleSlot] = useState('breakfast');
   const [scheduleTitle, setScheduleTitle] = useState('');
+  const [scheduleGrams, setScheduleGrams] = useState('200');
+  const [scheduleRecipeId, setScheduleRecipeId] = useState('');
+  const [scheduleMultiplier, setScheduleMultiplier] = useState('1');
+  const [scheduleNotes, setScheduleNotes] = useState('');
 
-  async function lookupBarcode() {
+  const savedRecipeRows = useMemo(() => rowsFrom(savedMeals.data), [savedMeals.data]);
+  const weeklySlotRows = useMemo(() => {
+    if (isRecord(weeklyPlan.data) && Array.isArray(weeklyPlan.data.slots)) {
+      return weeklyPlan.data.slots.filter(isRecord);
+    }
+    return rowsFrom(weeklyPlan.data);
+  }, [weeklyPlan.data]);
+
+  function stopBarcodeScanner() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setScannerOpen(false);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
+
+  async function lookupBarcodeValue(codeToLookup: string) {
+    const clean = codeToLookup.trim();
+    if (!clean) return;
     setFoodError(null);
     try {
-      const result = await runPortalAction<unknown>('food.lookup_barcode', { barcode: barcode.trim() });
+      const result = await runPortalAction<unknown>('food.lookup_barcode', { barcode: clean });
       const rows = rowsFrom(result);
       const first = rows[0] ?? (isRecord(result) ? result : null);
       if (first) {
         setBarcodeResult(first);
         const selectedId = textValue(first.id, '');
         if (selectedId) setFoodId(selectedId);
-        if (!mealName) setMealName(textValue(first.name, ''));
+        setMealName(textValue(first.name, ''));
+        const servingGrams = Number(first.serving_grams);
+        if (Number.isFinite(servingGrams) && servingGrams > 0) {
+          setGrams(String(servingGrams));
+        }
       } else {
         setFoodError('No matching food found for that barcode. Enter the meal manually below.');
       }
@@ -788,27 +875,235 @@ function MealsPanel() {
     }
   }
 
+  async function startBarcodeScanner() {
+    setScannerNote(null);
+    setFoodError(null);
+    const BarcodeDetectorCtor = (globalThis as unknown as {
+      BarcodeDetector?: new (opts?: { formats?: string[] }) => {
+        detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+      };
+    }).BarcodeDetector;
+
+    if (!BarcodeDetectorCtor || !navigator.mediaDevices?.getUserMedia) {
+      setScannerNote('Camera barcode scanning is not supported in this browser. Please enter the barcode number manually.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      streamRef.current = stream;
+      setScannerOpen(true);
+      const detector = new BarcodeDetectorCtor({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+
+      window.setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          void videoRef.current.play();
+        }
+      }, 50);
+
+      const scanFrame = async () => {
+        if (!streamRef.current || !videoRef.current) return;
+        try {
+          const codes = await detector.detect(videoRef.current);
+          const found = codes.find((c) => c.rawValue)?.rawValue;
+          if (found) {
+            setBarcode(found);
+            stopBarcodeScanner();
+            await lookupBarcodeValue(found);
+            return;
+          }
+        } catch {
+          // ignore transient detection frame errors
+        }
+        if (streamRef.current) {
+          window.requestAnimationFrame(() => {
+            void scanFrame();
+          });
+        }
+      };
+      window.requestAnimationFrame(() => {
+        void scanFrame();
+      });
+    } catch {
+      setScannerNote('Camera permission denied or unavailable. Enter the barcode number manually.');
+      stopBarcodeScanner();
+    }
+  }
+
+  async function searchFoods() {
+    if (!foodSearchQuery.trim()) return;
+    setSearchingFoods(true);
+    setFoodError(null);
+    try {
+      const res = await runPortalAction<{ items?: PortalRecord[] }>('food.search', {
+        q: foodSearchQuery.trim(),
+        limit: 8,
+      });
+      setFoodSearchResults(Array.isArray(res?.items) ? res.items : rowsFrom(res));
+    } catch (cause) {
+      setFoodError(errorMessage(cause));
+    } finally {
+      setSearchingFoods(false);
+    }
+  }
+
+  async function analyzeUploadedPhoto(objectKey: string, captionText?: string | null) {
+    setAnalyzingPhoto(true);
+    try {
+      const analysis = await runPortalAction<{
+        candidates?: SnapCandidateRow[];
+        clarifying_prompts?: ClarifyingPromptRow[];
+      }>('snap_verify.analyze_meal', {
+        object_key: objectKey,
+        caption: captionText || null,
+      });
+      const candidates = Array.isArray(analysis?.candidates) ? analysis.candidates : [];
+      setSnapCandidates(candidates);
+      setClarifyingPrompts(Array.isArray(analysis?.clarifying_prompts) ? analysis.clarifying_prompts : []);
+      setClarificationSelections({});
+      if (candidates.length > 0) {
+        setMealName(candidates.map((c) => c.food_name).join(', '));
+        const totalGrams = candidates.reduce((acc, c) => acc + (Number(c.estimated_grams) || 0), 0);
+        if (totalGrams > 0) setGrams(String(Math.round(totalGrams)));
+        const firstId = candidates.find((c) => c.food_id)?.food_id;
+        if (firstId) setFoodId(firstId);
+      }
+    } catch (cause) {
+      setFoodError(errorMessage(cause));
+    } finally {
+      setAnalyzingPhoto(false);
+    }
+  }
+
   async function handlePhotoUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     setFoodError(null);
     setPhotoFileName(file.name);
+    setSnapCandidates([]);
+    setClarifyingPrompts([]);
+    setClarificationSelections({});
     try {
-      const contentType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      const contentType =
+        file.type === 'image/png' ? 'image/png' : file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
       const upload = await runPortalAction<{ upload_url?: string; object_key?: string }>('snap_verify.presign_upload', {
         content_type: contentType,
         byte_size: file.size,
       });
       if (upload?.upload_url) {
-        await fetch(upload.upload_url, {
+        const putRes = await fetch(upload.upload_url, {
           method: 'PUT',
           headers: { 'Content-Type': contentType },
           body: file,
         });
+        if (!putRes.ok) {
+          throw new Error('Could not upload photo to storage.');
+        }
       }
       if (upload?.object_key) {
         setPhotoKey(upload.object_key);
+        await analyzeUploadedPhoto(upload.object_key, mealName.trim() || null);
       }
+    } catch (cause) {
+      setFoodError(errorMessage(cause));
+    }
+  }
+
+  async function refinePhotoWithAnswers() {
+    if (!photoKey) return;
+    const answers = clarifyingPrompts
+      .filter((p) => clarificationSelections[p.id])
+      .map((p) => `${p.question}: ${clarificationSelections[p.id]}`);
+    await analyzeUploadedPhoto(photoKey, [mealName.trim(), ...answers].filter(Boolean).join('; '));
+  }
+
+  function applySavedRecipeToMealForm(recipe: PortalRecord) {
+    setMealName(textValue(recipe.name, ''));
+    const items = Array.isArray(recipe.items) ? recipe.items : [];
+    const firstItem = items[0] && isRecord(items[0]) ? items[0] : null;
+    if (firstItem) {
+      setFoodId(textValue(firstItem.food_id, ''));
+      setGrams(String(Number(firstItem.grams) || 100));
+    }
+    setSelectedRecipeId(textValue(recipe.id, ''));
+    setSnapCandidates([]);
+  }
+
+  async function logSavedRecipeNow(recipe: PortalRecord, targetSlot = mealSlot) {
+    const items = Array.isArray(recipe.items)
+      ? recipe.items
+          .filter(isRecord)
+          .map((i) => ({ food_id: textValue(i.food_id, ''), grams: Number(i.grams) || 100 }))
+          .filter((i) => Boolean(i.food_id))
+      : [];
+    await action.submit(
+      'meal_log.create_manual',
+      {
+        log_date: todayIso(),
+        meal_slot: targetSlot,
+        logging_method: 'saved_meal',
+        saved_meal_id: textValue(recipe.id, '') || null,
+        title: textValue(recipe.name, 'Saved recipe'),
+        items,
+      },
+      `Logged "${textValue(recipe.name)}" for ${targetSlot}.`,
+      () => todayPlan.reload(),
+    );
+  }
+
+  async function fillDayFromWeeklyPlan(dayNumStr: string) {
+    const daySlots = weeklySlotRows.filter((s) => String(s.day_of_week) === dayNumStr);
+    if (daySlots.length === 0) {
+      setFoodError(`No meals configured for ${WEEKDAY_NAMES[dayNumStr] ?? `Day ${dayNumStr}`} in your weekly plan.`);
+      return;
+    }
+    setFoodError(null);
+    let loggedCount = 0;
+    for (const slot of daySlots) {
+      const slotId = textValue(slot.id, '');
+      const slotMeal = textValue(slot.meal_slot, 'breakfast');
+      const title = textValue(slot.planned_title ?? slot.saved_meal_name ?? slot.food_name, 'Planned meal');
+      const slotGrams = Number(slot.grams) > 0 ? Number(slot.grams) : 100;
+      const savedMealId = textValue(slot.saved_meal_id, '') || null;
+      const customFoodId = textValue(slot.custom_food_id, '') || null;
+      if (slotId && dayNumStr === String(new Date().getDay() === 0 ? 7 : new Date().getDay())) {
+        await runPortalAction('meal_log.confirm_planned', {
+          weekly_slot_id: slotId,
+          log_date: todayIso(),
+          portion_multiplier: Number(slot.portion_multiplier) || 1,
+        });
+      } else {
+        await runPortalAction('meal_log.create_manual', {
+          log_date: todayIso(),
+          meal_slot: slotMeal,
+          logging_method: savedMealId ? 'saved_meal' : 'manual',
+          saved_meal_id: savedMealId,
+          title,
+          items: customFoodId ? [{ food_id: customFoodId, grams: slotGrams }] : [],
+        });
+      }
+      loggedCount += 1;
+    }
+    todayPlan.reload();
+    setFoodError(null);
+    action.submit(
+      'meal_log.confirm_planned',
+      {
+        weekly_slot_id: textValue(daySlots[0]?.id, ''),
+        log_date: todayIso(),
+        portion_multiplier: Number(daySlots[0]?.portion_multiplier) || 1,
+      },
+      `Filled today with ${loggedCount} meal(s) from ${WEEKDAY_NAMES[dayNumStr] ?? 'weekly plan'}.`,
+      () => todayPlan.reload(),
+    ).catch(() => {});
+  }
+
+  async function removeWeeklySlot(slotId: string) {
+    try {
+      await webApiClient.weeklyPlans.removeSlot(slotId);
+      weeklyPlan.reload();
+      todayPlan.reload();
     } catch (cause) {
       setFoodError(errorMessage(cause));
     }
@@ -816,8 +1111,59 @@ function MealsPanel() {
 
   return (
     <div className="space-y-5">
-      <Card title="Log a meal" description="Enter a meal manually, scan or enter a barcode, or take a meal photo.">
-        {foodError ? <Alert tone="danger" title="Could not look up item">{foodError}</Alert> : null}
+      <Card title="Log a meal" description="Enter a meal manually, scan a barcode, upload a photo for AI estimation, or fill from your saved recipes and weekly plan.">
+        {foodError ? <Alert tone="danger" title="Meal action issue">{foodError}</Alert> : null}
+
+        <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[3px] border border-border bg-surface p-3">
+          <Field label="Quick-fill from saved recipe" htmlFor="quick-fill-recipe">
+            <Select
+              id="quick-fill-recipe"
+              value={selectedRecipeId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setSelectedRecipeId(id);
+                const found = savedRecipeRows.find((r) => textValue(r.id) === id);
+                if (found) applySavedRecipeToMealForm(found);
+              }}
+            >
+              <option value="">Select a saved recipe…</option>
+              {savedRecipeRows.map((r) => (
+                <option key={textValue(r.id)} value={textValue(r.id)}>
+                  {textValue(r.name)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {selectedRecipeId ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              actionId="meal_log.create_manual"
+              onClick={() => {
+                const found = savedRecipeRows.find((r) => textValue(r.id) === selectedRecipeId);
+                if (found) void logSavedRecipeNow(found);
+              }}
+            >
+              Log recipe now
+            </Button>
+          ) : null}
+
+          <Field label="Fill today from weekly plan day" htmlFor="quick-fill-plan-day">
+            <Select id="quick-fill-plan-day" value={selectedPlanDay} onChange={(e) => setSelectedPlanDay(e.target.value)}>
+              {Object.entries(WEEKDAY_NAMES).map(([val, label]) => (
+                <option key={val} value={val}>{label}</option>
+              ))}
+            </Select>
+          </Field>
+          <Button
+            size="sm"
+            variant="secondary"
+            actionId="meal_log.confirm_planned"
+            onClick={() => void fillDayFromWeeklyPlan(selectedPlanDay)}
+          >
+            Fill day from plan
+          </Button>
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-3 rounded-[3px] border border-border bg-surface p-4">
@@ -826,19 +1172,35 @@ function MealsPanel() {
               <Field label="Barcode number" htmlFor="food-barcode">
                 <TextInput id="food-barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Enter or scan barcode" />
               </Field>
-              <Button actionId="food.lookup_barcode" size="sm" variant="secondary" disabled={!barcode.trim()} onClick={lookupBarcode}>
+              <Button actionId="food.lookup_barcode" size="sm" variant="secondary" disabled={!barcode.trim()} onClick={() => void lookupBarcodeValue(barcode)}>
                 Look up barcode
               </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => (scannerOpen ? stopBarcodeScanner() : void startBarcodeScanner())}
+              >
+                {scannerOpen ? 'Close camera' : 'Scan with camera'}
+              </Button>
             </div>
+            {scannerNote ? <p className="text-xs text-ink-secondary">{scannerNote}</p> : null}
+            {scannerOpen ? (
+              <div className="overflow-hidden rounded-[3px] border border-border bg-black">
+                <video ref={videoRef} className="h-44 w-full object-cover" muted playsInline />
+              </div>
+            ) : null}
             {barcodeResult ? (
-              <p className="text-xs text-ink-secondary">
-                Matched: <strong className="text-ink-primary">{textValue(barcodeResult.name)}</strong>
-              </p>
+              <div className="rounded-[3px] border border-border bg-card p-2.5 text-xs text-ink-secondary">
+                <p className="font-semibold text-ink-primary">{textValue(barcodeResult.name)}</p>
+                <p className="mt-0.5">
+                  {textValue(barcodeResult.kcal_per_100g)} kcal/100g · {textValue(barcodeResult.net_carbs_g_per_100g)}g net carbs · {textValue(barcodeResult.protein_g_per_100g)}g protein · Serving {textValue(barcodeResult.serving_grams, '100')}g
+                </p>
+              </div>
             ) : null}
           </div>
 
           <div className="space-y-3 rounded-[3px] border border-border bg-surface p-4">
-            <h3 className="text-sm font-semibold text-ink-primary">Take or upload a meal photo</h3>
+            <h3 className="text-sm font-semibold text-ink-primary">Take or upload a meal photo (AI)</h3>
             <Field label="Meal photo" htmlFor="meal-photo-upload">
               <input
                 id="meal-photo-upload"
@@ -852,11 +1214,103 @@ function MealsPanel() {
             {photoFileName ? (
               <p className="text-xs text-ink-secondary">Selected photo: {photoFileName}</p>
             ) : null}
+            {analyzingPhoto ? (
+              <p className="text-xs font-medium text-ink-primary">Analyzing meal photo with AI…</p>
+            ) : null}
+            {snapCandidates.length > 0 ? (
+              <div className="space-y-2 rounded-[3px] border border-border bg-card p-3">
+                <p className="text-xs font-semibold text-ink-primary">AI food & portion estimate (editable)</p>
+                {snapCandidates.map((cand, idx) => (
+                  <div key={`${cand.food_name}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                      <span className="font-medium text-ink-primary">{cand.food_name}</span>
+                      {cand.household_qty_label ? <span className="text-ink-secondary"> · {cand.household_qty_label}</span> : null}
+                      {cand.estimated_kcal != null ? (
+                        <span className="text-ink-secondary"> · ~{cand.estimated_kcal} kcal / {cand.estimated_net_carbs_g ?? 0}g net carbs</span>
+                      ) : null}
+                    </div>
+                    <TextInput
+                      aria-label={`Grams for ${cand.food_name}`}
+                      type="number"
+                      min="1"
+                      className="w-24"
+                      value={String(cand.estimated_grams)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setSnapCandidates((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, estimated_grams: val } : item)),
+                        );
+                      }}
+                    />
+                  </div>
+                ))}
+                {clarifyingPrompts.map((prompt) => (
+                  <div key={prompt.id} className="space-y-1 pt-1">
+                    <p className="text-xs font-medium text-ink-primary">{prompt.question}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {prompt.options.map((opt) => (
+                        <Button
+                          key={opt}
+                          size="sm"
+                          variant={clarificationSelections[prompt.id] === opt ? 'primary' : 'secondary'}
+                          onClick={() => setClarificationSelections((prev) => ({ ...prev, [prompt.id]: opt }))}
+                        >
+                          {opt}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {clarifyingPrompts.length > 0 ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    actionId="snap_verify.analyze_meal"
+                    disabled={analyzingPhoto || clarifyingPrompts.some((p) => !clarificationSelections[p.id])}
+                    onClick={() => void refinePhotoWithAnswers()}
+                  >
+                    Update AI estimate
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
 
         <div className="mt-4 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold text-ink-primary">Manual meal entry</h3>
+          <h3 className="text-sm font-semibold text-ink-primary">Manual meal entry & food search</h3>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <Field label="Search food catalog" htmlFor="manual-food-search">
+              <TextInput
+                id="manual-food-search"
+                value={foodSearchQuery}
+                onChange={(e) => setFoodSearchQuery(e.target.value)}
+                placeholder="Search ugali, sukuma, tilapia, eggs…"
+              />
+            </Field>
+            <Button size="sm" variant="secondary" actionId="food.search" loading={searchingFoods} onClick={() => void searchFoods()}>
+              Search foods
+            </Button>
+          </div>
+          {foodSearchResults.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {foodSearchResults.map((food) => (
+                <Button
+                  key={textValue(food.id)}
+                  size="sm"
+                  variant={foodId === textValue(food.id) ? 'primary' : 'secondary'}
+                  onClick={() => {
+                    setFoodId(textValue(food.id));
+                    setMealName(textValue(food.name));
+                    setGrams(String(Number(food.serving_grams) || 100));
+                  }}
+                >
+                  {textValue(food.name)} ({textValue(food.serving_grams, '100')}g)
+                </Button>
+              ))}
+            </div>
+          ) : null}
+
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Field label="Meal name" htmlFor="manual-meal-title">
               <TextInput id="manual-meal-title" value={mealName} onChange={(e) => setMealName(e.target.value)} placeholder="e.g. Eggs and sukuma wiki" />
@@ -879,26 +1333,44 @@ function MealsPanel() {
             actionId="meal_log.create_manual"
             disabled={!mealName.trim()}
             loading={action.busy === 'meal_log.create_manual'}
-            onClick={() =>
-              action.submit(
+            onClick={() => {
+              const snapItems = snapCandidates
+                .filter((c) => Boolean(c.food_id))
+                .map((c) => ({
+                  food_id: c.food_id!,
+                  grams: Number(c.estimated_grams) || 100,
+                  household_qty_label: c.household_qty_label,
+                }));
+              const items = snapItems.length > 0
+                ? snapItems
+                : foodId
+                  ? [{ food_id: foodId, grams: Number(grams) || 100 }]
+                  : [];
+
+              return action.submit(
                 'meal_log.create_manual',
                 {
                   log_date: todayIso(),
                   meal_slot: mealSlot,
-                  logging_method: photoKey ? 'snap_verify' : 'manual',
+                  logging_method: photoKey ? 'snap_verify' : barcodeResult ? 'barcode' : selectedRecipeId ? 'saved_meal' : 'manual',
+                  saved_meal_id: selectedRecipeId || null,
                   title: mealName.trim(),
                   photo_object_key: photoKey || null,
-                  items: foodId ? [{ food_id: foodId, grams: Number(grams) || 100 }] : [],
+                  items,
                 },
                 'Meal logged.',
                 () => {
                   setMealName('');
                   setPhotoFileName('');
                   setPhotoKey('');
+                  setSnapCandidates([]);
+                  setClarifyingPrompts([]);
+                  setBarcodeResult(null);
+                  setSelectedRecipeId('');
                   todayPlan.reload();
                 },
-              )
-            }
+              );
+            }}
           >
             Log meal
           </Button>
@@ -908,134 +1380,317 @@ function MealsPanel() {
 
       <Card title="Today's scheduled meals" description="Tick off your planned meals for today.">
         <PortalState loading={todayPlan.loading} error={todayPlan.error} data={todayPlan.data} label="today's planned meals" retry={todayPlan.reload}>
-          {(data) => (
-            <RecordList
-              rows={rowsFrom(data)}
-              emptyTitle="No meals scheduled for today"
-              emptyDescription="Add meals to your weekly meal plan below to tick them off each day."
-              renderRow={(meal) => <PlannedMeal key={textValue(meal.id)} meal={meal} refresh={todayPlan.reload} />}
-            />
-          )}
+          {(data) => {
+            const todayRows = isRecord(data) && Array.isArray(data.slots) ? data.slots.filter(isRecord) : rowsFrom(data);
+            return (
+              <RecordList
+                rows={todayRows}
+                emptyTitle="No meals scheduled for today"
+                emptyDescription="Add meals to your weekly meal plan below to tick them off each day."
+                renderRow={(meal) => <PlannedMeal key={textValue(meal.weekly_slot_id ?? meal.id)} meal={meal} refresh={todayPlan.reload} />}
+              />
+            );
+          }}
         </PortalState>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Weekly meal plan" description="Set a fixed weekly meal schedule and confirm each day with one tap.">
-          <div className="mb-4 grid gap-3 sm:grid-cols-3">
-            <Field label="Day of week" htmlFor="schedule-day">
-              <Select id="schedule-day" value={scheduleDay} onChange={(e) => setScheduleDay(e.target.value)}>
-                <option value="1">Monday</option>
-                <option value="2">Tuesday</option>
-                <option value="3">Wednesday</option>
-                <option value="4">Thursday</option>
-                <option value="5">Friday</option>
-                <option value="6">Saturday</option>
-                <option value="7">Sunday</option>
-              </Select>
-            </Field>
-            <Field label="Meal slot" htmlFor="schedule-slot">
-              <Select id="schedule-slot" value={scheduleSlot} onChange={(e) => setScheduleSlot(e.target.value)}>
-                <option value="breakfast">Breakfast</option>
-                <option value="lunch">Lunch</option>
-                <option value="dinner">Dinner</option>
-                <option value="snack_1">Snack 1</option>
-                <option value="snack_2">Snack 2</option>
-              </Select>
-            </Field>
-            <Field label="Meal title" htmlFor="schedule-title">
-              <TextInput id="schedule-title" value={scheduleTitle} onChange={(e) => setScheduleTitle(e.target.value)} placeholder="e.g. Grilled tilapia & greens" />
-            </Field>
-          </div>
+      <Card
+        title="Weekly meal plans & saved recipes"
+        description="Switch between your recurring weekly meal schedule and reusable saved recipes."
+      >
+        <div className="mb-4 flex flex-wrap gap-2 border-b border-border pb-3">
           <Button
-            className="mb-4"
             size="sm"
-            actionId="weekly_plan.upsert"
-            disabled={!scheduleTitle.trim()}
-            loading={action.busy === 'weekly_plan.upsert'}
-            onClick={() =>
-              action.submit(
-                'weekly_plan.upsert',
-                {
-                  slots: [
-                    {
-                      day_of_week: Number(scheduleDay),
-                      meal_slot: scheduleSlot,
-                      planned_title: scheduleTitle.trim(),
-                    },
-                  ],
-                },
-                'Weekly meal slot saved.',
-                () => {
-                  setScheduleTitle('');
-                  weeklyPlan.reload();
-                  todayPlan.reload();
-                },
-              )
-            }
+            variant={planTab === 'weekly' ? 'primary' : 'secondary'}
+            onClick={() => setPlanTab('weekly')}
           >
-            Add to weekly plan
+            Weekly meal plans
           </Button>
-          <PortalState loading={weeklyPlan.loading} error={weeklyPlan.error} data={weeklyPlan.data} label="weekly meal plan" retry={weeklyPlan.reload}>
-            {(data) => (
-              <RecordList
-                rows={rowsFrom(data)}
-                emptyTitle="No weekly meal slots configured"
-                emptyDescription="Add your recurring family or personal meals above."
-                renderRow={(slot) => (
-                  <div className="rounded-[3px] border border-border bg-surface p-3">
-                    <p className="font-semibold text-ink-primary">{textValue(slot.planned_title ?? slot.title ?? slot.meal_slot)}</p>
-                    <p className="text-xs text-ink-secondary">
-                      Day {textValue(slot.day_of_week)} · {textValue(slot.meal_slot)}
-                    </p>
-                  </div>
-                )}
-              />
-            )}
-          </PortalState>
-        </Card>
+          <Button
+            size="sm"
+            variant={planTab === 'recipes' ? 'primary' : 'secondary'}
+            onClick={() => setPlanTab('recipes')}
+          >
+            Saved recipes ({savedRecipeRows.length})
+          </Button>
+        </div>
 
-        <Card title="Saved recipes" description="Reusable meals you can quickly log anytime.">
-          <div className="mb-3 flex gap-2">
-            <Field label="New recipe title" htmlFor="saved-recipe-title">
-              <TextInput id="saved-recipe-title" value={recipeTitle} onChange={(e) => setRecipeTitle(e.target.value)} placeholder="e.g. Sukuma & Grilled Tilapia" />
-            </Field>
-            <Button
-              className="mt-6"
-              size="sm"
-              actionId="saved_meal.create"
-              disabled={!recipeTitle.trim()}
-              onClick={() =>
-                action.submit(
-                  'saved_meal.create',
-                  { name: recipeTitle.trim(), items: foodId ? [{ food_id: foodId, grams: Number(grams) || 100 }] : [] },
-                  'Recipe saved.',
-                  () => {
-                    setRecipeTitle('');
-                    savedMeals.reload();
-                  },
-                )
-              }
-            >
-              Save recipe
-            </Button>
-          </div>
-          <PortalState loading={savedMeals.loading} error={savedMeals.error} data={savedMeals.data} label="saved recipes" retry={savedMeals.reload}>
-            {(data) => (
-              <RecordList
-                rows={rowsFrom(data)}
-                emptyTitle="No saved recipes yet"
-                emptyDescription="Enter a recipe title above to save it for quick reuse."
-                renderRow={(recipe) => (
-                  <div className="rounded-[3px] border border-border bg-surface p-3">
-                    <p className="font-semibold text-ink-primary">{textValue(recipe.name)}</p>
-                    <p className="text-xs text-ink-secondary">{textValue(recipe.total_net_carbs_g)}g net carbs · {textValue(recipe.total_kcal)} kcal</p>
-                  </div>
-                )}
+        {planTab === 'weekly' ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={scheduleMode === 'direct' ? 'primary' : 'secondary'}
+                onClick={() => setScheduleMode('direct')}
+              >
+                Write meal / recipe directly
+              </Button>
+              <Button
+                size="sm"
+                variant={scheduleMode === 'recipe' ? 'primary' : 'secondary'}
+                onClick={() => setScheduleMode('recipe')}
+              >
+                Fill from saved recipes
+              </Button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Field label="Day of week" htmlFor="schedule-day">
+                <Select id="schedule-day" value={scheduleDay} onChange={(e) => setScheduleDay(e.target.value)}>
+                  <option value="1">Monday</option>
+                  <option value="2">Tuesday</option>
+                  <option value="3">Wednesday</option>
+                  <option value="4">Thursday</option>
+                  <option value="5">Friday</option>
+                  <option value="6">Saturday</option>
+                  <option value="7">Sunday</option>
+                </Select>
+              </Field>
+              <Field label="Meal slot" htmlFor="schedule-slot">
+                <Select id="schedule-slot" value={scheduleSlot} onChange={(e) => setScheduleSlot(e.target.value)}>
+                  <option value="breakfast">Breakfast</option>
+                  <option value="lunch">Lunch</option>
+                  <option value="dinner">Dinner</option>
+                  <option value="snack_1">Snack 1</option>
+                  <option value="snack_2">Snack 2</option>
+                </Select>
+              </Field>
+
+              {scheduleMode === 'recipe' ? (
+                <>
+                  <Field label="Saved recipe" htmlFor="schedule-recipe-select">
+                    <Select
+                      id="schedule-recipe-select"
+                      value={scheduleRecipeId}
+                      onChange={(e) => setScheduleRecipeId(e.target.value)}
+                    >
+                      <option value="">Choose a recipe…</option>
+                      {savedRecipeRows.map((r) => (
+                        <option key={textValue(r.id)} value={textValue(r.id)}>
+                          {textValue(r.name)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Servings / multiplier" htmlFor="schedule-multiplier">
+                    <TextInput
+                      id="schedule-multiplier"
+                      type="number"
+                      step="0.25"
+                      min="0.25"
+                      value={scheduleMultiplier}
+                      onChange={(e) => setScheduleMultiplier(e.target.value)}
+                    />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field label="Meal / recipe title" htmlFor="schedule-title">
+                    <TextInput
+                      id="schedule-title"
+                      value={scheduleTitle}
+                      onChange={(e) => setScheduleTitle(e.target.value)}
+                      placeholder="e.g. Grilled tilapia & greens"
+                    />
+                  </Field>
+                  <Field label="Amount (grams)" htmlFor="schedule-grams">
+                    <TextInput
+                      id="schedule-grams"
+                      type="number"
+                      min="1"
+                      value={scheduleGrams}
+                      onChange={(e) => setScheduleGrams(e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
+            </div>
+
+            <Field label="Notes (optional)" htmlFor="schedule-notes">
+              <TextInput
+                id="schedule-notes"
+                value={scheduleNotes}
+                onChange={(e) => setScheduleNotes(e.target.value)}
+                placeholder="e.g. 2 eggs + 1.5 cups sukuma wiki, little oil"
               />
-            )}
-          </PortalState>
-        </Card>
-      </div>
+            </Field>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                actionId="weekly_plan.upsert"
+                disabled={scheduleMode === 'recipe' ? !scheduleRecipeId : !scheduleTitle.trim()}
+                loading={action.busy === 'weekly_plan.upsert'}
+                onClick={() => {
+                  const chosenRecipe = savedRecipeRows.find((r) => textValue(r.id) === scheduleRecipeId);
+                  const titleToSave =
+                    scheduleMode === 'recipe'
+                      ? textValue(chosenRecipe?.name, 'Saved recipe')
+                      : scheduleTitle.trim();
+                  return action.submit(
+                    'weekly_plan.upsert',
+                    {
+                      name: 'My Weekly Meal Plan',
+                      slots: [
+                        {
+                          day_of_week: Number(scheduleDay),
+                          meal_slot: scheduleSlot,
+                          saved_meal_id: scheduleMode === 'recipe' ? scheduleRecipeId : null,
+                          planned_title: titleToSave,
+                          grams: scheduleMode === 'direct' ? Number(scheduleGrams) || 100 : null,
+                          portion_multiplier: scheduleMode === 'recipe' ? Number(scheduleMultiplier) || 1 : 1,
+                          notes: scheduleNotes.trim() || null,
+                        },
+                      ],
+                    },
+                    'Weekly meal slot saved.',
+                    () => {
+                      setScheduleTitle('');
+                      setScheduleNotes('');
+                      weeklyPlan.reload();
+                      todayPlan.reload();
+                    },
+                  );
+                }}
+              >
+                Add to weekly plan
+              </Button>
+              {weeklySlotRows.length > 0 ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  actionId="meal_log.confirm_planned"
+                  onClick={() => void fillDayFromWeeklyPlan(scheduleDay)}
+                >
+                  Fill {WEEKDAY_NAMES[scheduleDay] ?? 'day'} to today&apos;s log
+                </Button>
+              ) : null}
+            </div>
+
+            <PortalState loading={weeklyPlan.loading} error={weeklyPlan.error} data={weeklyPlan.data} label="weekly meal plan" retry={weeklyPlan.reload}>
+              {() => (
+                <RecordList
+                  rows={weeklySlotRows}
+                  emptyTitle="No weekly meal slots configured"
+                  emptyDescription="Write a meal with its amount above or fill from your saved recipes."
+                  renderRow={(slot) => {
+                    const slotId = textValue(slot.id, '');
+                    const dayLabel = WEEKDAY_NAMES[String(slot.day_of_week)] ?? `Day ${textValue(slot.day_of_week)}`;
+                    const amountText = slot.grams != null
+                      ? `${textValue(slot.grams)}g`
+                      : `${textValue(slot.portion_multiplier, '1')} serving(s)`;
+                    return (
+                      <div key={slotId || `${textValue(slot.day_of_week)}-${textValue(slot.meal_slot)}`} className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-border bg-surface p-3">
+                        <div>
+                          <p className="font-semibold text-ink-primary">
+                            {textValue(slot.planned_title ?? slot.saved_meal_name ?? slot.food_name ?? slot.meal_slot)}
+                          </p>
+                          <p className="text-xs text-ink-secondary">
+                            {dayLabel} · {textValue(slot.meal_slot)} · {amountText}
+                            {slot.notes ? ` · ${textValue(slot.notes)}` : ''}
+                          </p>
+                        </div>
+                        {slotId ? (
+                          <Button size="sm" variant="secondary" onClick={() => void removeWeeklySlot(slotId)}>
+                            Remove
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  }}
+                />
+              )}
+            </PortalState>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="New recipe title" htmlFor="saved-recipe-title">
+                <TextInput
+                  id="saved-recipe-title"
+                  value={recipeTitle}
+                  onChange={(e) => setRecipeTitle(e.target.value)}
+                  placeholder="e.g. Sukuma & Grilled Tilapia"
+                />
+              </Field>
+              <Field label="Amount (grams)" htmlFor="saved-recipe-grams">
+                <TextInput
+                  id="saved-recipe-grams"
+                  type="number"
+                  min="1"
+                  value={recipeGrams}
+                  onChange={(e) => setRecipeGrams(e.target.value)}
+                />
+              </Field>
+              <div className="flex items-end">
+                <Button
+                  size="sm"
+                  actionId="saved_meal.create"
+                  disabled={!recipeTitle.trim()}
+                  loading={action.busy === 'saved_meal.create'}
+                  onClick={() => {
+                    const chosenFoodId = recipeFoodId || foodId;
+                    return action.submit(
+                      'saved_meal.create',
+                      {
+                        name: recipeTitle.trim(),
+                        scope: 'personal',
+                        items: chosenFoodId ? [{ food_id: chosenFoodId, grams: Number(recipeGrams) || 150 }] : [],
+                      },
+                      'Recipe saved.',
+                      () => {
+                        setRecipeTitle('');
+                        setRecipeFoodId('');
+                        savedMeals.reload();
+                      },
+                    );
+                  }}
+                >
+                  Save recipe
+                </Button>
+              </div>
+            </div>
+            <PortalState loading={savedMeals.loading} error={savedMeals.error} data={savedMeals.data} label="saved recipes" retry={savedMeals.reload}>
+              {() => (
+                <RecordList
+                  rows={savedRecipeRows}
+                  emptyTitle="No saved recipes yet"
+                  emptyDescription="Enter a recipe title and amount above to save it for quick reuse."
+                  renderRow={(recipe) => (
+                    <div key={textValue(recipe.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-border bg-surface p-3">
+                      <div>
+                        <p className="font-semibold text-ink-primary">{textValue(recipe.name)}</p>
+                        <p className="text-xs text-ink-secondary">
+                          {textValue(recipe.serving_net_carbs_g ?? recipe.total_net_carbs_g)}g net carbs · {textValue(recipe.serving_kcal ?? recipe.total_kcal)} kcal
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => applySavedRecipeToMealForm(recipe)}>
+                          Fill log form
+                        </Button>
+                        <Button size="sm" actionId="meal_log.create_manual" onClick={() => void logSavedRecipeNow(recipe)}>
+                          Log now
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setScheduleMode('recipe');
+                            setScheduleRecipeId(textValue(recipe.id));
+                            setPlanTab('weekly');
+                          }}
+                        >
+                          Add to plan
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                />
+              )}
+            </PortalState>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

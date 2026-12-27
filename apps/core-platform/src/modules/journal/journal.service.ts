@@ -378,6 +378,8 @@ export class JournalService {
           meal_slot: 'breakfast' | 'lunch' | 'dinner' | 'snack_1' | 'snack_2';
           saved_meal_id: string | null;
           custom_food_id: string | null;
+          planned_title: string | null;
+          grams: string | number | null;
           portion_multiplier: string | number;
         }>(
           `SELECT ss.* FROM meal_plan.schedule_slots ss
@@ -392,7 +394,7 @@ export class JournalService {
 
         const multiplier = (input.portion_multiplier ?? 1.0) * Number(slot.portion_multiplier ?? 1.0);
         let items: SavedMealItemInput[] = [];
-        let title = 'Planned Meal';
+        let title = slot.planned_title?.trim() || 'Planned Meal';
 
         if (slot.saved_meal_id) {
           const smRes = await exec.query<{ name: string }>(
@@ -415,8 +417,9 @@ export class JournalService {
             [slot.custom_food_id],
           );
           if (fRes.rows[0]) {
-            title = fRes.rows[0].name;
-            items = [{ food_id: slot.custom_food_id, grams: Number(fRes.rows[0].serving_grams) }];
+            title = slot.planned_title?.trim() || fRes.rows[0].name;
+            const slotGrams = slot.grams != null ? Number(slot.grams) : Number(fRes.rows[0].serving_grams);
+            items = [{ food_id: slot.custom_food_id, grams: slotGrams }];
           }
         }
 

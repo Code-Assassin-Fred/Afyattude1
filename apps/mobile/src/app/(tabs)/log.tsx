@@ -2,7 +2,7 @@ import type { AiSchemas, NutritionSchemas } from '@afyattude/api-client';
 import { generateUuidV4 } from '@afyattude/api-client';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import type { CameraView as CameraViewType } from 'expo-camera';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ActionButton, Badge, Card, ScreenContainer, SectionTitle, StatusBanner, TextField } from '../../components/ThemeComponents';
 import { useActionMutation } from '../../hooks/useActionMutation';
@@ -28,8 +28,24 @@ export default function MealLogScreen({ embedded = false }: { embedded?: boolean
   const [snapCandidates, setSnapCandidates] = useState<NutritionSchemas['SavedMealItemInput'][]>([]);
   const [clarifyingPrompts, setClarifyingPrompts] = useState<AiSchemas['SnapVerifyClarifyingPrompt'][]>([]);
   const [clarificationSelections, setClarificationSelections] = useState<Record<string, string>>({});
+  const [savedRecipes, setSavedRecipes] = useState<NutritionSchemas['SavedMeal'][]>([]);
+  const [weeklySlots, setWeeklySlots] = useState<NutritionSchemas['ScheduleSlotInput'][]>([]);
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const cameraRef = useRef<CameraViewType>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      mobileApiClient.nutrition.listSavedMeals({ scope: 'all' }).catch(() => ({ items: [] })),
+      mobileApiClient.weeklyPlans.getActive().catch(() => null),
+    ]).then(([recipesRes, weeklyRes]) => {
+      if (!active) return;
+      setSavedRecipes(recipesRes.items ?? []);
+      setWeeklySlots(weeklyRes?.slots ?? []);
+    });
+    return () => { active = false; };
+  }, []);
 
   const lookup = useCallback(async (value: string) => {
     const code = value.trim();
@@ -43,7 +59,10 @@ export default function MealLogScreen({ embedded = false }: { embedded?: boolean
       setClarifyingPrompts([]);
       setSelected(food);
       setMealTitle(food.name);
-      setMessage(cached ? 'Found in your offline food cache.' : `Found ${food.name}.`);
+      if (food.serving_grams > 0) {
+        setGrams(String(food.serving_grams));
+      }
+      setMessage(cached ? 'Found in your offline food cache.' : `Found ${food.name} (${food.kcal_per_100g} kcal/100g, ${food.net_carbs_g_per_100g}g net carbs).`);
     } catch {
       setMessage('No matching food was found. Enter the meal manually below.');
     } finally {
@@ -103,11 +122,15 @@ export default function MealLogScreen({ embedded = false }: { embedded?: boolean
         { idempotencyKey: generateUuidV4() },
       );
       setPhotoObjectKey(upload.object_key);
-      setSnapCandidates(result.candidates.map((candidate) => ({
-        food_id: candidate.food_id,
-        grams: candidate.estimated_grams,
-        household_qty_label: candidate.household_qty_label ?? null,
-      })));
+      setSnapCandidates(
+        result.candidates
+          .filter((candidate) => Boolean(candidate.food_id))
+          .map((candidate) => ({
+            food_id: candidate.food_id!,
+            grams: candidate.estimated_grams,
+            household_qty_label: candidate.household_qty_label ?? null,
+          })),
+      );
       setClarifyingPrompts(result.clarifying_prompts);
       setClarificationSelections({});
       if (result.candidates[0]) setMealTitle(result.candidates.map((item) => item.food_name).join(', '));
@@ -134,11 +157,15 @@ export default function MealLogScreen({ embedded = false }: { embedded?: boolean
         },
         { idempotencyKey: generateUuidV4() },
       );
-      setSnapCandidates(result.candidates.map((candidate) => ({
-        food_id: candidate.food_id,
-        grams: candidate.estimated_grams,
-        household_qty_label: candidate.household_qty_label ?? null,
-      })));
+      setSnapCandidates(
+        result.candidates
+          .filter((candidate) => Boolean(candidate.food_id))
+          .map((candidate) => ({
+            food_id: candidate.food_id!,
+            grams: candidate.estimated_grams,
+            household_qty_label: candidate.household_qty_label ?? null,
+          })),
+      );
       setClarifyingPrompts(result.clarifying_prompts);
       setClarificationSelections({});
       setMessage('Updated suggestions are ready. Please review foods and portions before confirming.');
@@ -166,16 +193,78 @@ export default function MealLogScreen({ embedded = false }: { embedded?: boolean
     return submit('meal_log.create_manual', {
       log_date: new Date().toISOString().slice(0, 10),
       meal_slot: slot,
-      logging_method: photoObjectKey ? 'snap_verify' : 'manual',
+      logging_method: photoObjectKey ? 'snap_verify' : selectedRecipeId ? 'saved_meal' : selected?.barcode ? 'barcode' : 'manual',
+      saved_meal_id: selectedRecipeId || null,
       title: mealTitle.trim(),
       photo_object_key: photoObjectKey || null,
       items,
     });
   };
 
+  const fillTodayFromWeeklyPlan = async () => {
+    const jsDay = new Date().getDay();
+    const dayOfWeek = jsDay === 0 ? 7 : jsDay;
+    const todaySlots = weeklySlots.filter((s) => s.day_of_week === dayOfWeek);
+    if (!todaySlots.length) {
+      setMessage('No meals configured for today in your weekly meal plan.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      for (const s of todaySlots) {
+        if (s.id) {
+          await mobileApiClient.nutrition.confirmPlannedMeal({
+            weekly_slot_id: s.id,
+            log_date: todayStr,
+            portion_multiplier: s.portion_multiplier || 1,
+          });
+        }
+      }
+      setMessage(`Logged ${todaySlots.length} meal(s) from today's weekly plan.`);
+    } catch {
+      setMessage('Could not fill today from weekly plan.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <ScreenContainer scrollable={!embedded}>
-      <SectionTitle title="Log a meal" subtitle="Enter a meal manually, scan a barcode, or take a meal photo." />
+      <SectionTitle title="Log a meal" subtitle="Enter a meal manually, scan a barcode, take a meal photo, or fill from saved recipes and weekly plan." />
+
+      {savedRecipes.length > 0 || weeklySlots.length > 0 ? (
+        <Card>
+          <SectionTitle title="Quick-fill from recipes or weekly plan" subtitle="Pre-fill a saved recipe or log today's weekly plan." />
+          {savedRecipes.length > 0 ? (
+            <View style={styles.slotRow}>
+              {savedRecipes.slice(0, 6).map((r) => (
+                <Text
+                  key={r.id}
+                  onPress={() => {
+                    setSelectedRecipeId(r.id);
+                    setMealTitle(r.name);
+                    setSnapCandidates(r.items ?? []);
+                    setMessage(`Loaded recipe "${r.name}". Adjust slot or confirm below.`);
+                  }}
+                  style={[styles.slot, selectedRecipeId === r.id && styles.selected]}
+                >
+                  {r.name}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+          {weeklySlots.length > 0 ? (
+            <ActionButton
+              actionId="meal_log.confirm_planned"
+              label="Fill today from weekly plan"
+              onPress={fillTodayFromWeeklyPlan}
+              variant="secondary"
+              loading={busy}
+            />
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card>
         <SectionTitle title="Barcode scanner" subtitle="Point your camera at a packaged-food barcode." />

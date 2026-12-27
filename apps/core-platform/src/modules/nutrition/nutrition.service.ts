@@ -358,51 +358,61 @@ export class NutritionService {
     if (process.env.DISABLE_EXTERNAL_FOOD_APIS === 'true') {
       return null;
     }
-    const baseUrl = process.env.OPEN_FOOD_FACTS_BASE_URL ?? 'https://ke.openfoodfacts.org';
-    try {
-      const res = await fetch(`${baseUrl}/api/v2/product/${encodeURIComponent(barcode)}.json`, {
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!res.ok) {
-        return null;
-      }
-      const data = (await res.json()) as {
-        status?: number;
-        product?: {
-          product_name?: string;
-          categories?: string;
-          nutriments?: Record<string, number>;
+    const configuredBase = process.env.OPEN_FOOD_FACTS_BASE_URL;
+    const baseUrls = configuredBase
+      ? [configuredBase]
+      : ['https://ke.openfoodfacts.org', 'https://world.openfoodfacts.org'];
+
+    for (const baseUrl of baseUrls) {
+      try {
+        const res = await fetch(`${baseUrl}/api/v2/product/${encodeURIComponent(barcode)}.json`, {
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!res.ok) {
+          continue;
+        }
+        const data = (await res.json()) as {
+          status?: number;
+          product?: {
+            product_name?: string;
+            categories?: string;
+            serving_quantity?: number | string;
+            serving_size?: string;
+            nutriments?: Record<string, number>;
+          };
         };
-      };
-      if (data.status !== 1 || !data.product?.product_name) {
-        return null;
+        if (data.status !== 1 || !data.product?.product_name) {
+          continue;
+        }
+        const n = data.product.nutriments ?? {};
+        const carbs = Number(n['carbohydrates_100g'] ?? 0);
+        const fiber = Number(n['fiber_100g'] ?? 0);
+        const net = Math.max(carbs - fiber, 0);
+        const servingGrams = Number(data.product.serving_quantity) > 0 ? Number(data.product.serving_quantity) : 100;
+        return {
+          source: 'open_food_facts' as const,
+          external_id: barcode,
+          barcode,
+          name: data.product.product_name,
+          local_names: [],
+          category: (data.product.categories ?? 'Packaged Food').split(',')[0]!.trim(),
+          afyattude_group: net <= 10 ? ('approved' as const) : net <= 25 ? ('moderate_limit' as const) : ('avoid' as const),
+          serving_unit: data.product.serving_size ?? '100g',
+          serving_grams: servingGrams,
+          household_measure: data.product.serving_size ?? '100g',
+          kcal_per_100g: Number(n['energy-kcal_100g'] ?? 0),
+          carbs_g_per_100g: carbs,
+          fiber_g_per_100g: fiber,
+          protein_g_per_100g: Number(n['proteins_100g'] ?? 0),
+          fat_g_per_100g: Number(n['fat_100g'] ?? 0),
+          sugar_g_per_100g: Number(n['sugars_100g'] ?? 0),
+          glycemic_index: null,
+        };
+      } catch {
+        continue;
       }
-      const n = data.product.nutriments ?? {};
-      const carbs = Number(n['carbohydrates_100g'] ?? 0);
-      const fiber = Number(n['fiber_100g'] ?? 0);
-      const net = Math.max(carbs - fiber, 0);
-      return {
-        source: 'open_food_facts' as const,
-        external_id: barcode,
-        barcode,
-        name: data.product.product_name,
-        local_names: [],
-        category: (data.product.categories ?? 'Packaged Food').split(',')[0]!.trim(),
-        afyattude_group: net <= 10 ? ('approved' as const) : net <= 25 ? ('moderate_limit' as const) : ('avoid' as const),
-        serving_unit: '100g',
-        serving_grams: 100,
-        household_measure: '100g',
-        kcal_per_100g: Number(n['energy-kcal_100g'] ?? 0),
-        carbs_g_per_100g: carbs,
-        fiber_g_per_100g: fiber,
-        protein_g_per_100g: Number(n['proteins_100g'] ?? 0),
-        fat_g_per_100g: Number(n['fat_100g'] ?? 0),
-        sugar_g_per_100g: Number(n['sugars_100g'] ?? 0),
-        glycemic_index: null,
-      };
-    } catch {
-      return null;
     }
+    return null;
   }
 }
 
@@ -551,11 +561,15 @@ export class SavedMealService {
     portionMultiplier = 1,
     traceId = 'trace-unknown',
   ) {
-    if (!items || items.length === 0) {
-      throw validationFailed('At least 1 food item is required', traceId);
+    const validItems = (items ?? []).filter((i) => Boolean(i.food_id));
+    if (validItems.length === 0) {
+      return {
+        totals: { kcal: 0, carbsG: 0, fiberG: 0, netCarbsG: 0, proteinG: 0, fatG: 0 },
+        itemSnapshots: [],
+      };
     }
 
-    const foodIds = [...new Set(items.map((i) => i.food_id))];
+    const foodIds = [...new Set(validItems.map((i) => i.food_id))];
     const foodRes = await exec.query<FoodRow>(
       `SELECT * FROM nutrition.foods
        WHERE id = ANY($1::uuid[]) AND (tenant_id IS NULL OR tenant_id = $2)`,
@@ -566,7 +580,7 @@ export class SavedMealService {
     const itemSnapshots = [];
     const macroItems = [];
 
-    for (const item of items) {
+    for (const item of validItems) {
       const food = foodsById.get(item.food_id);
       if (!food) {
         throw notFound(`Food ${item.food_id} not found`, traceId);
@@ -629,13 +643,15 @@ export class SavedMealService {
     input: {
       name: string;
       description?: string | null;
-      scope: 'personal' | 'family' | 'admin_template';
+      scope?: 'personal' | 'family' | 'admin_template';
       household_id?: string | null;
       is_favorite?: boolean;
-      items: SavedMealItemInput[];
+      items?: SavedMealItemInput[];
     },
   ) {
-    if (input.scope === 'admin_template') {
+    const scope = input.scope ?? 'personal';
+    const items = input.items ?? [];
+    if (scope === 'admin_template') {
       assertRoles(actor.role, ['admin', 'clinician'], actor.traceId);
     }
 
@@ -643,7 +659,7 @@ export class SavedMealService {
       { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
       async (exec) => {
         let householdId = input.household_id ?? null;
-        if (input.scope === 'family' && !householdId) {
+        if (scope === 'family' && !householdId) {
           const hmRes = await exec.query<{ household_id: string }>(
             'SELECT household_id FROM nutrition.household_members WHERE user_id = $1 LIMIT 1',
             [actor.actorId],
@@ -657,7 +673,7 @@ export class SavedMealService {
         const { totals } = await this.computeDeterministicTotalsForItems(
           exec,
           actor.tenantId,
-          input.items,
+          items,
           1,
           actor.traceId,
         );
@@ -675,7 +691,7 @@ export class SavedMealService {
             actor.tenantId,
             actor.actorId,
             householdId,
-            input.scope,
+            scope,
             input.name,
             input.description ?? null,
             Boolean(input.is_favorite),
@@ -689,7 +705,8 @@ export class SavedMealService {
         );
         const meal = inserted.rows[0]!;
 
-        for (const item of input.items) {
+        for (const item of items) {
+          if (!item.food_id) continue;
           await exec.query(
             `INSERT INTO nutrition.saved_meal_items (saved_meal_id, food_id, grams, household_qty_label)
              VALUES ($1, $2, $3, $4)`,

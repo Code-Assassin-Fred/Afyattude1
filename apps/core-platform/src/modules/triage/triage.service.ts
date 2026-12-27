@@ -491,24 +491,41 @@ export class SnapAndVerifyService {
       async (exec) => {
         const grounded = [];
         for (const cand of raw.candidates) {
-          const res = await exec.query<FoodRow>(
-            `SELECT * FROM nutrition.foods
-             WHERE (tenant_id IS NULL OR tenant_id = $1)
-               AND (name ILIKE '%' || $2 || '%' OR array_to_string(local_names, ' ') ILIKE '%' || $2 || '%')
-             ORDER BY (source = 'kfct_2018') DESC, name ASC
-             LIMIT 1`,
-            [tenantId, cand.food_query],
-          );
-          const food = res.rows[0] ? normalizeFoodDto(res.rows[0]) : null;
-          if (food) {
-            grounded.push({
-              food_id: food.id,
-              food_name: food.name,
-              household_qty_label: cand.household_qty_label ?? food.household_measure,
-              estimated_grams: cand.estimated_grams,
-              confidence: cand.confidence,
-            });
+          const searchTerms = [
+            cand.food_query,
+            cand.food_name,
+            ...(cand.search_keywords ?? []),
+          ].filter((t): t is string => Boolean(t && t.trim()));
+
+          let food: ReturnType<typeof normalizeFoodDto> | null = null;
+          for (const term of searchTerms) {
+            const res = await exec.query<FoodRow>(
+              `SELECT * FROM nutrition.foods
+               WHERE (tenant_id IS NULL OR tenant_id = $1)
+                 AND (name ILIKE '%' || $2 || '%' OR array_to_string(local_names, ' ') ILIKE '%' || $2 || '%')
+               ORDER BY (source = 'kfct_2018') DESC, name ASC
+               LIMIT 1`,
+              [tenantId, term.trim()],
+            );
+            if (res.rows[0]) {
+              food = normalizeFoodDto(res.rows[0]);
+              break;
+            }
           }
+
+          grounded.push({
+            food_id: food?.id ?? null,
+            food_name: food?.name ?? cand.food_name ?? cand.food_query,
+            household_qty_label: cand.household_qty_label ?? food?.household_measure ?? null,
+            estimated_grams: cand.estimated_grams,
+            confidence: cand.confidence,
+            estimated_kcal: food
+              ? Math.round((food.kcal_per_100g * cand.estimated_grams) / 100)
+              : null,
+            estimated_net_carbs_g: food
+              ? Math.round(((food.net_carbs_g_per_100g * cand.estimated_grams) / 100) * 10) / 10
+              : null,
+          });
         }
         return {
           candidates: grounded,
@@ -538,7 +555,25 @@ export class SnapAndVerifyService {
         });
       },
     );
-    const aiRaw = await this.aiClient.analyzeMealPhoto(input);
+    let imageBase64: string | null = null;
+    let imageMimeType: 'image/jpeg' | 'image/png' | 'image/webp' = 'image/jpeg';
+    try {
+      const buf = await this.storage.getObject(input.object_key);
+      if (buf && buf.length > 0) {
+        imageBase64 = buf.toString('base64');
+        const lower = input.object_key.toLowerCase();
+        if (lower.endsWith('.png')) imageMimeType = 'image/png';
+        else if (lower.endsWith('.webp')) imageMimeType = 'image/webp';
+      }
+    } catch {
+      // Proceed with object_key + caption if storage read fails
+    }
+    const aiRaw = await this.aiClient.analyzeMealPhoto({
+      object_key: input.object_key,
+      image_base64: imageBase64,
+      image_mime_type: imageMimeType,
+      caption: input.caption ?? null,
+    });
     return this.groundCandidates(actor.tenantId, actor, aiRaw);
   }
 
