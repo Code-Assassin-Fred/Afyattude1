@@ -23,7 +23,7 @@ export default function Download() {
     >
       <div aria-hidden="true" className="absolute inset-0">
         <Image src={STAIRS_IMAGE} alt="" fill sizes="100vw" className="object-cover object-center" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_35%,rgba(9,20,5,0.2)_58%,rgba(9,20,5,0.8)_82%,#091405_100%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(9,20,5,0.12)_20%,rgba(9,20,5,0.28)_42%,rgba(9,20,5,0.55)_68%,rgba(9,20,5,0.84)_88%,#091405_100%)]" />
       </div>
 
       <div className="relative px-6 pb-6 sm:px-12 lg:pb-10">
