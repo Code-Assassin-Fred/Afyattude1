@@ -89,18 +89,18 @@ function FreedomWalk() {
 
   return (
     <div ref={ref}>
-      <h3 className={`${headingFont.className} text-center text-2xl uppercase tracking-[0.2em] text-[#091405]`}>
+      <h3 className={`${headingFont.className} text-center text-xl uppercase tracking-[0.15em] text-[#091405] sm:text-2xl sm:tracking-[0.2em]`}>
         The Freedom Walk
       </h3>
 
       {/* Phones: a straight road, top to bottom. Larger screens keep the list for screen readers. */}
-      <ol className="mt-8 md:sr-only">
+      <ol className="mt-6 sm:mt-8 md:sr-only">
         {STAGES.map((stage, i) => (
-          <li key={stage.name} className="relative flex gap-4 pb-8 last:pb-0">
+          <li key={stage.name} className="relative flex gap-4 pb-7 last:pb-0 sm:pb-8">
             {i < STAGES.length - 1 && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-6 top-12 flex w-3 origin-top -translate-x-1/2 justify-center bg-[#23282a]"
+                className="absolute bottom-0 left-5 top-10 flex w-2.5 origin-top -translate-x-1/2 justify-center bg-[#23282a] sm:left-6 sm:top-12 sm:w-3"
                 style={{
                   scale: hidden ? "1 0" : "1 1",
                   transition: timing(`scale .5s linear ${i * 0.6 + 0.3}s`),
@@ -111,7 +111,7 @@ function FreedomWalk() {
             )}
             <span
               aria-hidden="true"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[3px] border-[#C62828] bg-white font-bold text-[#C62828]"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[3px] border-[#C62828] bg-white text-sm font-bold text-[#C62828] sm:h-12 sm:w-12 sm:text-base"
               style={appear(i * 0.6, "scale(.3)")}
             >
               0{i + 1}
@@ -207,11 +207,11 @@ export default function OurApproach() {
       {/* Red fading into off-white */}
       <div className="xl:bg-[linear-gradient(to_right,#C62828_0%,#C62828_calc(50%_-_170px),#F4F0ED_50%)]">
         <div className="mx-auto max-w-7xl xl:grid xl:grid-cols-[2fr_3fr] xl:items-center xl:gap-24 xl:px-6 xl:py-20">
-          <div className="bg-[#C62828] px-6 pb-4 pt-16 text-white sm:px-10 xl:bg-transparent xl:p-0">
-            <h2 id="approach-heading" className={`${headingFont.className} text-4xl sm:text-5xl xl:text-6xl`}>
+          <div className="bg-[#C62828] px-5 pb-4 pt-12 text-white sm:px-10 sm:pt-16 xl:bg-transparent xl:p-0">
+            <h2 id="approach-heading" className={`${headingFont.className} text-3xl sm:text-5xl xl:text-6xl`}>
               Our Approach
             </h2>
-            <p className="mt-6 max-w-xl text-base leading-relaxed xl:max-w-md">
+            <p className="mt-4 max-w-xl text-base leading-relaxed sm:mt-6 xl:max-w-md">
               Afyattude is more than a programme. It is a personal journey toward
               reclaiming your health and joy. It adapts to your lifestyle,
               offering freedom and flexibility as you take control of insulin,
@@ -221,47 +221,47 @@ export default function OurApproach() {
               With simple, science-rooted tools and guidance, you can rediscover
               your strength, rebuild trust in your body and live with confidence.
             </p>
-            <dl className="mt-10 flex flex-wrap gap-x-10 gap-y-4">
+            <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-4 sm:mt-10 sm:gap-x-10">
               {STATS.map((stat) => (
                 <div key={stat.label} className="flex flex-col-reverse">
                   <dt className="text-sm">{stat.label}</dt>
-                  <dd className={`${headingFont.className} text-3xl`}>{stat.value}</dd>
+                  <dd className={`${headingFont.className} text-2xl sm:text-3xl`}>{stat.value}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          <div className="bg-[linear-gradient(to_bottom,#C62828_0,#F4F0ED_7rem)] px-6 pb-4 pt-28 sm:px-10 xl:bg-none xl:p-0">
+          <div className="bg-[linear-gradient(to_bottom,#C62828_0,#F4F0ED_4.5rem)] px-5 pb-4 pt-14 sm:bg-[linear-gradient(to_bottom,#C62828_0,#F4F0ED_7rem)] sm:px-10 sm:pt-24 xl:bg-none xl:p-0">
             <FreedomWalk />
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-16 sm:px-10 lg:px-6 lg:py-20">
+      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-10 sm:py-16 lg:px-6 lg:py-20">
         <div className="max-w-3xl">
-          <h3 className={`${headingFont.className} text-3xl`}>Start with insulin</h3>
-          <p className="mt-4 leading-relaxed">
+          <h3 className={`${headingFont.className} text-2xl sm:text-3xl`}>Start with insulin</h3>
+          <p className="mt-4 text-base leading-relaxed">
             After you eat, insulin helps your cells take in sugar. If they
             respond poorly, your body releases more insulin to keep blood sugar
             in range. Over time this is linked to type 2 diabetes, heart disease
             and other metabolic complications.
           </p>
-          <p className="mt-4 leading-relaxed">
+          <p className="mt-4 text-base leading-relaxed">
             We use the Insulin IQ approach to help you work on one of the main
             drivers of metabolic health.
           </p>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <div className="mt-10 flex flex-col gap-3 sm:mt-12 sm:flex-row sm:justify-center">
           <a
             href={SIGNUP_URL}
-            className="rounded-sm bg-[#C62828] px-7 py-4 text-center text-sm font-bold uppercase text-white hover:bg-[#A91F1F]"
+            className="w-full rounded-sm bg-[#C62828] px-7 py-3.5 text-center text-sm font-bold uppercase text-white hover:bg-[#A91F1F] sm:w-auto sm:py-4"
           >
             Get started
           </a>
           <Link
             href="/#contact"
-            className="rounded-sm border-2 border-[#091405] px-7 py-3.5 text-center text-sm font-bold uppercase hover:bg-[#091405] hover:text-white"
+            className="w-full rounded-sm border-2 border-[#091405] px-7 py-3.5 text-center text-sm font-bold uppercase hover:bg-[#091405] hover:text-white sm:w-auto"
           >
             Book appointment
           </Link>

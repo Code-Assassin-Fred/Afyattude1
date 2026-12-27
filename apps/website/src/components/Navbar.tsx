@@ -33,10 +33,10 @@ function Logo() {
       aria-label="Afyattude home"
       className={`${logoFont.className} flex shrink-0 flex-col ${focusRing}`}
     >
-      <span aria-hidden="true" className="flex items-end text-3xl leading-none sm:text-4xl">
+      <span aria-hidden="true" className="flex items-end text-2xl leading-none sm:text-4xl">
         <span className="text-[#48A915]">Afy</span>
         {/* The running figure stands in for the "a" */}
-        <svg viewBox="0 0 64 56" className="mx-0.5 h-10 w-auto sm:h-12" fill="none">
+        <svg viewBox="0 0 64 56" className="mx-0.5 h-8 w-auto sm:h-12" fill="none">
           <g stroke="#fff" strokeLinecap="round">
             <path d="M31 3C50 6 62 25 53 48" strokeWidth="4" />
             <path d="M39 1C54 4 63 15 63 30" strokeWidth="2" />
@@ -50,7 +50,7 @@ function Logo() {
       </span>
       <span
         aria-hidden="true"
-        className="mt-0.5 self-end text-[9px] leading-none tracking-wide text-white sm:text-[11px]"
+        className="mt-0.5 self-end text-[8px] leading-none tracking-wide text-white sm:text-[11px]"
       >
         Your Path to Better Health
       </span>
@@ -117,12 +117,12 @@ export default function Navbar() {
     pathname === href ? "text-[#FF4444]" : "text-white hover:text-[#FF6B6B]";
 
   const menuItem = (href: string) =>
-    `block border-b border-white/15 py-5 text-lg font-bold uppercase transition-colors ${linkColor(href)} ${focusRing}`;
+    `block border-b border-white/15 py-4 text-base font-bold uppercase transition-colors sm:py-5 sm:text-lg ${linkColor(href)} ${focusRing}`;
 
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#091405]">
-        <div className="mx-auto flex h-24 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-28">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:h-24 sm:px-6 lg:h-28">
           <Logo />
 
           <div className="flex items-center gap-3 sm:gap-5 2xl:gap-8">
@@ -154,7 +154,7 @@ export default function Navbar() {
               aria-label="Open menu"
               aria-expanded={open}
               aria-controls="side-menu"
-              className={`rounded-md p-2 text-white hover:text-[#FF6B6B] ${focusRing}`}
+              className={`rounded-md p-2.5 text-white hover:text-[#FF6B6B] ${focusRing}`}
             >
               <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M4 6h16M4 12h16M4 18h16" />
@@ -197,7 +197,7 @@ export default function Navbar() {
           </button>
         </div>
 
-        <nav aria-label="Menu" className="px-8 py-4">
+        <nav aria-label="Menu" className="px-6 pb-8 pt-3 sm:px-8 sm:py-4">
           {/* Shown here only when the top bar has no room for them */}
           <div className="lg:hidden">
             <Link href="/#download" onClick={close} className={`md:hidden ${menuItem("/#download")}`}>

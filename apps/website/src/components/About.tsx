@@ -64,17 +64,17 @@ export default function About() {
       className="bg-[#FBFAF7] text-black"
       style={{ backgroundImage: PAPER_GRAIN }}
     >
-      <div className="mx-auto max-w-6xl px-6 pb-20 pt-8 sm:px-10 lg:pb-28 lg:pt-10">
+      <div className="mx-auto max-w-6xl px-5 pb-14 pt-8 sm:px-10 sm:pb-20 lg:pb-28 lg:pt-10">
         <Reveal className="text-center">
           <h2
             id="about-heading"
-            className={`${headingFont.className} whitespace-nowrap text-[clamp(1.3rem,6.6vw,3.75rem)] leading-tight`}
+            className={`${headingFont.className} whitespace-nowrap text-[clamp(1.25rem,6.2vw,3.75rem)] leading-tight`}
           >
             Real people. Real change.
           </h2>
         </Reveal>
 
-        <Reveal delay={0.15} className="mx-auto mt-8 max-w-3xl text-left text-lg leading-relaxed">
+        <Reveal delay={0.15} className="mx-auto mt-6 max-w-3xl text-left text-base leading-relaxed sm:mt-8 sm:text-lg">
           <p>
             Afyattude helps people and teams get their energy back through changes
             they can actually keep. It starts with insulin, the hormone that
@@ -82,11 +82,11 @@ export default function About() {
           </p>
         </Reveal>
 
-        <div className="mt-12 grid items-center gap-10 md:grid-cols-[2fr_3fr] lg:gap-16">
+        <div className="mt-8 grid items-center gap-8 sm:mt-12 sm:gap-10 md:grid-cols-[2fr_3fr] lg:gap-16">
           {/* Multiply makes the photo's white backdrop take on the paper colour. */}
           <Reveal className="mix-blend-multiply">
             <div
-              className="relative mx-auto aspect-[4/5] w-full max-w-sm"
+              className="relative mx-auto aspect-[4/5] w-full max-w-[18rem] sm:max-w-sm"
               style={{
                 maskImage: EDGE_FADE,
                 WebkitMaskImage: EDGE_FADE,
@@ -105,22 +105,22 @@ export default function About() {
           </Reveal>
 
           <Reveal delay={0.2}>
-            <h3 className={`${headingFont.className} text-3xl sm:text-4xl`}>
+            <h3 className={`${headingFont.className} text-2xl sm:text-3xl lg:text-4xl`}>
               Meet Coach Joseph
             </h3>
-            <p className="mt-2 text-sm font-bold uppercase tracking-wide">
+            <p className="mt-1.5 text-xs font-bold uppercase tracking-wide sm:mt-2 sm:text-sm">
               Joseph Ndiang&apos;ui Githinji, Founder
             </p>
-            <p className="mt-6 text-lg leading-relaxed">
+            <p className="mt-4 text-base leading-relaxed sm:mt-6 sm:text-lg">
               A registered nurse, health economist and Insulin IQ certified health
               coach, Joseph brings over 20 years of experience in healthcare and
               policy-level health improvements. He combines practical insights
               with expert knowledge.
             </p>
-            <h4 className={`${headingFont.className} mt-8 text-xl`}>
+            <h4 className={`${headingFont.className} mt-6 text-lg sm:mt-8 sm:text-xl`}>
               Personal journey
             </h4>
-            <p className="mt-3 text-lg leading-relaxed">
+            <p className="mt-2.5 text-base leading-relaxed sm:mt-3 sm:text-lg">
               Motivated by personal experiences and his daughter&apos;s
               encouragement, Joseph became certified in Insulin IQ&apos;s nutrition
               and lifestyle strategies. He specialises in reversing insulin

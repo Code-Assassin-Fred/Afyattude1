@@ -11,7 +11,7 @@ const PLAY_STORE_URL = "";
 const LOGIN_URL = "https://app.afyattude.org/login";
 
 const button =
-  "rounded-sm px-6 py-3 text-center text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  "w-full rounded-sm px-6 py-3.5 text-center text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto sm:py-3";
 const outline = `${button} border border-[#00D47A] text-white`;
 
 export default function Download() {
@@ -19,17 +19,17 @@ export default function Download() {
     <section
       id="download"
       aria-labelledby="download-heading"
-      className={`${font.className} relative flex min-h-[20rem] flex-col justify-end overflow-hidden bg-[#091405] text-white lg:min-h-[26rem]`}
+      className={`${font.className} relative flex min-h-[22rem] flex-col justify-end overflow-hidden bg-[#091405] text-white sm:min-h-[24rem] lg:min-h-[26rem]`}
     >
       <div aria-hidden="true" className="absolute inset-0">
         <Image src={STAIRS_IMAGE} alt="" fill sizes="100vw" className="object-cover object-center" />
         <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(9,20,5,0.3)_0%,rgba(9,20,5,0.46)_25%,rgba(9,20,5,0.66)_50%,rgba(9,20,5,0.86)_75%,#091405_100%)]" />
       </div>
 
-      <div className="relative px-6 pb-6 sm:px-12 lg:pb-10">
+      <div className="relative px-5 pb-8 pt-12 sm:px-12 lg:pb-10">
         <h2
           id="download-heading"
-          className="text-[clamp(2.5rem,5vw,6rem)] leading-[1.02] tracking-[-0.015em] [text-shadow:0_2px_18px_rgba(0,0,0,0.45)]"
+          className="text-[clamp(2.1rem,7.5vw,6rem)] leading-[1.02] tracking-[-0.015em] [text-shadow:0_2px_18px_rgba(0,0,0,0.45)]"
         >
           Your Best Self-Care
           <span className="block text-[#00D47A]">Starts Here</span>

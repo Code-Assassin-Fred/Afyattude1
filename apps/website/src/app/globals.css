@@ -8,10 +8,19 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  overflow-x: clip;
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-top: 7rem;
+  }
 }
 
 body {
   margin: 0;
+  overflow-x: clip;
   background: #faf7f2;
   color: #17241d;
   font-family: Arial, Helvetica, sans-serif;

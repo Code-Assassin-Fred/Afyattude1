@@ -36,35 +36,35 @@ export default function Partners() {
     <section
       id="partners"
       aria-labelledby="partners-heading"
-      className="bg-[linear-gradient(to_bottom,#19446A_0%,#122F52_30%,#0C1C3D_65%,#03021E_100%)] py-20 text-[#F4F4EE] lg:py-28"
+      className="bg-[linear-gradient(to_bottom,#19446A_0%,#122F52_30%,#0C1C3D_65%,#03021E_100%)] py-14 text-[#F4F4EE] sm:py-20 lg:py-28"
     >
       <style>{CSS}</style>
 
       <h2
         id="partners-heading"
-        className={`${headingFont.className} px-6 text-center text-4xl tracking-tight sm:text-5xl`}
+        className={`${headingFont.className} px-5 text-center text-3xl tracking-tight sm:px-6 sm:text-4xl lg:text-5xl`}
       >
         Our partners
       </h2>
 
-      <div className="partners-window mt-12 overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_6%,#000_94%,transparent)]">
+      <div className="partners-window mt-8 overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_6%,#000_94%,transparent)] sm:mt-12">
         <ul className="partners-belt flex w-max" style={paused ? { animationPlayState: "paused" } : undefined}>
           {BELT.map((partner, i) => {
             const copy = i >= PARTNERS.length;
             return (
-              <li key={i} aria-hidden={copy || undefined} className={`mr-6 w-64 shrink-0 ${copy ? "partners-copy" : ""}`}>
+              <li key={i} aria-hidden={copy || undefined} className={`mr-4 w-52 shrink-0 sm:mr-6 sm:w-64 ${copy ? "partners-copy" : ""}`}>
                 <a
                   href={partner.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   tabIndex={copy ? -1 : undefined}
-                  className="flex h-full flex-col items-center rounded-sm bg-white p-6 text-center text-[#14233B] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#19446A]"
+                  className="flex h-full flex-col items-center rounded-sm bg-white p-4 text-center text-[#14233B] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#19446A] sm:p-6"
                 >
-                  <span className="relative block h-20 w-full">
+                  <span className="relative block h-16 w-full sm:h-20">
                     <Image src={partner.logo} alt="" fill sizes="13rem" loading="eager" className="object-contain" />
                   </span>
-                  <span className="mt-4 font-bold">{partner.name}</span>
-                  <span className="mt-1 text-sm text-neutral-600">{partner.text}</span>
+                  <span className="mt-3 text-sm font-bold sm:mt-4 sm:text-base">{partner.name}</span>
+                  <span className="mt-1 text-xs text-neutral-600 sm:text-sm">{partner.text}</span>
                 </a>
               </li>
             );
@@ -72,11 +72,11 @@ export default function Partners() {
         </ul>
       </div>
 
-      <div className="mt-8 text-center">
+      <div className="mt-6 text-center sm:mt-8">
         <button
           type="button"
           onClick={() => setPaused((value) => !value)}
-          className="partners-pause text-sm text-[#F4F4EE]/70 underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          className="partners-pause px-4 py-2 text-sm text-[#F4F4EE]/70 underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
           {paused ? "Play" : "Pause"}
         </button>
