@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -26,31 +28,6 @@ interface PortalDrawerShellProps {
   onSelect: (id: string) => void;
   onLogout: () => void;
   children: ReactNode;
-}
-
-function navGlyph(id: string): string {
-  switch (id) {
-    case 'home':
-      return '⌂';
-    case 'journal':
-      return '✎';
-    case 'meals':
-      return '🥗';
-    case 'goals':
-      return '🎯';
-    case 'progress':
-      return '📈';
-    case 'reports':
-      return '📄';
-    case 'triage':
-      return '🩺';
-    case 'messages':
-      return '💬';
-    case 'settings':
-      return '⚙';
-    default:
-      return '•';
-  }
 }
 
 function formatHeaderDate(): { weekday: string; rest: string } {
@@ -238,11 +215,8 @@ export function PortalDrawerShell({
                   pauseConveyor(2500);
                   onSelect(item.id);
                 }}
-                style={[styles.conveyorItem, active && styles.conveyorItemActive]}
+                style={styles.conveyorItem}
               >
-                <Text style={[styles.conveyorGlyph, active && styles.conveyorTextActive]}>
-                  {navGlyph(item.id)}
-                </Text>
                 <Text
                   style={[styles.conveyorLabel, active && styles.conveyorTextActive]}
                   numberOfLines={1}
@@ -324,6 +298,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: afyattudeColors.surface,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 0,
   },
   topUtilityBar: {
     flexDirection: 'row',
@@ -421,33 +396,24 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.card,
     borderTopWidth: 1,
     borderTopColor: afyattudeColors.border,
-    paddingVertical: 8,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'android' ? 16 : 12,
   },
   conveyorContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
   },
   conveyorItem: {
-    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 12,
-    minWidth: 86,
-    gap: 2,
-  },
-  conveyorItemActive: {
-    backgroundColor: afyattudeColors.primarySoft,
-  },
-  conveyorGlyph: {
-    fontSize: 16,
-    color: afyattudeColors.inkSecondary,
+    paddingVertical: 10,
+    minWidth: 92,
   },
   conveyorLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
     color: afyattudeColors.inkSecondary,
   },
@@ -458,6 +424,7 @@ const styles = StyleSheet.create({
   drawerSafe: {
     flex: 1,
     backgroundColor: afyattudeColors.primary,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 0,
   },
   drawerHeader: {
     flexDirection: 'row',

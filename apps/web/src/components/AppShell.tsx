@@ -3,63 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  Activity,
-  Bell,
-  BookOpen,
-  CheckCircle2,
-  FileText,
-  FlaskConical,
-  Home,
-  MessageSquare,
-  Settings,
-  Shield,
-  Target,
-  TrendingUp,
-  UserCheck,
-  Users,
-  Utensils,
-} from 'lucide-react';
+import { Bell, Settings } from 'lucide-react';
 import { bffAuth } from '@/lib/api';
 import { BrandLogo } from '@/components/BrandLogo';
-
-function MobileNavIcon({ icon, className }: { icon: NavItem['icon']; className?: string }) {
-  switch (icon) {
-    case 'home':
-    case 'member':
-      return <Home className={className} aria-hidden="true" />;
-    case 'journal':
-      return <BookOpen className={className} aria-hidden="true" />;
-    case 'meals':
-      return <Utensils className={className} aria-hidden="true" />;
-    case 'goals':
-      return <Target className={className} aria-hidden="true" />;
-    case 'progress':
-      return <TrendingUp className={className} aria-hidden="true" />;
-    case 'reports':
-      return <FileText className={className} aria-hidden="true" />;
-    case 'triage':
-      return <Activity className={className} aria-hidden="true" />;
-    case 'messages':
-      return <MessageSquare className={className} aria-hidden="true" />;
-    case 'settings':
-      return <Settings className={className} aria-hidden="true" />;
-    case 'users':
-    case 'clinician':
-      return <Users className={className} aria-hidden="true" />;
-    case 'consent':
-    case 'admin':
-    case 'audit':
-      return <Shield className={className} aria-hidden="true" />;
-    case 'approvals':
-    case 'onboarding':
-      return <CheckCircle2 className={className} aria-hidden="true" />;
-    case 'labs':
-      return <FlaskConical className={className} aria-hidden="true" />;
-    default:
-      return <UserCheck className={className} aria-hidden="true" />;
-  }
-}
 
 export interface NavItem {
   href: string;
@@ -532,7 +478,7 @@ export function AppShell({
         {isCompactViewport ? (
           <nav
             aria-label="Mobile bottom navigation"
-            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#D2D6D4] bg-[#FFFFFF]/95 backdrop-blur py-2"
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#D2D6D4] bg-[#FFFFFF]/95 backdrop-blur py-3"
           >
             <div
               ref={conveyorRef}
@@ -553,7 +499,7 @@ export function AppShell({
                 }
                 conveyorOffsetRef.current = node.scrollLeft;
               }}
-              className="flex items-center gap-2 overflow-x-auto px-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="flex items-center gap-2 overflow-x-auto px-2.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
               {loopedNavItems.map((item, idx) => {
                 const [itemPath, itemHash] = item.href.split('#');
@@ -570,14 +516,13 @@ export function AppShell({
                     aria-current={active ? 'page' : undefined}
                     aria-hidden={isClone ? true : undefined}
                     tabIndex={isClone ? -1 : undefined}
-                    className={`flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl px-3.5 py-1.5 min-w-[84px] text-center transition-colors ${
+                    className={`flex shrink-0 items-center justify-center px-3.5 py-2 min-w-[90px] text-center transition-colors ${
                       active
-                        ? 'bg-[#E3EFEA] text-[#144D36]'
-                        : 'text-[#47544D] hover:text-[#17211C]'
+                        ? 'text-[#144D36] font-bold'
+                        : 'text-[#47544D] font-semibold hover:text-[#17211C]'
                     }`}
                   >
-                    <MobileNavIcon icon={item.icon} className="h-4 w-4" />
-                    <span className="text-[11px] font-semibold whitespace-nowrap">{item.label}</span>
+                    <span className="text-[13px] whitespace-nowrap">{item.label}</span>
                   </Link>
                 );
               })}

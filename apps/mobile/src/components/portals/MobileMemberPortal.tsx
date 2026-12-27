@@ -175,7 +175,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
 
   if (section === 'meals') {
     return (
-      <View style={styles.flex}>
+      <ScreenContainer>
         <Card>
           <SectionTitle title="Weekly meal plan & saved recipes" subtitle="Set a weekly meal schedule or log meals below." />
           <TextField label="Day of week (1=Mon .. 7=Sun)" value={scheduleDay} onChangeText={setScheduleDay} keyboardType="numeric" />
@@ -223,8 +223,8 @@ export function MobileMemberPortal({ section }: { section: string }) {
             <Text style={styles.body}>No saved recipes yet. Log a meal below by barcode, photo, or manual entry.</Text>
           )}
         </Card>
-        <MealLogScreen />
-      </View>
+        <MealLogScreen embedded />
+      </ScreenContainer>
     );
   }
 

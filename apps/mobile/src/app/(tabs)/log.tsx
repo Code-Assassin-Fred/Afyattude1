@@ -13,7 +13,7 @@ type Food = NutritionSchemas['FoodItem'];
 type MealSlot = NutritionSchemas['MealSlotType'];
 const mealSlots: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack_1', 'snack_2'];
 
-export default function MealLogScreen() {
+export default function MealLogScreen({ embedded = false }: { embedded?: boolean }) {
   const { store } = useOfflineSync();
   const { submit, isSubmitting, message, setMessage } = useActionMutation();
   const [selected, setSelected] = useState<Food | null>(null);
@@ -174,7 +174,7 @@ export default function MealLogScreen() {
   };
 
   return (
-    <ScreenContainer>
+    <ScreenContainer scrollable={!embedded}>
       <SectionTitle title="Log a meal" subtitle="Enter a meal manually, scan a barcode, or take a meal photo." />
 
       <Card>
