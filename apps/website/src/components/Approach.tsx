@@ -93,39 +93,18 @@ function FreedomWalk() {
         The Freedom Walk
       </h3>
 
-      {/* Phones: a straight road, top to bottom. Larger screens keep the list for screen readers. */}
-      <ol className="mt-6 sm:mt-8 md:sr-only">
-        {STAGES.map((stage, i) => (
-          <li key={stage.name} className="relative flex gap-4 pb-7 last:pb-0 sm:pb-8">
-            {i < STAGES.length - 1 && (
-              <span
-                aria-hidden="true"
-                className="absolute bottom-0 left-5 top-10 flex w-2.5 origin-top -translate-x-1/2 justify-center bg-[#23282a] sm:left-6 sm:top-12 sm:w-3"
-                style={{
-                  scale: hidden ? "1 0" : "1 1",
-                  transition: timing(`scale .5s linear ${i * 0.6 + 0.3}s`),
-                }}
-              >
-                <span className="h-full border-l border-dashed border-white" />
-              </span>
-            )}
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[3px] border-[#C62828] bg-white text-sm font-bold text-[#C62828] sm:h-12 sm:w-12 sm:text-base"
-              style={appear(i * 0.6, "scale(.3)")}
-            >
-              0{i + 1}
-            </span>
-            <span style={appear(i * 0.6 + 0.15, "translateX(24px)")}>
-              <span className={`${headingFont.className} block text-lg text-[#091405]`}>{stage.name}</span>
-              <span className="block text-sm text-neutral-700">{stage.text}</span>
-            </span>
+      {/* Screen-reader list; visual road is shown on all screens below */}
+      <ol className="sr-only">
+        {STAGES.map((stage) => (
+          <li key={stage.name}>
+            <span>{stage.name}</span>
+            <span>{stage.text}</span>
           </li>
         ))}
       </ol>
 
-      {/* Larger screens: the winding road */}
-      <div aria-hidden="true" className="hidden py-14 md:block">
+      {/* Winding road animation on all screens */}
+      <div aria-hidden="true" className="py-6 sm:py-10 md:py-14">
         <div className="relative">
           <svg viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`} className="block w-full overflow-visible">
             <defs>
@@ -180,7 +159,7 @@ function FreedomWalk() {
             return (
               <div
                 key={stage.name}
-                className="absolute w-[14.5%] -translate-x-1/2 text-center"
+                className="hidden w-[14.5%] -translate-x-1/2 text-center md:absolute md:block"
                 style={{
                   left: `${((100 + i * 200 - VIEW.x) / VIEW.width) * 100}%`,
                   ...(above
@@ -195,6 +174,22 @@ function FreedomWalk() {
               </div>
             );
           })}
+        </div>
+
+        {/* Compact stage captions on mobile synced to the winding road animation */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 md:hidden">
+          {STAGES.map((stage, i) => (
+            <div
+              key={stage.name}
+              style={appear(reachedAt(i) + 0.2, "translateY(12px)")}
+              className={`rounded-md bg-white/80 px-3 py-2 shadow-sm ${i === STAGES.length - 1 ? "col-span-2" : ""}`}
+            >
+              <p className={`${headingFont.className} text-xs text-[#C62828]`}>
+                0{i + 1} · <span className="text-[#091405]">{stage.name}</span>
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-neutral-700">{stage.text}</p>
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -252,16 +247,16 @@ export default function OurApproach() {
           </p>
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 sm:mt-12 sm:flex-row sm:justify-center">
+        <div className="mt-10 flex flex-row justify-center gap-2.5 sm:mt-12 sm:gap-3">
           <a
             href={SIGNUP_URL}
-            className="w-full rounded-sm bg-[#C62828] px-7 py-3.5 text-center text-sm font-bold uppercase text-white hover:bg-[#A91F1F] sm:w-auto sm:py-4"
+            className="whitespace-nowrap rounded-sm bg-[#C62828] px-4 py-3 text-center text-xs font-bold uppercase text-white hover:bg-[#A91F1F] sm:px-7 sm:py-4 sm:text-sm"
           >
             Get started
           </a>
           <Link
             href="/#contact"
-            className="w-full rounded-sm border-2 border-[#091405] px-7 py-3.5 text-center text-sm font-bold uppercase hover:bg-[#091405] hover:text-white sm:w-auto"
+            className="whitespace-nowrap rounded-sm border-2 border-[#091405] px-4 py-2.5 text-center text-xs font-bold uppercase hover:bg-[#091405] hover:text-white sm:px-7 sm:py-3.5 sm:text-sm"
           >
             Book appointment
           </Link>

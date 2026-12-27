@@ -97,7 +97,7 @@ export default function Contact() {
           <div className="flex justify-end sm:col-span-2">
             <button
               type="submit"
-              className={`w-full shrink-0 rounded-sm border-2 border-white bg-black px-6 py-3.5 text-sm font-bold text-white shadow-lg transition-colors hover:bg-neutral-800 sm:w-auto sm:py-3 ${focusRing}`}
+              className={`shrink-0 rounded-sm border-2 border-white bg-black px-6 py-3 text-sm font-bold text-white shadow-lg transition-colors hover:bg-neutral-800 ${focusRing}`}
             >
               Send message
             </button>

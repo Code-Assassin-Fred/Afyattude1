@@ -4,7 +4,7 @@ import React from "react";
 
 const VideoSection = () => {
   return (
-    <section className="relative z-10 -mt-8 flex w-full flex-col items-center rounded-b-[2rem] rounded-t-[2rem] bg-white py-8 shadow-md sm:-mt-12 sm:rounded-b-[3rem] sm:rounded-t-[3rem] sm:py-12 lg:-mt-16 lg:rounded-t-none">
+    <section className="relative z-10 mt-0 flex w-full flex-col items-center rounded-none bg-white py-8 shadow-md sm:-mt-12 sm:rounded-b-[3rem] sm:rounded-t-[3rem] sm:py-12 lg:-mt-16 lg:rounded-t-none">
       <div className="w-full px-4 sm:px-6">
         <h2 className="mb-4 mt-2 text-center text-2xl font-bold text-gray-800 sm:mb-6 sm:mt-6 sm:text-3xl">
           Unmasking Insulin Resistance
