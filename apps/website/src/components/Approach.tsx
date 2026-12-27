@@ -23,12 +23,6 @@ const STATS = [
   { value: "5+", label: "Countries" },
 ];
 
-const TRACKS = [
-  { name: "Liberal", text: "The most flexible carbohydrate level." },
-  { name: "Moderate", text: "A middle level of carbohydrate intake." },
-  { name: "Strict", text: "The lowest carbohydrate level." },
-];
-
 // Road geometry: five identical half-circles (radius 100) joined by short straights,
 // so every bend has the same size and meets the next without a kink.
 const ROAD =
@@ -257,17 +251,6 @@ export default function OurApproach() {
             drivers of metabolic health.
           </p>
         </div>
-
-        <h3 className={`${headingFont.className} mt-16 text-3xl`}>Three meal tracks</h3>
-        <p className="mt-3">You choose one, and your clinician confirms or adjusts it.</p>
-        <ul className="mt-6 grid gap-4 md:grid-cols-3">
-          {TRACKS.map((track) => (
-            <li key={track.name} className="rounded-sm bg-white p-6 shadow-sm">
-              <p className={`${headingFont.className} text-xl`}>{track.name}</p>
-              <p className="mt-2 text-sm text-neutral-700">{track.text}</p>
-            </li>
-          ))}
-        </ul>
 
         <div className="mt-12 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <a
