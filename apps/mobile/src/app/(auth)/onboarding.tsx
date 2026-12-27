@@ -1,24 +1,24 @@
 import type { BiologicalSex } from '@afyattude/clinical-math';
 import { CURRENT_KENYA_DPA_POLICY_VERSION } from '@afyattude/shared-types';
-import { afyattudeColors } from '@afyattude/ui-tokens';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import {
-  ActionButton,
-  Card,
-  ScreenContainer,
-  SectionTitle,
-  StatusBanner,
-  TextField,
-} from '../../components/ThemeComponents';
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { ActionButton, StatusBanner } from '../../components/ThemeComponents';
 import { useAuthSession } from '../../services/app-providers';
 import { mobileApiClient } from '../../services/mobile-api';
 
-const WIZARD_STEPS = [
-  { key: 'account', title: 'Account & consent' },
-  { key: 'baseline', title: 'About you' },
-] as const;
+const WELLNESS_ILLUSTRATION = require('../../../assets/wellness-onboarding.jpg');
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -28,20 +28,18 @@ export default function OnboardingScreen() {
     sessionError,
     profile,
     user,
-    glucoseUnit,
     refreshSession,
     applyEnrollmentStatus,
     logout,
   } = useAuthSession();
 
   const [step, setStep] = useState<'account' | 'baseline'>('account');
-
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
   const [aiDraftConsent, setAiDraftConsent] = useState(false);
   const [termsConsent, setTermsConsent] = useState(false);
-  // Baseline and meal plan
+
   const [age, setAge] = useState('');
   const [biologicalSex, setBiologicalSex] = useState<BiologicalSex | null>(null);
   const [heightCm, setHeightCm] = useState('');
@@ -58,7 +56,6 @@ export default function OnboardingScreen() {
   const [progressRetry, setProgressRetry] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
-  const currentStepIndex = WIZARD_STEPS.findIndex((item) => item.key === step);
 
   useEffect(() => {
     if (!authLoading && !sessionError && !isAuthenticated) {
@@ -90,7 +87,8 @@ export default function OnboardingScreen() {
   useEffect(() => {
     if (authLoading || sessionError || !isAuthenticated) return;
     let active = true;
-    mobileApiClient.onboarding.getProgress()
+    mobileApiClient.onboarding
+      .getProgress()
       .then(async (progress) => {
         if (!active) return;
         setProfileCompleted(progress.profile_completed);
@@ -99,10 +97,7 @@ export default function OnboardingScreen() {
           progress.enrollment_status === 'paused'
         ) {
           router.replace('/(tabs)/today');
-        } else if (
-          progress.account_completed &&
-          progress.profile_completed
-        ) {
+        } else if (progress.account_completed && progress.profile_completed) {
           const activated = await mobileApiClient.onboarding.complete();
           if (
             activated.enrollment_status === 'approved_active' ||
@@ -116,9 +111,7 @@ export default function OnboardingScreen() {
           return;
         } else if (!progress.account_completed) {
           setStep('account');
-        } else if (progress.enrollment_status === 'changes_requested') {
-          setStep('baseline');
-        } else if (!progress.profile_completed) {
+        } else if (progress.enrollment_status === 'changes_requested' || !progress.profile_completed) {
           setStep('baseline');
         }
       })
@@ -241,49 +234,41 @@ export default function OnboardingScreen() {
 
   if (sessionError) {
     return (
-      <ScreenContainer>
+      <View style={styles.centerPage}>
         <StatusBanner title="Session check unavailable" message={errorMsg ?? sessionError} tone="danger" />
-        <ActionButton
-          actionId="auth.login"
-          label="Retry session check"
-          onPress={handleRetrySession}
-        />
-      </ScreenContainer>
+        <ActionButton actionId="auth.login" label="Retry session check" onPress={handleRetrySession} />
+      </View>
     );
   }
 
   if (progressLoadFailed) {
     return (
-      <ScreenContainer>
-        <StatusBanner
-          title="Onboarding progress unavailable"
-          message={errorMsg ?? 'Unable to load your saved steps.'}
-          tone="danger"
-        />
-        <ActionButton
-          actionId="auth.login"
-          label="Retry onboarding progress"
-          onPress={handleRetryProgress}
-        />
-      </ScreenContainer>
+      <View style={styles.centerPage}>
+        <StatusBanner title="Onboarding progress unavailable" message={errorMsg ?? 'Unable to load your saved steps.'} tone="danger" />
+        <ActionButton actionId="auth.login" label="Retry onboarding progress" onPress={handleRetryProgress} />
+      </View>
     );
   }
 
   if (authLoading || loadingProgress) {
     return (
-      <ScreenContainer>
-        <View style={styles.progressLoading}>
-          <ActivityIndicator size="large" color={afyattudeColors.primary} />
-          <Text style={styles.progressLoadingText}>Checking your saved onboarding steps…</Text>
-        </View>
-      </ScreenContainer>
+      <View style={styles.centerPage}>
+        <ActivityIndicator size="large" color="#0D6E4A" />
+        <Text style={styles.loadingText}>Checking your saved onboarding steps…</Text>
+      </View>
     );
   }
 
   return (
-    <ScreenContainer>
-      <View style={styles.wizardHeader}>
-        <View style={styles.wizardHeaderRow}>
+    <KeyboardAvoidingView
+      style={styles.page}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.topBar}>
           <Text style={styles.brandName}>Afyattude</Text>
           <TouchableOpacity
             accessibilityRole="button"
@@ -295,320 +280,432 @@ export default function OnboardingScreen() {
             <Text style={styles.signOutText}>Sign out</Text>
           </TouchableOpacity>
         </View>
-        <Text style={styles.wizardTitle}>Your profile, one step at a time</Text>
-        <Text style={styles.wizardSubtitle}>This helps your care team personalise your plan.</Text>
-      </View>
-      {errorMsg ? <StatusBanner title="Onboarding error" message={errorMsg} tone="danger" /> : null}
-      {infoMsg ? <StatusBanner title="Status update" message={infoMsg} tone="info" /> : null}
 
-      {currentStepIndex >= 0 ? (
-        <View style={styles.progressCard}>
-          <View style={styles.progressHeading}>
-            <Text style={styles.progressLabel}>
-              STEP {currentStepIndex + 1} OF {WIZARD_STEPS.length}
-            </Text>
-            <Text style={styles.progressTitle}>{WIZARD_STEPS[currentStepIndex]?.title}</Text>
-          </View>
-          <View style={styles.progressTrack}>
-            <View
-              style={[
-                styles.progressFill,
-                { width: `${((currentStepIndex + 1) / WIZARD_STEPS.length) * 100}%` },
-              ]}
-            />
-          </View>
-          <View style={styles.progressDots}>
-            {WIZARD_STEPS.map((item, index) => (
-              <View
-                key={item.key}
-                style={[
-                  styles.progressDot,
-                  index <= currentStepIndex ? styles.progressDotActive : styles.progressDotIdle,
-                ]}
-              />
-            ))}
-          </View>
+        <View style={styles.illustrationWrap}>
+          <Image source={WELLNESS_ILLUSTRATION} style={styles.illustration} resizeMode="contain" />
         </View>
-      ) : null}
 
-      {step === 'account' ? (
-        <Card>
-          <SectionTitle
-            title="A few details before we begin"
-            subtitle="Your account is ready. Review your details and choose your consent preferences."
-          />
-          <TextField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Your name" />
-          <TextField
-            label="Phone number (optional)"
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="+254712345678"
-            keyboardType="phone-pad"
-          />
-          <View style={styles.switchRow}>
-            <View style={styles.switchTextWrap}>
-              <Text style={styles.switchLabel}>Health data processing (Required)</Text>
-              <Text style={styles.switchHint}>I consent to processing my sensitive metabolic health and lab data under the Kenya Data Protection Act (2019).</Text>
-            </View>
-            <Switch value={dpaHealthConsent} onValueChange={setDpaHealthConsent} />
-          </View>
-          <View style={styles.switchRow}>
-            <View style={styles.switchTextWrap}>
-              <Text style={styles.switchLabel}>Clinician-gated AI drafting (Required)</Text>
-              <Text style={styles.switchHint}>AI drafts support clinician triage and reports; clinical outputs require clinician sign-off.</Text>
-            </View>
-            <Switch value={aiDraftConsent} onValueChange={setAiDraftConsent} />
-          </View>
-          <View style={styles.switchRow}>
-            <View style={styles.switchTextWrap}>
-              <Text style={styles.switchLabel}>Terms of Service (Required)</Text>
-              <Text style={styles.switchHint}>I accept the Afyattude Terms of Service and Clinical Safety Notice.</Text>
-            </View>
-            <Switch value={termsConsent} onValueChange={setTermsConsent} />
-          </View>
-          <ActionButton
-            actionId="consent.record"
-            label="Save & continue to health onboarding"
-            onPress={handleSaveAccountAndConsents}
-            loading={loading}
-          />
-        </Card>
-      ) : null}
+        {errorMsg ? <StatusBanner title="Onboarding error" message={errorMsg} tone="danger" /> : null}
+        {infoMsg ? <StatusBanner title="Status update" message={infoMsg} tone="info" /> : null}
 
-      {step === 'baseline' ? (
-        <Card>
-          <SectionTitle
-            title="Tell us about you"
-            subtitle="These details help your care team understand your starting point."
-          />
-          <TextField label="Age" value={age} onChangeText={setAge} keyboardType="numeric" />
-          <Text style={styles.subLabel}>Biological sex</Text>
-          <View style={styles.optionRow}>
-            {(['female', 'male', 'other'] as const).map((sex) => (
-              <TouchableOpacity
-                key={sex}
-                style={[
-                  styles.optionPill,
-                  biologicalSex === sex ? styles.optionPillActive : styles.optionPillInactive,
-                ]}
-                onPress={() => setBiologicalSex(sex)}
-              >
-                <Text
+        {step === 'account' ? (
+          <View style={styles.section}>
+            <Text style={styles.heading}>Set up your account &amp; consents</Text>
+            <Text style={styles.subheading}>
+              Step 1 of 2 · Review your details and required Kenya DPA (2019) consents.
+            </Text>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Full name</Text>
+              <TextInput
+                style={styles.input}
+                value={fullName}
+                onChangeText={setFullName}
+                placeholder="Your full name"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Phone number (optional)</Text>
+              <TextInput
+                style={styles.input}
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="+254712345678"
+                placeholderTextColor="#94A3B8"
+                keyboardType="phone-pad"
+              />
+            </View>
+
+            <View style={styles.cardList}>
+              {[
+                {
+                  checked: dpaHealthConsent,
+                  toggle: () => setDpaHealthConsent((v) => !v),
+                  title: 'Health Data Processing',
+                  desc: 'Consent to processing metabolic health and lab data under Kenya DPA (2019).',
+                },
+                {
+                  checked: aiDraftConsent,
+                  toggle: () => setAiDraftConsent((v) => !v),
+                  title: 'Clinician-Gated AI Drafting',
+                  desc: 'Zero-retention AI drafting for triage and reports; clinicians sign off all outputs.',
+                },
+                {
+                  checked: termsConsent,
+                  toggle: () => setTermsConsent((v) => !v),
+                  title: 'Terms & Clinical Safety',
+                  desc: 'Accept the Afyattude Terms of Service and Clinical Safety Notice.',
+                },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.title}
+                  onPress={item.toggle}
                   style={[
-                    styles.optionPillText,
-                    biologicalSex === sex
-                      ? styles.optionPillTextActive
-                      : styles.optionPillTextInactive,
+                    styles.selectCard,
+                    item.checked ? styles.selectCardActive : styles.selectCardInactive,
                   ]}
                 >
-                  {sex.toUpperCase()}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <TextField
-            label="Height (cm)"
-            value={heightCm}
-            onChangeText={setHeightCm}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label="Baseline weight (kg)"
-            value={weightKg}
-            onChangeText={setWeightKg}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label="Baseline waist (cm)"
-            value={waistCm}
-            onChangeText={setWaistCm}
-            keyboardType="decimal-pad"
-          />
-          <TextField
-            label="Medical conditions (comma-separated)"
-            value={conditions}
-            onChangeText={setConditions}
-            placeholder="Prediabetes, Hypertension"
-          />
-          <TextField
-            label="Medications and supplements (comma-separated)"
-            value={medications}
-            onChangeText={setMedications}
-            placeholder="Include dose if you know it"
-          />
-          <TextField
-            label="Support system"
-            value={supportSystem}
-            onChangeText={setSupportSystem}
-            placeholder="Spouse or family"
-          />
-          <View style={styles.navigationRow}>
-            <ActionButton
-              actionId="consent.record"
-              label="Back"
-              onPress={() => setStep('account')}
-              variant="secondary"
-            />
-            <ActionButton
-              actionId="onboarding.submit_baseline"
-              label="Continue"
-              onPress={continueFromBaseline}
-            />
-          </View>
-        </Card>
-      ) : null}
+                  <View style={styles.selectCardHeader}>
+                    <Text style={styles.selectCardTitle}>{item.title}</Text>
+                    <View
+                      style={[
+                        styles.pill,
+                        item.checked ? styles.pillActive : styles.pillInactive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pillText,
+                          item.checked ? styles.pillTextActive : styles.pillTextInactive,
+                        ]}
+                      >
+                        {item.checked ? 'Accepted' : 'Required'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.selectCardDesc}>{item.desc}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
-    </ScreenContainer>
+            <TouchableOpacity
+              style={[styles.primaryBtn, loading && styles.disabledBtn]}
+              onPress={handleSaveAccountAndConsents}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.primaryBtnText}>Next  ›</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.section}>
+            <Text style={styles.heading}>Tell us about yourself to get started</Text>
+            <Text style={styles.subheading}>
+              Step 2 of 2 · Baseline measurements help your care team personalise your plan.
+            </Text>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Biological sex</Text>
+              <View style={styles.sexRow}>
+                {(['female', 'male', 'other'] as const).map((sexOption) => {
+                  const active = biologicalSex === sexOption;
+                  return (
+                    <TouchableOpacity
+                      key={sexOption}
+                      onPress={() => setBiologicalSex(sexOption)}
+                      style={[
+                        styles.sexCard,
+                        active ? styles.selectCardActive : styles.selectCardInactive,
+                      ]}
+                    >
+                      <Text style={[styles.sexText, active && styles.sexTextActive]}>
+                        {sexOption.charAt(0).toUpperCase() + sexOption.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.gridRow}>
+              <View style={[styles.fieldGroup, styles.halfField]}>
+                <Text style={styles.label}>Age</Text>
+                <TextInput
+                  style={styles.input}
+                  value={age}
+                  onChangeText={setAge}
+                  placeholder="35"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={[styles.fieldGroup, styles.halfField]}>
+                <Text style={styles.label}>Height (cm)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={heightCm}
+                  onChangeText={setHeightCm}
+                  placeholder="170"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                />
+              </View>
+            </View>
+
+            <View style={styles.gridRow}>
+              <View style={[styles.fieldGroup, styles.halfField]}>
+                <Text style={styles.label}>Weight (kg)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={weightKg}
+                  onChangeText={setWeightKg}
+                  placeholder="75"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                />
+              </View>
+              <View style={[styles.fieldGroup, styles.halfField]}>
+                <Text style={styles.label}>Waist (cm)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={waistCm}
+                  onChangeText={setWaistCm}
+                  placeholder="85"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="decimal-pad"
+                />
+              </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Medical conditions (optional)</Text>
+              <TextInput
+                style={styles.input}
+                value={conditions}
+                onChangeText={setConditions}
+                placeholder="Prediabetes, Hypertension"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Medications &amp; supplements (optional)</Text>
+              <TextInput
+                style={styles.input}
+                value={medications}
+                onChangeText={setMedications}
+                placeholder="Comma-separated"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Support system (optional)</Text>
+              <TextInput
+                style={styles.input}
+                value={supportSystem}
+                onChangeText={setSupportSystem}
+                placeholder="Family or spouse"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && styles.disabledBtn]}
+                onPress={continueFromBaseline}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Get Started  ›</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setStep('account')} style={styles.backLinkBtn}>
+                <Text style={styles.backLinkText}>Back to Account &amp; Consent</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  wizardHeaderRow: {
+  page: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  centerPage: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
     alignItems: 'center',
+    padding: 24,
+    gap: 12,
+  },
+  loadingText: {
+    color: '#64748B',
+    fontSize: 13,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 36,
+    gap: 16,
+    backgroundColor: '#FFFFFF',
+  },
+  topBar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  signOutText: {
-    color: afyattudeColors.inkSecondary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  progressLoading: {
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 28,
-  },
-  progressLoadingText: {
-    color: afyattudeColors.inkSecondary,
-    fontSize: 13,
-  },
-  wizardHeader: {
-    gap: 3,
-    paddingVertical: 8,
+    justifyContent: 'space-between',
   },
   brandName: {
-    color: afyattudeColors.primary,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
-    letterSpacing: 0.6,
+    color: '#0D6E4A',
   },
-  wizardTitle: {
-    color: afyattudeColors.inkPrimary,
-    fontSize: 23,
-    fontWeight: '700',
-  },
-  wizardSubtitle: {
-    color: afyattudeColors.inkSecondary,
+  signOutText: {
     fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
   },
-  progressCard: {
-    backgroundColor: afyattudeColors.card,
-    borderColor: afyattudeColors.cardBorder,
+  illustrationWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  illustration: {
+    width: '100%',
+    height: 170,
+  },
+  section: {
+    gap: 14,
+  },
+  heading: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  subheading: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  fieldGroup: {
+    gap: 6,
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  input: {
     borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF',
+  },
+  cardList: {
     gap: 10,
   },
-  progressHeading: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
+  selectCard: {
+    borderRadius: 10,
+    padding: 14,
+    backgroundColor: '#FFFFFF',
+    gap: 4,
   },
-  progressLabel: {
-    color: afyattudeColors.primary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+  selectCardActive: {
+    borderWidth: 1.5,
+    borderColor: '#0D6E4A',
   },
-  progressTitle: {
-    color: afyattudeColors.inkPrimary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  progressTrack: {
-    height: 5,
-    overflow: 'hidden',
-    borderRadius: 99,
-    backgroundColor: afyattudeColors.mutedSurface,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 99,
-    backgroundColor: afyattudeColors.primary,
-  },
-  progressDots: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  navigationRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  progressDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 99,
-  },
-  progressDotActive: {
-    backgroundColor: afyattudeColors.primary,
-  },
-  progressDotIdle: {
-    backgroundColor: afyattudeColors.mutedBorder,
-  },
-  subLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: afyattudeColors.inkSecondary,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  optionPill: {
-    flex: 1,
-    borderRadius: 8,
+  selectCardInactive: {
     borderWidth: 1,
-    paddingVertical: 9,
-    alignItems: 'center',
+    borderStyle: 'dashed',
+    borderColor: '#CBD5E1',
   },
-  optionPillActive: {
-    backgroundColor: afyattudeColors.primarySoft,
-    borderColor: afyattudeColors.primary,
-  },
-  optionPillInactive: {
-    backgroundColor: afyattudeColors.surfaceSubtle,
-    borderColor: afyattudeColors.border,
-  },
-  optionPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  optionPillTextActive: {
-    color: afyattudeColors.primaryTextOnSoft,
-  },
-  optionPillTextInactive: {
-    color: afyattudeColors.inkSecondary,
-  },
-  switchRow: {
+  selectCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
+    gap: 8,
   },
-  switchTextWrap: {
+  selectCardTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  selectCardDesc: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 17,
+  },
+  pill: {
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  pillActive: {
+    backgroundColor: '#0D6E4A',
+  },
+  pillInactive: {
+    backgroundColor: '#F1F5F9',
+  },
+  pillText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  pillTextActive: {
+    color: '#FFFFFF',
+  },
+  pillTextInactive: {
+    color: '#475569',
+  },
+  sexRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  sexCard: {
     flex: 1,
-    gap: 2,
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
   },
-  switchLabel: {
+  sexText: {
     fontSize: 13,
     fontWeight: '600',
-    color: afyattudeColors.inkPrimary,
+    color: '#334155',
   },
-  switchHint: {
-    fontSize: 11,
-    color: afyattudeColors.inkSecondary,
-    lineHeight: 15,
+  sexTextActive: {
+    color: '#0D6E4A',
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  halfField: {
+    flex: 1,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingTop: 4,
+  },
+  primaryBtn: {
+    backgroundColor: '#0D6E4A',
+    borderRadius: 10,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  disabledBtn: {
+    opacity: 0.6,
+  },
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  backLinkBtn: {
+    paddingVertical: 10,
+  },
+  backLinkText: {
+    color: '#0D6E4A',
+    fontSize: 13,
+    fontWeight: '600',
   },
 });
