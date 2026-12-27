@@ -195,6 +195,12 @@ export class IdentityService {
     if (!input.uid || !email) {
       throw unauthorized('Firebase identity is missing a user ID or email', input.traceId);
     }
+    if (!input.emailVerified) {
+      throw unauthorized(
+        'Verify your email address before signing in. Check your inbox for the verification link.',
+        input.traceId,
+      );
+    }
 
     const tenantId = await this.resolveDefaultTenantId();
     const generatedPasswordHash = input.create_account

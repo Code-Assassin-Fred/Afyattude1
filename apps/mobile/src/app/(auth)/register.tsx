@@ -14,7 +14,11 @@ import {
 import { GoogleAuthButton } from '../../components/GoogleAuthButton';
 import { useAuthSession } from '../../services/app-providers';
 import { firebaseAuthErrorMessage } from '../../services/firebase';
-import { getPostAuthRoute } from '../../services/auth-session';
+import {
+  authSessionService,
+  EmailVerificationRequiredError,
+  getPostAuthRoute,
+} from '../../services/auth-session';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -31,7 +35,9 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && sessionError) {
@@ -43,6 +49,8 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     setErrorMsg(null);
+    setInfoMsg(null);
+    setNeedsVerification(false);
     if (fullName.trim().length < 2) {
       setErrorMsg('Enter your full name to continue.');
       return;
@@ -59,6 +67,43 @@ export default function RegisterScreen() {
     try {
       const next = await register(email.trim(), password, fullName);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
+    } catch (err) {
+      if (err instanceof EmailVerificationRequiredError) {
+        setNeedsVerification(true);
+        setInfoMsg(err.message);
+      } else {
+        setErrorMsg(firebaseAuthErrorMessage(err));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      const next = await authSessionService.completeEmailVerification(true, fullName);
+      router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
+    } catch (err) {
+      if (err instanceof EmailVerificationRequiredError) {
+        setInfoMsg('Email is not verified yet. Open the link in your inbox, then tap Continue.');
+      } else {
+        setErrorMsg(firebaseAuthErrorMessage(err));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      await authSessionService.resendVerificationEmail();
+      setInfoMsg('Verification email resent. Check your inbox (and spam folder).');
     } catch (err) {
       setErrorMsg(firebaseAuthErrorMessage(err));
     } finally {
@@ -87,6 +132,7 @@ export default function RegisterScreen() {
       </View>
 
       {errorMsg ? <StatusBanner title="Sign-up error" message={errorMsg} tone="danger" /> : null}
+      {infoMsg ? <StatusBanner title="Verify your email" message={infoMsg} tone="info" /> : null}
 
       <Card>
         <SectionTitle title="Create your account" subtitle="Choose Google or sign up with email and password" />
@@ -134,6 +180,22 @@ export default function RegisterScreen() {
           onPress={handleRegister}
           loading={loading || authLoading}
         />
+        {needsVerification ? (
+          <>
+            <ActionButton
+              actionId="auth.register"
+              label="I've verified — Continue"
+              onPress={handleCheckVerification}
+              variant="accent"
+              loading={loading || authLoading}
+            />
+            <NavButton
+              label="Resend verification email"
+              onPress={handleResendVerification}
+              variant="secondary"
+            />
+          </>
+        ) : null}
         <NavButton
           label="Already have an account? Sign in"
           onPress={() => router.replace('/(auth)/login')}

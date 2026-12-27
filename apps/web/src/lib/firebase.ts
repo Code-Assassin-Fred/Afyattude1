@@ -100,6 +100,21 @@ export async function signOutFirebase(): Promise<void> {
   await getClientAuth().signOut();
 }
 
+export async function resendVerificationEmail(): Promise<void> {
+  const user = getClientAuth().currentUser;
+  if (!user) {
+    throw new Error('Sign in with your email and password first to resend the verification email.');
+  }
+  await sendEmailVerification(user);
+}
+
+export async function reloadCurrentFirebaseUser(): Promise<User | null> {
+  const auth = getClientAuth();
+  if (!auth.currentUser) return null;
+  await auth.currentUser.reload();
+  return auth.currentUser;
+}
+
 export async function requestFirebasePasswordReset(email: string): Promise<void> {
   await sendPasswordResetEmail(getClientAuth(), email, {
     url: `${window.location.origin}/login`,

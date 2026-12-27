@@ -14,7 +14,11 @@ import {
 import { GoogleAuthButton } from '../../components/GoogleAuthButton';
 import { useAuthSession } from '../../services/app-providers';
 import { firebaseAuthErrorMessage } from '../../services/firebase';
-import { authSessionService, getPostAuthRoute } from '../../services/auth-session';
+import {
+  authSessionService,
+  EmailVerificationRequiredError,
+  getPostAuthRoute,
+} from '../../services/auth-session';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -30,6 +34,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetMode, setResetMode] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -45,10 +50,48 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     setErrorMsg(null);
     setInfoMsg(null);
+    setNeedsVerification(false);
     setLoading(true);
     try {
       const next = await login(email.trim(), password);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
+    } catch (err) {
+      if (err instanceof EmailVerificationRequiredError) {
+        setNeedsVerification(true);
+        setInfoMsg(err.message);
+      } else {
+        setErrorMsg(firebaseAuthErrorMessage(err));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      const next = await authSessionService.completeEmailVerification(false);
+      router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
+    } catch (err) {
+      if (err instanceof EmailVerificationRequiredError) {
+        setInfoMsg('Email is not verified yet. Open the link in your inbox, then tap Continue.');
+      } else {
+        setErrorMsg(firebaseAuthErrorMessage(err));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      await authSessionService.resendVerificationEmail();
+      setInfoMsg('Verification email resent. Check your inbox (and spam folder).');
     } catch (err) {
       setErrorMsg(firebaseAuthErrorMessage(err));
     } finally {
@@ -129,6 +172,22 @@ export default function LoginScreen() {
             onPress={handleLogin}
             loading={loading || authLoading}
           />
+          {needsVerification ? (
+            <>
+              <ActionButton
+                actionId="auth.login"
+                label="I've verified — Continue"
+                onPress={handleCheckVerification}
+                variant="accent"
+                loading={loading || authLoading}
+              />
+              <NavButton
+                label="Resend verification email"
+                onPress={handleResendVerification}
+                variant="secondary"
+              />
+            </>
+          ) : null}
           <NavButton
             label="Forgot password?"
             onPress={() => setResetMode(true)}

@@ -9,6 +9,8 @@ import {
   firebaseAuthErrorMessage,
   consumeGoogleRedirect,
   registerWithEmail,
+  reloadCurrentFirebaseUser,
+  resendVerificationEmail,
   signInWithGoogle,
 } from '@/lib/firebase';
 
@@ -20,7 +22,9 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const redirectResult = useRef<ReturnType<typeof consumeGoogleRedirect> | null>(null);
 
   async function completeRegistration(
@@ -68,9 +72,50 @@ export default function RegisterPage() {
     }
     setLoading(true);
     setError(null);
+    setInfo(null);
+    setNeedsVerification(false);
     try {
       const firebaseUser = await registerWithEmail(email.trim(), password, fullName);
+      if (!firebaseUser.emailVerified) {
+        setNeedsVerification(true);
+        setInfo(
+          `Account created! We sent a verification link to ${firebaseUser.email ?? 'your email'}. Verify your email first, then click Continue.`,
+        );
+        return;
+      }
       await completeRegistration(firebaseUser, fullName);
+    } catch (err) {
+      setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCheckVerification() {
+    setLoading(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const firebaseUser = await reloadCurrentFirebaseUser();
+      if (!firebaseUser || !firebaseUser.emailVerified) {
+        setInfo('Email is not verified yet. Open the link in your inbox, then click Continue.');
+        return;
+      }
+      await completeRegistration(firebaseUser, fullName);
+    } catch (err) {
+      setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    setLoading(true);
+    setError(null);
+    setInfo(null);
+    try {
+      await resendVerificationEmail();
+      setInfo('Verification email resent. Check your inbox (and spam folder).');
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
@@ -182,9 +227,36 @@ export default function RegisterPage() {
             />
           </label>
 
+          {info ? (
+            <div className="rounded-xl bg-[#E3EFEA] border border-[#176B3E]/30 px-3.5 py-2.5 text-xs text-[#0E3928]">
+              {info}
+            </div>
+          ) : null}
+
           {error ? (
             <div className="rounded-xl bg-[#FCE8E6] border border-[#F2B2AD] px-3.5 py-2.5 text-xs text-[#B3261E]">
               {error}
+            </div>
+          ) : null}
+
+          {needsVerification ? (
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={handleCheckVerification}
+                disabled={loading}
+                className="w-full rounded-xl bg-[#9A4A1E] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:opacity-95 disabled:opacity-60"
+              >
+                I&apos;ve verified — Continue
+              </button>
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={loading}
+                className="w-full rounded-xl border border-[#C6BAA6] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#17211C] hover:bg-[#F3EDE3] disabled:opacity-60"
+              >
+                Resend verification email
+              </button>
             </div>
           ) : null}
 

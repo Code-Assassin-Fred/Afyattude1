@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   me: vi.fn(),
   exchangeFirebase: vi.fn(),
   registerWithEmail: vi.fn(),
+  reloadCurrentFirebaseUser: vi.fn(),
+  resendVerificationEmail: vi.fn(),
   signInWithGoogle: vi.fn(),
   consumeGoogleRedirect: vi.fn(),
 }));
@@ -32,12 +34,15 @@ vi.mock('@/lib/firebase', () => ({
   firebaseAuthErrorMessage: () => '',
   consumeGoogleRedirect: mocks.consumeGoogleRedirect,
   registerWithEmail: mocks.registerWithEmail,
+  reloadCurrentFirebaseUser: mocks.reloadCurrentFirebaseUser,
+  resendVerificationEmail: mocks.resendVerificationEmail,
   signInWithGoogle: mocks.signInWithGoogle,
 }));
 
 describe('registration redirect', () => {
   let firebaseUser: {
     displayName: string;
+    emailVerified: boolean;
     getIdToken: ReturnType<typeof vi.fn>;
   };
 
@@ -51,13 +56,16 @@ describe('registration redirect', () => {
     mocks.exchangeFirebase.mockResolvedValue({});
     firebaseUser = {
       displayName: 'New Member',
+      emailVerified: true,
       getIdToken: vi.fn().mockResolvedValue('firebase-id-token'),
     };
     mocks.registerWithEmail.mockResolvedValue(firebaseUser);
+    mocks.reloadCurrentFirebaseUser.mockResolvedValue(firebaseUser);
     mocks.signInWithGoogle.mockResolvedValue(firebaseUser);
   });
 
-  it('takes a successfully registered email member directly to onboarding', async () => {
+  it('requires email verification before exchanging token for email sign-up', async () => {
+    firebaseUser.emailVerified = false;
     render(<RegisterPage />);
 
     await waitFor(() =>
@@ -74,6 +82,14 @@ describe('registration redirect', () => {
       target: { value: 'password123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /create account & continue/i }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /i've verified — continue/i })).toBeInTheDocument(),
+    );
+    expect(mocks.exchangeFirebase).not.toHaveBeenCalled();
+
+    firebaseUser.emailVerified = true;
+    fireEvent.click(screen.getByRole('button', { name: /i've verified — continue/i }));
 
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/onboarding'));
     expect(mocks.exchangeFirebase).toHaveBeenCalledWith({

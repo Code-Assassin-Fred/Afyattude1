@@ -29,6 +29,20 @@ import {
 } from './mobile-api';
 import { firebaseAuth } from './firebase';
 
+export class EmailVerificationRequiredError extends Error {
+  constructor(
+    public readonly email: string,
+    public readonly createAccount: boolean,
+  ) {
+    super(
+      email
+        ? `Verify ${email} using the link we sent to your inbox before continuing.`
+        : 'Verify your email address using the link we sent to your inbox before continuing.',
+    );
+    this.name = 'EmailVerificationRequiredError';
+  }
+}
+
 export interface AuthSessionState {
   isAuthenticated: boolean;
   user: CoreSchemas['UserSummary'] | null;
@@ -101,7 +115,7 @@ export class AuthSessionService {
   async restoreSession(): Promise<AuthSessionState> {
     const token = await this.storage.getItem(ACCESS_TOKEN_KEY);
     if (!token) {
-      if (firebaseAuth.currentUser) {
+      if (firebaseAuth.currentUser?.emailVerified) {
         return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
       }
       return {
@@ -124,7 +138,7 @@ export class AuthSessionService {
     const refreshToken = await this.storage.getItem(REFRESH_TOKEN_KEY);
     if (!refreshToken) {
       await this.clearSessionTokens();
-      if (firebaseAuth.currentUser) {
+      if (firebaseAuth.currentUser?.emailVerified) {
         return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
       }
       return {
@@ -144,7 +158,7 @@ export class AuthSessionService {
         throw error;
       }
       await this.clearSessionTokens();
-      if (firebaseAuth.currentUser) {
+      if (firebaseAuth.currentUser?.emailVerified) {
         return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
       }
       return {
@@ -164,7 +178,7 @@ export class AuthSessionService {
         throw error;
       }
       await this.clearSessionTokens();
-      if (firebaseAuth.currentUser) {
+      if (firebaseAuth.currentUser?.emailVerified) {
         return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
       }
       return {
@@ -207,16 +221,44 @@ export class AuthSessionService {
     return this.exchangeFirebaseUser(result.user, {}, true);
   }
 
+  async resendVerificationEmail(): Promise<void> {
+    const user = firebaseAuth.currentUser;
+    if (!user) {
+      throw new Error('Sign in with your email and password first to resend the verification email.');
+    }
+    await sendEmailVerification(user);
+  }
+
+  async completeEmailVerification(
+    createAccount: boolean,
+    fullName?: string,
+  ): Promise<AuthSessionState> {
+    const user = firebaseAuth.currentUser;
+    if (!user) {
+      throw new Error('Sign in with your email and password to continue.');
+    }
+    await user.reload();
+    const refreshedUser = firebaseAuth.currentUser ?? user;
+    return this.exchangeFirebaseUser(
+      refreshedUser,
+      fullName?.trim() ? { full_name: fullName.trim() } : {},
+      createAccount,
+    );
+  }
+
   private async exchangeFirebaseUser(
     user: User,
     input: Partial<FirebaseRegistrationProfile>,
     createAccount: boolean,
   ): Promise<AuthSessionState> {
+    if (!user.emailVerified) {
+      throw new EmailVerificationRequiredError(user.email ?? '', createAccount);
+    }
     const response = await fetch(`${resolveMobileApiBaseUrl()}/v1/auth/firebase/exchange`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        id_token: await user.getIdToken(),
+        id_token: await user.getIdToken(true),
         full_name: input.full_name ?? user.displayName ?? undefined,
         phone: input.phone,
         preferred_glucose_unit: input.preferred_glucose_unit,

@@ -73,10 +73,21 @@ describe('PGlite core integration', () => {
       new MailerService(),
     );
 
+    await expect(
+      identity.exchangeFirebaseIdentity({
+        uid: 'firebase-unverified-member',
+        email: 'firebase.unverified@afyattude.org',
+        emailVerified: false,
+        full_name: 'Unverified Member',
+        create_account: true,
+        traceId: 'firebase-unverified-create-test',
+      }),
+    ).rejects.toMatchObject({ code: 'policy_denied' });
+
     const created = await identity.exchangeFirebaseIdentity({
       uid: 'firebase-new-member',
       email: 'firebase.new@afyattude.org',
-      emailVerified: false,
+      emailVerified: true,
       full_name: 'Firebase Member',
       create_account: true,
       traceId: 'firebase-create-test',
@@ -85,7 +96,7 @@ describe('PGlite core integration', () => {
     const repeat = await identity.exchangeFirebaseIdentity({
       uid: 'firebase-new-member',
       email: 'firebase.new@afyattude.org',
-      emailVerified: false,
+      emailVerified: true,
       create_account: false,
       traceId: 'firebase-login-test',
     });
@@ -155,7 +166,7 @@ describe('PGlite core integration', () => {
     const created = await identity.exchangeFirebaseIdentity({
       uid: 'firebase-onboarding-progress-test',
       email: 'firebase.onboarding.progress@afyattude.org',
-      emailVerified: false,
+      emailVerified: true,
       full_name: 'Onboarding Progress Member',
       create_account: true,
       traceId: 'onboarding-progress-create',
