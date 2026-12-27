@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Figtree } from "next/font/google";
+import ScrollReveal from "./ScrollReveal";
 
 const font = Figtree({ subsets: ["latin"], weight: ["400", "500"] });
 
@@ -26,7 +27,7 @@ export default function Download() {
         <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(9,20,5,0.3)_0%,rgba(9,20,5,0.46)_25%,rgba(9,20,5,0.66)_50%,rgba(9,20,5,0.86)_75%,#091405_100%)]" />
       </div>
 
-      <div className="relative px-5 pb-8 pt-12 sm:px-12 lg:pb-10">
+      <ScrollReveal className="relative px-5 pb-8 pt-12 sm:px-12 lg:pb-10">
         <h2
           id="download-heading"
           className="text-[clamp(2.1rem,7.5vw,6rem)] leading-[1.02] tracking-[-0.015em] [text-shadow:0_2px_18px_rgba(0,0,0,0.45)]"
@@ -52,7 +53,7 @@ export default function Download() {
             Log in to web app
           </a>
         </div>
-      </div>
+      </ScrollReveal>
     </section>
   );
 }

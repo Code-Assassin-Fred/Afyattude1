@@ -2,6 +2,7 @@
 
 import { Inter } from "next/font/google";
 import type { FormEvent } from "react";
+import ScrollReveal from "./ScrollReveal";
 
 const font = Inter({ subsets: ["latin"] });
 
@@ -47,7 +48,7 @@ export default function Contact() {
   return (
     <section id="contact" aria-labelledby="contact-heading" className={`${font.className} bg-[#F1F1EF] text-black`}>
       <div className="mx-auto grid max-w-[79rem] gap-10 px-5 py-12 sm:gap-12 sm:px-10 sm:py-14 lg:grid-cols-[23rem_1fr] lg:gap-[5.5rem]">
-        <div>
+        <ScrollReveal>
           <h2 id="contact-heading" className="text-3xl font-bold tracking-tight sm:text-[2.6rem]">
             Get in Touch
           </h2>
@@ -78,31 +79,33 @@ export default function Contact() {
             <Icon path={CHAT} />
             Chat with us on WhatsApp
           </a>
-        </div>
+        </ScrollReveal>
 
-        <form onSubmit={sendMessage} className="grid content-start gap-x-6 gap-y-5 sm:grid-cols-2 sm:gap-y-6">
-          <label className={label}>
-            Name
-            <input name="name" type="text" required autoComplete="name" placeholder="Your name" className={field} />
-          </label>
-          <label className={label}>
-            Email
-            <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={field} />
-          </label>
-          <label className={`${label} sm:col-span-2`}>
-            Message
-            <textarea name="message" required rows={5} placeholder="Hello, I'd like to ask about..." className={field} />
-          </label>
+        <ScrollReveal delay={0.12}>
+          <form onSubmit={sendMessage} className="grid content-start gap-x-6 gap-y-5 sm:grid-cols-2 sm:gap-y-6">
+            <label className={label}>
+              Name
+              <input name="name" type="text" required autoComplete="name" placeholder="Your name" className={field} />
+            </label>
+            <label className={label}>
+              Email
+              <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={field} />
+            </label>
+            <label className={`${label} sm:col-span-2`}>
+              Message
+              <textarea name="message" required rows={5} placeholder="Hello, I'd like to ask about..." className={field} />
+            </label>
 
-          <div className="flex justify-end sm:col-span-2">
-            <button
-              type="submit"
-              className={`shrink-0 rounded-sm border-2 border-white bg-black px-6 py-3 text-sm font-bold text-white shadow-lg transition-colors hover:bg-neutral-800 ${focusRing}`}
-            >
-              Send message
-            </button>
-          </div>
-        </form>
+            <div className="flex justify-end sm:col-span-2">
+              <button
+                type="submit"
+                className={`shrink-0 rounded-sm border-2 border-white bg-black px-6 py-3 text-sm font-bold text-white shadow-lg transition-colors hover:bg-neutral-800 ${focusRing}`}
+              >
+                Send message
+              </button>
+            </div>
+          </form>
+        </ScrollReveal>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ScrollReveal from './ScrollReveal';
 
 const FOOTER_LINKS = [
   { label: 'Home', href: '/' },
@@ -14,7 +15,7 @@ const FOOTER_LINKS = [
 export function SiteFooter() {
   return (
     <footer className="bg-[#091405] py-10 text-white sm:py-12">
-      <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+      <ScrollReveal className="mx-auto w-full max-w-6xl px-5 sm:px-8">
         <div className="grid gap-8 sm:gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div>
             <p className="font-display text-2xl font-semibold">Afyattude</p>
@@ -39,7 +40,7 @@ export function SiteFooter() {
           <p className="text-xs sm:text-sm">© {new Date().getFullYear()} Afyattude. Information on this site is not medical advice.</p>
           <span className="text-xs font-semibold sm:text-sm">Privacy Policy</span>
         </div>
-      </div>
+      </ScrollReveal>
     </footer>
   );
 }

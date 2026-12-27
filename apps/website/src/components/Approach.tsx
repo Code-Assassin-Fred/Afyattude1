@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bricolage_Grotesque } from "next/font/google";
 import { useEffect, useRef, useState } from "react";
+import ScrollReveal from "./ScrollReveal";
 
 const headingFont = Bricolage_Grotesque({ subsets: ["latin"], weight: "800" });
 
@@ -202,8 +203,8 @@ export default function OurApproach() {
       {/* Red fading into off-white */}
       <div className="xl:bg-[linear-gradient(to_right,#C62828_0%,#C62828_calc(50%_-_170px),#F4F0ED_50%)]">
         <div className="mx-auto max-w-7xl xl:grid xl:grid-cols-[2fr_3fr] xl:items-center xl:gap-24 xl:px-6 xl:py-20">
-          <div className="bg-[#C62828] px-5 pb-4 pt-12 text-white sm:px-10 sm:pt-16 xl:bg-transparent xl:p-0">
-            <h2 id="approach-heading" className={`${headingFont.className} text-3xl sm:text-5xl xl:text-6xl`}>
+          <ScrollReveal className="bg-[#C62828] px-5 pb-4 pt-12 text-white sm:px-10 sm:pt-16 xl:bg-transparent xl:p-0">
+            <h2 id="approach-heading" className={`${headingFont.className} text-center text-3xl sm:text-5xl xl:text-left xl:text-6xl`}>
               Our Approach
             </h2>
             <p className="mt-4 max-w-xl text-base leading-relaxed sm:mt-6 xl:max-w-md">
@@ -224,7 +225,7 @@ export default function OurApproach() {
                 </div>
               ))}
             </dl>
-          </div>
+          </ScrollReveal>
 
           <div className="bg-[linear-gradient(to_bottom,#C62828_0,#F4F0ED_4.5rem)] px-5 pb-4 pt-14 sm:bg-[linear-gradient(to_bottom,#C62828_0,#F4F0ED_7rem)] sm:px-10 sm:pt-24 xl:bg-none xl:p-0">
             <FreedomWalk />
@@ -232,7 +233,7 @@ export default function OurApproach() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-10 sm:py-16 lg:px-6 lg:py-20">
+      <ScrollReveal className="mx-auto max-w-7xl px-5 py-12 sm:px-10 sm:py-16 lg:px-6 lg:py-20">
         <div className="max-w-3xl">
           <h3 className={`${headingFont.className} text-2xl sm:text-3xl`}>Start with insulin</h3>
           <p className="mt-4 text-base leading-relaxed">
@@ -261,7 +262,7 @@ export default function OurApproach() {
             Book appointment
           </Link>
         </div>
-      </div>
+      </ScrollReveal>
     </section>
   );
 }
