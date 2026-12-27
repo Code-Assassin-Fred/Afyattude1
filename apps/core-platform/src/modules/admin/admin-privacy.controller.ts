@@ -26,6 +26,11 @@ export class AdminPrivacyController {
     @Inject(PrivacyDpaService) private readonly privacy: PrivacyDpaService,
   ) {}
 
+  @Get('admin/users')
+  listUsers(@Req() req: RequestWithActor) {
+    return this.admin.listUsers(req.actor!);
+  }
+
   @Put('admin/users')
   upsertUser(
     @Req() req: RequestWithActor,

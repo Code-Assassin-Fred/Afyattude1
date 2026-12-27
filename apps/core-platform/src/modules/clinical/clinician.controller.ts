@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -52,13 +53,18 @@ export class ClinicianController {
     @Param('member_id') memberId: string,
     @Body()
     body: {
-      selected_track_code: MealTrackCode;
+      selected_track_code?: MealTrackCode;
       custom_carb_target_g?: number | null;
       custom_protein_target_g?: number | null;
       custom_fasting_protocol?: string | null;
     },
   ) {
     return this.clinician.updateProtocol(req.actor!, memberId, body);
+  }
+
+  @Delete('members/:member_id')
+  removeMember(@Req() req: RequestWithActor, @Param('member_id') memberId: string) {
+    return this.clinician.removeMember(req.actor!, memberId);
   }
 
   @Post('members/:member_id/lab-followups')

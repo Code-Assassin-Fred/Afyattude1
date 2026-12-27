@@ -108,6 +108,7 @@ export const CANONICAL_ACTION_IDS = [
   // Clinician Controls
   'member.list_risk_flagged',
   'member.update_protocol',
+  'member.remove',
   'lab_followup.schedule',
   'consultation.export_pdf',
 

@@ -17,7 +17,6 @@ import type { MobileNavItem } from '../PortalDrawerShell';
 export const MOBILE_ADMIN_NAV: MobileNavItem[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'users', label: 'Users' },
-  { id: 'meal-plans', label: 'Meal Plans' },
   { id: 'consent', label: 'Consent Records' },
   { id: 'audit', label: 'Audit Log' },
   { id: 'settings', label: 'Settings' },
@@ -40,23 +39,29 @@ export function MobileAdminPortal({ section }: { section: string }) {
   const { user } = useAuthSession();
   const { submit, isSubmitting, message } = useActionMutation();
   const [overview, setOverview] = useState<AnyRow>({});
+  const [users, setUsers] = useState<AnyRow[]>([]);
   const [consents, setConsents] = useState<AnyRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AnyRow[]>([]);
+  const [userSubview, setUserSubview] = useState<'list' | 'upsert' | 'access'>('list');
+  const [editUserId, setEditUserId] = useState('');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [role, setRole] = useState('member');
-  const [templateName, setTemplateName] = useState('');
-  const [trackCode, setTrackCode] = useState('moderate');
+  const [toggleUserId, setToggleUserId] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
   const [platformName, setPlatformName] = useState('Afyattude Metabolic Wellness');
 
   const refresh = useCallback(async () => {
     try {
-      const [ov, c, a] = await Promise.all([
+      const [ov, u, c, a] = await Promise.all([
         mobileApiClient.request('GET', '/v1/admin/platform-overview'),
+        mobileApiClient.request('GET', '/v1/admin/users'),
         mobileApiClient.request('GET', '/v1/admin/consent-records'),
         mobileApiClient.request('GET', '/v1/admin/audit-logs?limit=50'),
       ]);
       if (ov && typeof ov === 'object') setOverview(ov as AnyRow);
+      setUsers(rows(u));
       setConsents(rows(c));
       setAuditLogs(rows(a));
     } catch {
@@ -86,58 +91,145 @@ export function MobileAdminPortal({ section }: { section: string }) {
 
       {section === 'users' ? (
         <Card>
-          <SectionTitle title="Users" subtitle="Manage accounts and access." />
-          <TextField label="Full name" value={fullName} onChangeText={setFullName} />
-          <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
+          <SectionTitle title="Users" subtitle="Manage accounts, access and password resets." />
           <View style={styles.row}>
-            {(['member', 'clinician', 'admin'] as const).map((r) => (
+            {(
+              [
+                { id: 'list', label: 'All users' },
+                { id: 'upsert', label: 'Create / Update' },
+                { id: 'access', label: 'Access & Status' },
+              ] as const
+            ).map((tab) => (
               <ActionButton
-                key={r}
+                key={tab.id}
                 actionId="admin.user_upsert"
-                label={r}
-                variant={role === r ? 'primary' : 'secondary'}
-                onPress={() => setRole(r)}
+                label={tab.label}
+                variant={userSubview === tab.id ? 'primary' : 'secondary'}
+                onPress={() => setUserSubview(tab.id)}
               />
             ))}
           </View>
-          <ActionButton
-            actionId="admin.user_upsert"
-            label="Save account"
-            loading={isSubmitting}
-            onPress={() => submit('admin.user_upsert', { id: null, email, full_name: fullName, role })}
-          />
-        </Card>
-      ) : null}
 
-      {section === 'meal-plans' ? (
-        <Card>
-          <SectionTitle title="Meal Plans" subtitle="Manage meal tracks and templates." />
-          <TextField label="Template name" value={templateName} onChangeText={setTemplateName} />
-          <View style={styles.row}>
-            {(['liberal', 'moderate', 'strict'] as const).map((t) => (
+          {userSubview === 'list' ? (
+            <>
               <ActionButton
-                key={t}
-                actionId="admin.template_upsert"
-                label={t}
-                variant={trackCode === t ? 'primary' : 'secondary'}
-                onPress={() => setTrackCode(t)}
+                actionId="admin.user_upsert"
+                label="Create account"
+                onPress={() => {
+                  setEditUserId('');
+                  setFullName('');
+                  setEmail('');
+                  setPhone('');
+                  setRole('member');
+                  setUserSubview('upsert');
+                }}
               />
-            ))}
-          </View>
-          <ActionButton
-            actionId="admin.template_upsert"
-            label="Publish template"
-            loading={isSubmitting}
-            onPress={() =>
-              submit('admin.template_upsert', {
-                name: templateName,
-                track_code: trackCode,
-                slots: [],
-                is_active: true,
-                is_admin_template: true,
-              })
-            }
-          />
+              {users.length === 0 ? <Text style={styles.body}>No users found.</Text> : null}
+              {users.map((u, idx) => {
+                const uid = str(u.id, String(idx));
+                const uEmail = str(u.email, '');
+                const isActive = str(u.account_status, 'active') === 'active';
+                return (
+                  <View key={uid} style={styles.item}>
+                    <View style={styles.row}>
+                      <Badge label={str(u.role, 'member')} tone="primary" />
+                      <Badge label={str(u.account_status, 'active')} tone={isActive ? 'success' : 'warning'} />
+                    </View>
+                    <Text style={styles.heading}>{str(u.full_name)}</Text>
+                    <Text style={styles.body}>{uEmail}{u.phone ? ` · ${str(u.phone)}` : ''}</Text>
+                    <View style={styles.row}>
+                      <ActionButton
+                        actionId="admin.user_toggle_active"
+                        label={isActive ? 'Deactivate' : 'Reactivate'}
+                        variant={isActive ? 'secondary' : 'primary'}
+                        loading={isSubmitting}
+                        onPress={() => submit('admin.user_toggle_active', { user_id: uid, active: !isActive }, refresh)}
+                      />
+                      <ActionButton
+                        actionId="auth.request_password_reset"
+                        label="Reset password"
+                        variant="secondary"
+                        onPress={() => submit('auth.request_password_reset', { email: uEmail })}
+                      />
+                      <ActionButton
+                        actionId="admin.user_upsert"
+                        label="Edit"
+                        variant="secondary"
+                        onPress={() => {
+                          setEditUserId(uid);
+                          setFullName(str(u.full_name, ''));
+                          setEmail(uEmail);
+                          setPhone(str(u.phone, ''));
+                          setRole(str(u.role, 'member'));
+                          setUserSubview('upsert');
+                        }}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+            </>
+          ) : null}
+
+          {userSubview === 'upsert' ? (
+            <>
+              <TextField label="User ID (optional)" value={editUserId} onChangeText={setEditUserId} />
+              <TextField label="Full name" value={fullName} onChangeText={setFullName} />
+              <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
+              <TextField label="Phone (optional)" value={phone} onChangeText={setPhone} />
+              <View style={styles.row}>
+                {(['member', 'clinician', 'coach', 'admin'] as const).map((r) => (
+                  <ActionButton
+                    key={r}
+                    actionId="admin.user_upsert"
+                    label={r}
+                    variant={role === r ? 'primary' : 'secondary'}
+                    onPress={() => setRole(r)}
+                  />
+                ))}
+              </View>
+              <ActionButton
+                actionId="admin.user_upsert"
+                label="Save account"
+                loading={isSubmitting}
+                onPress={() =>
+                  submit(
+                    'admin.user_upsert',
+                    { id: editUserId || null, email, full_name: fullName, phone: phone || null, role },
+                    refresh,
+                  )
+                }
+              />
+            </>
+          ) : null}
+
+          {userSubview === 'access' ? (
+            <>
+              <TextField label="User ID" value={toggleUserId} onChangeText={setToggleUserId} />
+              <View style={styles.row}>
+                <ActionButton
+                  actionId="admin.user_toggle_active"
+                  label="Deactivate"
+                  loading={isSubmitting}
+                  onPress={() => submit('admin.user_toggle_active', { user_id: toggleUserId, active: false }, refresh)}
+                />
+                <ActionButton
+                  actionId="admin.user_toggle_active"
+                  label="Reactivate"
+                  variant="secondary"
+                  loading={isSubmitting}
+                  onPress={() => submit('admin.user_toggle_active', { user_id: toggleUserId, active: true }, refresh)}
+                />
+              </View>
+              <TextField label="Password reset email" value={resetEmail} onChangeText={setResetEmail} keyboardType="email-address" />
+              <ActionButton
+                actionId="auth.request_password_reset"
+                label="Trigger password reset"
+                loading={isSubmitting}
+                onPress={() => submit('auth.request_password_reset', { email: resetEmail })}
+              />
+            </>
+          ) : null}
         </Card>
       ) : null}
 

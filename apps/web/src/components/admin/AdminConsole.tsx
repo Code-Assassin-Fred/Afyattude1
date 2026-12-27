@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Card, EmptyState, Field, Select, StatTile, TextArea, TextInput } from '@/components/ui';
+import { Alert, Badge, Button, Card, DataTable, EmptyState, Field, Select, StatTile, Tabs, TextArea, TextInput } from '@/components/ui';
 import { PortalState, RecordList } from '@/components/PortalStates';
 import { errorMessage, isRecord, PortalRecord, readPortalData, rowsFrom, runPortalAction, textValue } from '@/lib/portal';
 import { useResource } from '@/components/clinician/shared';
@@ -10,7 +10,6 @@ import { bffAuth } from '@/lib/api';
 const PANELS = [
   { id: 'overview', label: 'Overview' },
   { id: 'users', label: 'Users' },
-  { id: 'meal-plans', label: 'Meal Plans' },
   { id: 'consent', label: 'Consent Records' },
   { id: 'audit', label: 'Audit Log' },
   { id: 'settings', label: 'Settings' },
@@ -28,7 +27,6 @@ const PROVIDERS = [
 type ProviderSetting = { model: string; enabled: boolean; useGlobal: boolean; configId?: string };
 
 function resolvePanel(hash: string): PanelId {
-  if (hash === 'foods' || hash === 'templates') return 'meal-plans';
   if (hash === 'ai') return 'settings';
   return PANELS.some((item) => item.id === hash) ? (hash as PanelId) : 'overview';
 }
@@ -83,7 +81,6 @@ export default function AdminConsole() {
     <div className="space-y-5">
       {panel === 'overview' ? <OverviewPanel /> : null}
       {panel === 'users' ? <UsersPanel /> : null}
-      {panel === 'meal-plans' ? <MealPlansPanel /> : null}
       {panel === 'consent' ? <ConsentRecordsPanel /> : null}
       {panel === 'audit' ? <AuditLogPanel /> : null}
       {panel === 'settings' ? <SettingsPanel /> : null}
@@ -122,8 +119,18 @@ function OverviewPanel() {
 }
 
 /* ----------------------------------------------------------------- 2. Users */
+const USER_SUBVIEWS = [
+  { id: 'list', label: 'All users' },
+  { id: 'upsert', label: 'Create or update account' },
+  { id: 'access', label: 'Account access & status' },
+] as const;
+
+type UserSubview = (typeof USER_SUBVIEWS)[number]['id'];
+
 function UsersPanel() {
+  const users = useResource<unknown>(() => readPortalData('/v1/admin/users'));
   const action = useAction();
+  const [subview, setSubview] = useState<UserSubview>('list');
   const [id, setId] = useState('');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -133,299 +140,237 @@ function UsersPanel() {
   const [toggleId, setToggleId] = useState('');
   const [resetEmail, setResetEmail] = useState('');
 
+  function openCreate() {
+    setId('');
+    setName('');
+    setEmail('');
+    setPhone('');
+    setRole('member');
+    setPassword('');
+    setSubview('upsert');
+  }
+
+  function openEdit(user: PortalRecord) {
+    setId(textValue(user.id, ''));
+    setName(textValue(user.full_name, ''));
+    setEmail(textValue(user.email, ''));
+    setPhone(textValue(user.phone, ''));
+    setRole(textValue(user.role, 'member'));
+    setPassword('');
+    setSubview('upsert');
+  }
+
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Card title="Create or update account" description="User lifecycle changes are audited. Password reset is triggered separately by the account owner.">
-        <div className="space-y-3">
-          <Field label="User ID (leave blank to create)" htmlFor="admin-user-id">
-            <TextInput id="admin-user-id" value={id} onChange={(e) => setId(e.target.value)} />
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Full name" htmlFor="admin-user-name">
-              <TextInput id="admin-user-name" value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label="Email" htmlFor="admin-user-email">
-              <TextInput id="admin-user-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </Field>
-            <Field label="Phone" htmlFor="admin-user-phone">
-              <TextInput id="admin-user-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </Field>
-            <Field label="Role" htmlFor="admin-user-role">
-              <Select id="admin-user-role" value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="member">Member</option>
-                <option value="clinician">Clinician</option>
-                <option value="coach">Coach</option>
-                <option value="admin">Admin</option>
-              </Select>
-            </Field>
-          </div>
-          <Field label="Temporary password (optional)" htmlFor="admin-user-password">
-            <TextInput id="admin-user-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <Button
-            actionId="admin.user_upsert"
-            disabled={!email || !name}
-            loading={action.busy === 'admin.user_upsert'}
-            onClick={() =>
-              action.submit(
-                'admin.user_upsert',
-                { id: id || null, email, full_name: name, phone: phone || null, role, password: password || null },
-                'Account saved.',
-              )
-            }
-          >
-            Save account
-          </Button>
-        </div>
-      </Card>
-      <Card title="Account access & status" description="Deactivate a user or restore an account by ID.">
-        <div className="space-y-3">
-          <Field label="User ID" htmlFor="admin-toggle-id">
-            <TextInput id="admin-toggle-id" value={toggleId} onChange={(e) => setToggleId(e.target.value)} />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              actionId="admin.user_toggle_active"
-              disabled={!toggleId}
-              onClick={() => action.submit('admin.user_toggle_active', { user_id: toggleId, active: false }, 'Account deactivated.')}
-            >
-              Deactivate
-            </Button>
-            <Button
-              actionId="admin.user_toggle_active"
-              variant="secondary"
-              disabled={!toggleId}
-              onClick={() => action.submit('admin.user_toggle_active', { user_id: toggleId, active: true }, 'Account reactivated.')}
-            >
-              Reactivate
-            </Button>
-          </div>
-        </div>
-        <div className="mt-4 border-t border-border pt-4">
-          <Field label="Password reset email" htmlFor="admin-reset-email">
-            <TextInput id="admin-reset-email" type="email" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
-          </Field>
-          <Button
-            className="mt-2"
-            size="sm"
-            actionId="auth.request_password_reset"
-            disabled={!resetEmail}
-            onClick={() => action.submit('auth.request_password_reset', { email: resetEmail }, 'Password reset instructions requested.')}
-          >
-            Trigger password reset
-          </Button>
-        </div>
-        <div className="mt-4">
-          <EmptyState
-            title="Account list is not available from this API"
-            description="Create/update and activate/deactivate controls use the governed admin actions."
-          />
-        </div>
-      </Card>
+    <div className="space-y-4">
+      <Tabs
+        tabs={USER_SUBVIEWS}
+        value={subview}
+        label="User management sections"
+        onChange={(next) => setSubview(next as UserSubview)}
+      />
+
       <Feedback action={action} />
-    </div>
-  );
-}
 
-/* ------------------------------------------------------------ 3. Meal Plans */
-function MealPlansPanel() {
-  const action = useAction();
-  const [name, setName] = useState('');
-  const [track, setTrack] = useState('moderate');
-  const [slotsJson, setSlotsJson] = useState('[]');
-  const [parseError, setParseError] = useState<string | null>(null);
+      {subview === 'list' ? (
+        <Card
+          title="Users"
+          description="All tenant accounts with status controls and password reset."
+          actions={
+            <Button size="sm" onClick={openCreate}>
+              Create account
+            </Button>
+          }
+        >
+          <PortalState loading={users.loading} error={users.error} data={users.data} label="users" retry={users.reload}>
+            {(data) => {
+              const userRows = rowsFrom(data);
+              if (!userRows.length) {
+                return <EmptyState title="No users found" description="Create an account to get started." />;
+              }
+              return (
+                <DataTable
+                  caption="Tenant users"
+                  columns={[
+                    { key: 'name', label: 'Name' },
+                    { key: 'email', label: 'Email' },
+                    { key: 'phone', label: 'Phone' },
+                    { key: 'role', label: 'Role' },
+                    { key: 'status', label: 'Status' },
+                    { key: 'actions', label: 'Actions' },
+                  ]}
+                >
+                  {userRows.map((u) => {
+                    const userId = textValue(u.id, '');
+                    const userEmail = textValue(u.email, '');
+                    const isActive = textValue(u.account_status, 'active') === 'active';
+                    return (
+                      <tr key={userId}>
+                        <td className="px-3 py-2 font-medium">{textValue(u.full_name)}</td>
+                        <td className="px-3 py-2 text-xs text-ink-secondary">{userEmail}</td>
+                        <td className="px-3 py-2 text-xs text-ink-secondary">{textValue(u.phone)}</td>
+                        <td className="px-3 py-2">
+                          <Badge tone="neutral">{textValue(u.role)}</Badge>
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge tone={isActive ? 'success' : 'warning'}>{textValue(u.account_status, 'active')}</Badge>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {isActive ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                actionId="admin.user_toggle_active"
+                                disabled={!userId || action.busy === 'admin.user_toggle_active'}
+                                onClick={() =>
+                                  action.submit(
+                                    'admin.user_toggle_active',
+                                    { user_id: userId, active: false },
+                                    'Account deactivated.',
+                                    users.reload,
+                                  )
+                                }
+                              >
+                                Deactivate
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                actionId="admin.user_toggle_active"
+                                disabled={!userId || action.busy === 'admin.user_toggle_active'}
+                                onClick={() =>
+                                  action.submit(
+                                    'admin.user_toggle_active',
+                                    { user_id: userId, active: true },
+                                    'Account reactivated.',
+                                    users.reload,
+                                  )
+                                }
+                              >
+                                Reactivate
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              actionId="auth.request_password_reset"
+                              disabled={!userEmail || userEmail === '—'}
+                              onClick={() =>
+                                action.submit(
+                                  'auth.request_password_reset',
+                                  { email: userEmail },
+                                  `Password reset instructions requested for ${userEmail}.`,
+                                )
+                              }
+                            >
+                              Reset password
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => openEdit(u)}>
+                              Edit
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </DataTable>
+              );
+            }}
+          </PortalState>
+        </Card>
+      ) : null}
 
-  const [foodId, setFoodId] = useState('');
-  const [barcode, setBarcode] = useState('');
-  const [foodName, setFoodName] = useState('');
-  const [localNames, setLocalNames] = useState('');
-  const [category, setCategory] = useState('vegetable');
-  const [group, setGroup] = useState('approved');
-  const [kcal, setKcal] = useState('');
-  const [carbs, setCarbs] = useState('');
-  const [fiber, setFiber] = useState('');
-  const [protein, setProtein] = useState('');
-  const [fat, setFat] = useState('');
-  const [query, setQuery] = useState('');
-  const [foods, setFoods] = useState<PortalRecord[]>([]);
-  const [searchState, setSearchState] = useState<{ loading: boolean; error: string | null; searched: boolean }>({
-    loading: false,
-    error: null,
-    searched: false,
-  });
-
-  function saveTemplate() {
-    try {
-      const slots = JSON.parse(slotsJson) as unknown;
-      if (!Array.isArray(slots)) throw new Error('Slots must be a JSON array.');
-      setParseError(null);
-      void action.submit(
-        'admin.template_upsert',
-        { name, track_code: track, slots, is_active: true, is_admin_template: true },
-        'Weekly meal-plan template saved.',
-      );
-    } catch (cause) {
-      setParseError(errorMessage(cause));
-    }
-  }
-
-  async function searchFoods(event: React.FormEvent) {
-    event.preventDefault();
-    setSearchState({ loading: true, error: null, searched: true });
-    try {
-      setFoods(rowsFrom(await readPortalData(`/v1/nutrition/foods/search?q=${encodeURIComponent(query)}&limit=50`)));
-      setSearchState({ loading: false, error: null, searched: true });
-    } catch (cause) {
-      setSearchState({ loading: false, error: errorMessage(cause), searched: true });
-    }
-  }
-
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Meal tracks & templates" description="Publish reusable weekly meal-plan templates for Liberal, Moderate, and Strict tracks.">
+      {subview === 'upsert' ? (
+        <Card title="Create or update account" description="User lifecycle changes are audited. Password reset is triggered separately by the account owner.">
           <div className="space-y-3">
-            <Field label="Template name" htmlFor="template-name">
-              <TextInput id="template-name" value={name} onChange={(e) => setName(e.target.value)} />
+            <Field label="User ID (leave blank to create)" htmlFor="admin-user-id">
+              <TextInput id="admin-user-id" value={id} onChange={(e) => setId(e.target.value)} />
             </Field>
-            <Field label="Track" htmlFor="template-track">
-              <Select id="template-track" value={track} onChange={(e) => setTrack(e.target.value)}>
-                <option value="liberal">Liberal</option>
-                <option value="moderate">Moderate</option>
-                <option value="strict">Strict</option>
-              </Select>
-            </Field>
-            <Field
-              label="Weekly slots (JSON)"
-              htmlFor="template-slots"
-              hint="Array of day_of_week, meal_slot and saved_meal_id/custom_food_id records."
-            >
-              <TextArea id="template-slots" rows={6} value={slotsJson} onChange={(e) => setSlotsJson(e.target.value)} />
-            </Field>
-            {parseError ? (
-              <Alert tone="danger" title="Invalid template slots">
-                {parseError}
-              </Alert>
-            ) : null}
-            <Button actionId="admin.template_upsert" disabled={!name.trim()} loading={action.busy === 'admin.template_upsert'} onClick={saveTemplate}>
-              Publish template
-            </Button>
-          </div>
-          <Feedback action={action} />
-        </Card>
-
-        <Card title="Food database" description="Search existing food rows and maintain Kenyan names, macros and Afyattude group.">
-          <form className="flex gap-2" onSubmit={searchFoods}>
-            <Field label="Search foods" htmlFor="food-admin-search">
-              <TextInput id="food-admin-search" value={query} onChange={(e) => setQuery(e.target.value)} />
-            </Field>
-            <Button className="mt-6" actionId="food.search" type="submit">
-              Search
-            </Button>
-          </form>
-          {searchState.loading ? (
-            <p role="status" className="py-3 text-sm text-ink-secondary">
-              Loading food records…
-            </p>
-          ) : null}
-          {searchState.error ? <Alert tone="danger" title="Could not load foods">{searchState.error}</Alert> : null}
-          {!searchState.loading && !searchState.error && searchState.searched ? (
-            <RecordList
-              rows={foods}
-              emptyTitle="No matching foods"
-              emptyDescription="Try a different search term."
-              renderRow={(food) => (
-                <div className="rounded-md border border-border bg-surface p-3">
-                  <p className="font-semibold">{textValue(food.name)}</p>
-                  <p className="text-xs text-ink-secondary">
-                    {textValue(food.source)} · {textValue(food.carbs_g_per_100g)}g carbs · {textValue(food.afyattude_group)}
-                  </p>
-                </div>
-              )}
-            />
-          ) : null}
-          {!searchState.searched ? (
-            <EmptyState title="Search the catalog" description="Current KFCT, USDA, Open Food Facts and custom rows will appear here." />
-          ) : null}
-        </Card>
-      </div>
-
-      <Card title="Add or update Kenyan food" description="Nutrition values are per 100 g and remain database-grounded.">
-        <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Food ID (for update)" htmlFor="food-id">
-              <TextInput id="food-id" value={foodId} onChange={(e) => setFoodId(e.target.value)} />
-            </Field>
-            <Field label="Barcode" htmlFor="food-barcode-admin">
-              <TextInput id="food-barcode-admin" value={barcode} onChange={(e) => setBarcode(e.target.value)} />
-            </Field>
-            <Field label="Food name" htmlFor="food-name">
-              <TextInput id="food-name" value={foodName} onChange={(e) => setFoodName(e.target.value)} />
-            </Field>
-            <Field label="Local names (comma separated)" htmlFor="food-local-names">
-              <TextInput id="food-local-names" value={localNames} onChange={(e) => setLocalNames(e.target.value)} />
-            </Field>
-            <Field label="Category" htmlFor="food-category">
-              <TextInput id="food-category" value={category} onChange={(e) => setCategory(e.target.value)} />
-            </Field>
-            <Field label="Afyattude group" htmlFor="food-group">
-              <Select id="food-group" value={group} onChange={(e) => setGroup(e.target.value)}>
-                <option value="approved">Approved</option>
-                <option value="moderate_limit">Moderate limit</option>
-                <option value="avoid">Avoid</option>
-              </Select>
-            </Field>
-            {(
-              [
-                ['Energy kcal', kcal, setKcal],
-                ['Carbs g', carbs, setCarbs],
-                ['Fiber g', fiber, setFiber],
-                ['Protein g', protein, setProtein],
-                ['Fat g', fat, setFat],
-              ] as const
-            ).map(([label, value, setter]) => (
-              <Field key={label} label={label} htmlFor={`food-${label.toLowerCase().replaceAll(' ', '-')}`}>
-                <TextInput
-                  id={`food-${label.toLowerCase().replaceAll(' ', '-')}`}
-                  type="number"
-                  step="0.01"
-                  value={value}
-                  onChange={(e) => setter(e.target.value)}
-                />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Full name" htmlFor="admin-user-name">
+                <TextInput id="admin-user-name" value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
-            ))}
+              <Field label="Email" htmlFor="admin-user-email">
+                <TextInput id="admin-user-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </Field>
+              <Field label="Phone" htmlFor="admin-user-phone">
+                <TextInput id="admin-user-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </Field>
+              <Field label="Role" htmlFor="admin-user-role">
+                <Select id="admin-user-role" value={role} onChange={(e) => setRole(e.target.value)}>
+                  <option value="member">Member</option>
+                  <option value="clinician">Clinician</option>
+                  <option value="coach">Coach</option>
+                  <option value="admin">Admin</option>
+                </Select>
+              </Field>
+            </div>
+            <Field label="Temporary password (optional)" htmlFor="admin-user-password">
+              <TextInput id="admin-user-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+            <Button
+              actionId="admin.user_upsert"
+              disabled={!email || !name}
+              loading={action.busy === 'admin.user_upsert'}
+              onClick={() =>
+                action.submit(
+                  'admin.user_upsert',
+                  { id: id || null, email, full_name: name, phone: phone || null, role, password: password || null },
+                  'Account saved.',
+                  users.reload,
+                )
+              }
+            >
+              Save account
+            </Button>
           </div>
-          <Button
-            actionId="admin.food_upsert"
-            disabled={!foodName || !kcal || !carbs}
-            loading={action.busy === 'admin.food_upsert'}
-            onClick={() =>
-              action.submit(
-                'admin.food_upsert',
-                {
-                  id: foodId || null,
-                  barcode: barcode || null,
-                  name: foodName,
-                  local_names: localNames.split(',').map((part) => part.trim()).filter(Boolean),
-                  category,
-                  afyattude_group: group,
-                  serving_unit: 'g',
-                  serving_grams: 100,
-                  kcal_per_100g: Number(kcal),
-                  carbs_g_per_100g: Number(carbs),
-                  fiber_g_per_100g: Number(fiber || 0),
-                  protein_g_per_100g: Number(protein || 0),
-                  fat_g_per_100g: Number(fat || 0),
-                },
-                'Food record saved.',
-              )
-            }
-          >
-            Save food record
-          </Button>
-        </div>
-        <Feedback action={action} />
-      </Card>
+        </Card>
+      ) : null}
+
+      {subview === 'access' ? (
+        <Card title="Account access & status" description="Deactivate a user or restore an account by ID.">
+          <div className="space-y-3">
+            <Field label="User ID" htmlFor="admin-toggle-id">
+              <TextInput id="admin-toggle-id" value={toggleId} onChange={(e) => setToggleId(e.target.value)} />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                actionId="admin.user_toggle_active"
+                disabled={!toggleId}
+                onClick={() =>
+                  action.submit('admin.user_toggle_active', { user_id: toggleId, active: false }, 'Account deactivated.', users.reload)
+                }
+              >
+                Deactivate
+              </Button>
+              <Button
+                actionId="admin.user_toggle_active"
+                variant="secondary"
+                disabled={!toggleId}
+                onClick={() =>
+                  action.submit('admin.user_toggle_active', { user_id: toggleId, active: true }, 'Account reactivated.', users.reload)
+                }
+              >
+                Reactivate
+              </Button>
+            </div>
+          </div>
+          <div className="mt-4 border-t border-border pt-4">
+            <Field label="Password reset email" htmlFor="admin-reset-email">
+              <TextInput id="admin-reset-email" type="email" value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
+            </Field>
+            <Button
+              className="mt-2"
+              size="sm"
+              actionId="auth.request_password_reset"
+              disabled={!resetEmail}
+              onClick={() => action.submit('auth.request_password_reset', { email: resetEmail }, 'Password reset instructions requested.')}
+            >
+              Trigger password reset
+            </Button>
+          </div>
+        </Card>
+      ) : null}
     </div>
   );
 }

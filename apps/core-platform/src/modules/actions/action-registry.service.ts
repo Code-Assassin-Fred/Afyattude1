@@ -683,10 +683,25 @@ export const ACTION_CATALOG: ReadonlyArray<RegisteredAction> = [
     requiresApprovedEnrollment: false,
     inputSchema: {
       type: 'object',
-      required: ['member_id', 'selected_track_code'],
+      required: ['member_id'],
       properties: {
         member_id: { type: 'string', format: 'uuid' },
         selected_track_code: { type: 'string', enum: ['liberal', 'moderate', 'strict'] },
+      },
+    },
+  },
+  {
+    actionId: 'member.remove',
+    objectType: 'member',
+    action: 'remove',
+    riskTier: 'high',
+    allowedRoles: ['clinician', 'admin'],
+    requiresApprovedEnrollment: false,
+    inputSchema: {
+      type: 'object',
+      required: ['member_id'],
+      properties: {
+        member_id: { type: 'string', format: 'uuid' },
       },
     },
   },
@@ -1067,6 +1082,8 @@ export class ActionRegistryService {
         return this.clinician.listRiskFlaggedCohort(actor);
       case 'member.update_protocol':
         return this.clinician.updateProtocol(actor, p.member_id, p);
+      case 'member.remove':
+        return this.clinician.removeMember(actor, p.member_id);
       case 'lab_followup.schedule':
         return this.clinician.scheduleLabFollowup(actor, p.member_id, p);
       case 'consultation.export_pdf':

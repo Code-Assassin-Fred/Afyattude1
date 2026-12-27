@@ -20,6 +20,14 @@ beforeEach(() => {
   mocks.runPortalAction.mockResolvedValue({ data: { id: 'cfg-1' } });
   mocks.readPortalData.mockImplementation(async (path: string) => {
     if (path.includes('platform-overview')) return { total_members: 10, pending_approvals: 2, active_members: 8, urgent_triage_open: 1, reports_pending_review: 3 };
+    if (path.includes('admin/users')) {
+      return {
+        items: [
+          { id: 'u-1', full_name: 'Jane Admin', email: 'jane@afyattude.co.ke', phone: '+254700000001', role: 'admin', account_status: 'active' },
+          { id: 'u-2', full_name: 'John Member', email: 'john@afyattude.co.ke', phone: '+254700000002', role: 'member', account_status: 'deactivated' },
+        ],
+      };
+    }
     if (path.includes('ai-provider-configs')) return { configs: [] };
     return { items: [] };
   });
@@ -33,12 +41,21 @@ function openPanel(panel: string) {
 }
 
 describe('admin console', () => {
-  it('renders platform KPIs and account create, update and status controls', async () => {
+  it('renders platform KPIs and users table with account create, update and status controls', async () => {
     render(<AdminConsole />);
     expect(await screen.findByText('Platform overview')).toBeInTheDocument();
     openPanel('users');
-    expect(await screen.findByText('Create or update account')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save account' })).toHaveAttribute('data-action', 'admin.user_upsert');
+    expect(await screen.findByText('Jane Admin')).toBeInTheDocument();
+    expect(screen.getByText('John Member')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Deactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
+    expect(screen.getByRole('button', { name: 'Reactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
+    expect(screen.getAllByRole('button', { name: 'Reset password' })[0]).toHaveAttribute('data-action', 'auth.request_password_reset');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create or update account' }));
+    expect(await screen.findByRole('button', { name: 'Save account' })).toHaveAttribute('data-action', 'admin.user_upsert');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Account access & status' }));
+    expect(await screen.findByLabelText('User ID')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Deactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
     expect(screen.getByRole('button', { name: 'Reactivate' })).toHaveAttribute('data-action', 'admin.user_toggle_active');
   });
@@ -89,12 +106,8 @@ describe('admin console', () => {
     );
   });
 
-  it('supports food records, meal templates, append-only audit and consent inspection', async () => {
+  it('supports append-only audit and consent inspection without meal plans', async () => {
     render(<AdminConsole />);
-    openPanel('meal-plans');
-    expect(await screen.findByText('Add or update Kenyan food')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save food record' })).toHaveAttribute('data-action', 'admin.food_upsert');
-    expect(screen.getByRole('button', { name: 'Publish template' })).toHaveAttribute('data-action', 'admin.template_upsert');
     openPanel('consent');
     expect(await screen.findByText('Consent Records')).toBeInTheDocument();
     expect(screen.getByText('No consent records')).toBeInTheDocument();

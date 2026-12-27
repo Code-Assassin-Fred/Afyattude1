@@ -83,25 +83,38 @@ export function MobileClinicianPortal({ section }: { section: string }) {
       {section === 'dashboard' ? (
         <>
           <SectionTitle title="Dashboard" subtitle="Flagged members and upcoming lab re-tests." />
-          <Card elevated>
-            <View style={styles.row}>
-              <Badge label={`Flagged: ${cohort.length}`} tone="danger" />
-              <Badge label={`Pending enrollment: ${pending.length}`} tone="warning" />
-              <Badge label={`Triage open: ${triage.length}`} tone="info" />
-            </View>
-          </Card>
-          <Card>
-            <SectionTitle title="Flagged members" />
-            {cohort.length === 0 ? <Text style={styles.body}>No flagged members right now.</Text> : null}
-            {cohort.map((m, idx) => (
-              <View key={str(m.member_id ?? m.id, String(idx))} style={styles.item}>
-                <Text style={styles.heading}>{str(m.full_name ?? m.name, 'Member')}</Text>
-                <Text style={styles.body}>
-                  Track: {str(m.selected_track_code, 'moderate')} · {str(m.days_since_last_log, '0')}d since last log
-                </Text>
-              </View>
-            ))}
-          </Card>
+          {(() => {
+            const flagged = cohort.filter(
+              (m) =>
+                Number(m.urgent_triage_count) > 0 ||
+                Number(m.highest_risk_count) > 0 ||
+                (m.days_since_last_log !== null && m.days_since_last_log !== undefined && Number(m.days_since_last_log) >= 3),
+            );
+            return (
+              <>
+                <Card elevated>
+                  <View style={styles.row}>
+                    <Badge label={`Flagged: ${flagged.length}`} tone="danger" />
+                    <Badge label={`Pending enrollment: ${pending.length}`} tone="warning" />
+                    <Badge label={`Triage open: ${triage.length}`} tone="info" />
+                  </View>
+                </Card>
+                <Card>
+                  <SectionTitle title="Flagged members" />
+                  {flagged.length === 0 ? <Text style={styles.body}>No flagged members right now.</Text> : null}
+                  {flagged.map((m, idx) => (
+                    <View key={str(m.member_id ?? m.id, String(idx))} style={styles.item}>
+                      <Text style={styles.heading}>{str(m.full_name ?? m.name, 'Member')}</Text>
+                      <Text style={styles.body}>
+                        {m.days_since_last_log != null ? `${m.days_since_last_log}d since last log` : 'No logs yet'}
+                        {m.email ? ` · ${str(m.email)}` : ''}
+                      </Text>
+                    </View>
+                  ))}
+                </Card>
+              </>
+            );
+          })()}
           <Card>
             <SectionTitle title="Enrollment queue" />
             {pending.length === 0 ? <Text style={styles.body}>Enrollment queue is clear.</Text> : null}
@@ -201,18 +214,19 @@ export function MobileClinicianPortal({ section }: { section: string }) {
             return (
               <View key={id} style={styles.item}>
                 <Text style={styles.heading}>{str(m.full_name ?? m.name, 'Member')}</Text>
-                <Text style={styles.body}>Track: {str(m.selected_track_code, 'moderate')}</Text>
+                {m.email ? <Text style={styles.body}>{str(m.email)}</Text> : null}
                 <View style={styles.row}>
-                  <ActionButton
-                    actionId="member.update_protocol"
-                    label="Set Moderate"
-                    variant="secondary"
-                    onPress={() => submit('member.update_protocol', { member_id: id, selected_track_code: 'moderate' }, refresh)}
-                  />
                   <ActionButton
                     actionId="consultation.export_pdf"
                     label="Export PDF"
                     onPress={() => submit('consultation.export_pdf', { member_id: id })}
+                  />
+                  <ActionButton
+                    actionId="member.remove"
+                    label="Remove member"
+                    variant="danger"
+                    loading={isSubmitting}
+                    onPress={() => submit('member.remove', { member_id: id }, refresh)}
                   />
                 </View>
               </View>

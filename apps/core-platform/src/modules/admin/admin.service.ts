@@ -18,6 +18,23 @@ export class AdminService {
     private readonly cryptoAuth: CryptoAuthService,
   ) {}
 
+  async listUsers(actor: AuthenticatedActor) {
+    assertRoles(actor.role, ['admin'], actor.traceId);
+    return this.db.withActorContext(
+      { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
+      async (exec) => {
+        const res = await exec.query<Record<string, unknown>>(
+          `SELECT id, tenant_id, email, phone, full_name, role, account_status, preferred_glucose_unit, created_at, updated_at
+           FROM identity.users
+           WHERE tenant_id = $1
+           ORDER BY created_at DESC`,
+          [actor.tenantId],
+        );
+        return { items: res.rows };
+      },
+    );
+  }
+
   async upsertUser(
     actor: AuthenticatedActor,
     input: {

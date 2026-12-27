@@ -105,13 +105,19 @@ function DashboardPanel() {
   const [notes, setNotes] = useState('');
   const [track, setTrack] = useState('moderate');
   const people = rowsFrom(cohort.data);
+  const flaggedPeople = people.filter(
+    (m) =>
+      Number(m.urgent_triage_count) > 0 ||
+      Number(m.highest_risk_count) > 0 ||
+      (m.days_since_last_log !== null && m.days_since_last_log !== undefined && Number(m.days_since_last_log) >= 3),
+  );
   const enrolled = rowsFrom(pending.data);
   const labDueCount = people.filter((p) => Boolean(p.next_lab_due_date || p.lab_due)).length;
 
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Flagged members" value={cohort.loading ? '…' : people.length} tone="danger" />
+        <StatTile label="Flagged members" value={cohort.loading ? '…' : flaggedPeople.length} tone="danger" />
         <StatTile label="Enrollment queue" value={pending.loading ? '…' : enrolled.length} tone="warning" />
         <StatTile label="Upcoming lab re-tests" value={cohort.loading ? '…' : labDueCount} tone="accent" />
         <StatTile label="Review priorities" value="Flags · labs · approvals" />
@@ -120,26 +126,33 @@ function DashboardPanel() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Flagged members" description="Prioritized by rising glucose, missed check-ins, severe symptoms, high stress and due labs.">
           <PortalState loading={cohort.loading} error={cohort.error} data={cohort.data} label="flagged members" retry={cohort.reload}>
-            {(data) => (
+            {() => (
               <RecordList
-                rows={rowsFrom(data)}
+                rows={flaggedPeople}
                 emptyTitle="No risk flags currently"
                 emptyDescription="Members requiring clinician attention will be prioritized here."
-                renderRow={(member) => (
-                  <div className="rounded-md border border-border bg-surface p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold">{textValue(member.full_name ?? member.name)}</span>
-                      <Badge tone={Number(member.urgent_triage_count) > 0 ? 'danger' : Number(member.highest_risk_count) > 0 ? 'warning' : 'neutral'}>
-                        {Number(member.urgent_triage_count) > 0
-                          ? `${textValue(member.urgent_triage_count)} urgent`
-                          : `${textValue(member.highest_risk_count, '0')} high-risk marker(s)`}
-                      </Badge>
+                renderRow={(member) => {
+                  const daysSince = member.days_since_last_log;
+                  const logSummary =
+                    daysSince !== null && daysSince !== undefined
+                      ? `${textValue(daysSince)} day(s) since last log`
+                      : 'No logs yet';
+                  return (
+                    <div className="rounded-md border border-border bg-surface p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">{textValue(member.full_name ?? member.name)}</span>
+                        <Badge tone={Number(member.urgent_triage_count) > 0 ? 'danger' : Number(member.highest_risk_count) > 0 ? 'warning' : 'neutral'}>
+                          {Number(member.urgent_triage_count) > 0
+                            ? `${textValue(member.urgent_triage_count)} urgent`
+                            : `${textValue(member.highest_risk_count, '0')} high-risk marker(s)`}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-ink-secondary">
+                        {logSummary} · {textValue(member.email)}
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs text-ink-secondary">
-                      {textValue(member.days_since_last_log, '—')} day(s) since last log · track {textValue(member.selected_track_code)} · {textValue(member.email)}
-                    </p>
-                  </div>
-                )}
+                  );
+                }}
               />
             )}
           </PortalState>
@@ -163,18 +176,6 @@ function DashboardPanel() {
                       </div>
                       <Badge tone="warning">Approval required</Badge>
                     </div>
-                    <label className="mt-2 block text-xs font-medium text-ink-secondary">
-                      Track
-                      <select
-                        className="mt-1 h-10 w-full rounded-md border border-border-strong bg-card px-3 text-sm"
-                        value={track}
-                        onChange={(e) => setTrack(e.target.value)}
-                      >
-                        <option value="liberal">Liberal</option>
-                        <option value="moderate">Moderate</option>
-                        <option value="strict">Strict</option>
-                      </select>
-                    </label>
                     <TextArea
                       className="mt-2"
                       aria-label="Clinician enrollment notes"
@@ -190,7 +191,11 @@ function DashboardPanel() {
                         onClick={() =>
                           action.submit(
                             'enrollment.approve',
-                            { member_id: textValue(member.member_id ?? member.id), selected_track_code: track, clinician_review_notes: notes },
+                            {
+                              member_id: textValue(member.member_id ?? member.id),
+                              selected_track_code: textValue(member.selected_track_code, track),
+                              clinician_review_notes: notes,
+                            },
                             'Enrollment approved.',
                             pending.reload,
                           )
@@ -471,24 +476,53 @@ function MembersPanel() {
               rows={rowsFrom(data)}
               emptyTitle="No active members"
               emptyDescription="Approved members will appear here."
-              renderRow={(member) => (
-                <button
-                  type="button"
-                  className="w-full rounded-md border border-border bg-surface p-3 text-left hover:bg-surface-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                  onClick={() => {
-                    setSelectedMember(member);
-                    setTrack(textValue(member.selected_track_code, 'moderate'));
-                  }}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">{textValue(member.full_name ?? member.name)}</span>
-                    <Badge tone={Number(member.urgent_triage_count) > 0 ? 'danger' : 'neutral'}>
-                      Track: {textValue(member.selected_track_code, 'moderate')}
-                    </Badge>
+              renderRow={(member) => {
+                const memberId = textValue(member.member_id ?? member.id, '');
+                const isSelected = selectedId === memberId && memberId !== '';
+                return (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 ${
+                      isSelected ? 'border-primary bg-surface-subtle' : 'border-border bg-surface'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 text-left hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      onClick={() => {
+                        setSelectedMember(member);
+                        setTrack(textValue(member.selected_track_code, 'moderate'));
+                      }}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{textValue(member.full_name ?? member.name)}</span>
+                        {Number(member.urgent_triage_count) > 0 ? (
+                          <Badge tone="danger">{textValue(member.urgent_triage_count)} urgent</Badge>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-xs text-ink-secondary">{textValue(member.email)}</p>
+                    </button>
+                    <Button
+                      actionId="member.remove"
+                      size="sm"
+                      variant="danger"
+                      loading={action.busy === 'member.remove'}
+                      onClick={() =>
+                        action.submit(
+                          'member.remove',
+                          { member_id: memberId },
+                          'Member removed.',
+                          () => {
+                            if (selectedId === memberId) setSelectedMember(null);
+                            cohort.reload();
+                          },
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
                   </div>
-                  <p className="mt-1 text-xs text-ink-secondary">{textValue(member.email)}</p>
-                </button>
-              )}
+                );
+              }}
             />
           )}
         </PortalState>
@@ -579,18 +613,11 @@ function MembersPanel() {
         </Card>
       </div>
 
-      <Card title="Protocol controls & PDF export" description="Adjust the care track, nutrition targets, and export consultation PDF.">
+      <Card title="Protocol controls & PDF export" description="Adjust nutrition targets, fasting protocol, and export consultation PDF.">
         {!selectedId ? (
           <EmptyState title="Select a member" description="Choose a member first." />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Meal track" htmlFor="protocol-track">
-              <Select id="protocol-track" value={track} onChange={(e) => setTrack(e.target.value)}>
-                <option value="liberal">Liberal</option>
-                <option value="moderate">Moderate</option>
-                <option value="strict">Strict</option>
-              </Select>
-            </Field>
             <Field label="Custom carb target (g)" htmlFor="protocol-carbs">
               <TextInput id="protocol-carbs" type="number" value={customCarbs} onChange={(e) => setCustomCarbs(e.target.value)} />
             </Field>
@@ -605,32 +632,33 @@ function MembersPanel() {
                 <option value="custom">Custom</option>
               </Select>
             </Field>
-            <Button
-              actionId="member.update_protocol"
-              onClick={() =>
-                action.submit(
-                  'member.update_protocol',
-                  {
-                    member_id: selectedId,
-                    selected_track_code: track,
-                    custom_carb_target_g: customCarbs ? Number(customCarbs) : null,
-                    custom_protein_target_g: customProtein ? Number(customProtein) : null,
-                    custom_fasting_protocol: fastingProtocol,
-                  },
-                  'Member protocol updated.',
-                  cohort.reload,
-                )
-              }
-            >
-              Save protocol
-            </Button>
-            <Button
-              actionId="consultation.export_pdf"
-              variant="secondary"
-              onClick={() => action.submit('consultation.export_pdf', { member_id: selectedId }, 'Consultation PDF generated.')}
-            >
-              Generate consultation PDF
-            </Button>
+            <div className="flex flex-wrap items-end gap-2">
+              <Button
+                actionId="member.update_protocol"
+                onClick={() =>
+                  action.submit(
+                    'member.update_protocol',
+                    {
+                      member_id: selectedId,
+                      custom_carb_target_g: customCarbs ? Number(customCarbs) : null,
+                      custom_protein_target_g: customProtein ? Number(customProtein) : null,
+                      custom_fasting_protocol: fastingProtocol,
+                    },
+                    'Member protocol updated.',
+                    cohort.reload,
+                  )
+                }
+              >
+                Save protocol
+              </Button>
+              <Button
+                actionId="consultation.export_pdf"
+                variant="secondary"
+                onClick={() => action.submit('consultation.export_pdf', { member_id: selectedId }, 'Consultation PDF generated.')}
+              >
+                Generate consultation PDF
+              </Button>
+            </div>
           </div>
         )}
       </Card>

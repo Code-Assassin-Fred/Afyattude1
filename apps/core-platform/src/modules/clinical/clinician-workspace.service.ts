@@ -23,6 +23,7 @@ export class ClinicianWorkspaceService {
         const members = await exec.query<{
           member_id: string;
           full_name: string;
+          email: string | null;
           selected_track_code: MealTrackCode;
           risk_bands: Record<string, string> | null;
           urgent_triage_count: string | number;
@@ -31,6 +32,7 @@ export class ClinicianWorkspaceService {
           `SELECT
             mp.user_id AS member_id,
             u.full_name,
+            u.email,
             mp.selected_track_code,
             (
               SELECT ba.risk_bands
@@ -63,10 +65,11 @@ export class ClinicianWorkspaceService {
             const urgentCount = Number(row.urgent_triage_count ?? 0);
             const daysSinceLastLog = row.last_log_date
               ? Math.max(0, Math.floor((todayMs - Date.parse(row.last_log_date)) / 86_400_000))
-              : 999;
+              : null;
             return {
               member_id: row.member_id,
               full_name: row.full_name,
+              email: row.email,
               selected_track_code: row.selected_track_code,
               highest_risk_count: highestRiskCount,
               urgent_triage_count: urgentCount,
@@ -77,7 +80,7 @@ export class ClinicianWorkspaceService {
             (a, b) =>
               b.urgent_triage_count - a.urgent_triage_count ||
               b.highest_risk_count - a.highest_risk_count ||
-              b.days_since_last_log - a.days_since_last_log,
+              (b.days_since_last_log ?? -1) - (a.days_since_last_log ?? -1),
           );
 
         await this.audit.record(exec, {
@@ -209,7 +212,7 @@ export class ClinicianWorkspaceService {
     actor: AuthenticatedActor,
     memberId: string,
     input: {
-      selected_track_code: MealTrackCode;
+      selected_track_code?: MealTrackCode;
       custom_carb_target_g?: number | null;
       custom_protein_target_g?: number | null;
       custom_fasting_protocol?: string | null;
@@ -221,7 +224,7 @@ export class ClinicianWorkspaceService {
       async (exec) => {
         const res = await exec.query<Record<string, unknown>>(
           `UPDATE clinical.member_profiles
-           SET selected_track_code = $3,
+           SET selected_track_code = COALESCE($3, selected_track_code),
                custom_carb_target_g = $4,
                custom_protein_target_g = $5,
                custom_fasting_protocol = $6,
@@ -231,7 +234,7 @@ export class ClinicianWorkspaceService {
           [
             memberId,
             actor.tenantId,
-            input.selected_track_code,
+            input.selected_track_code ?? null,
             input.custom_carb_target_g ?? null,
             input.custom_protein_target_g ?? null,
             input.custom_fasting_protocol ?? null,
@@ -250,7 +253,38 @@ export class ClinicianWorkspaceService {
           targetId: memberId,
           decision: 'allow',
           requestId: actor.traceId,
-          metadata: { selected_track_code: input.selected_track_code },
+          metadata: { selected_track_code: input.selected_track_code ?? null },
+        });
+        return res.rows[0];
+      },
+    );
+  }
+
+  async removeMember(actor: AuthenticatedActor, memberId: string) {
+    assertRoles(actor.role, ['clinician', 'admin'], actor.traceId);
+    return this.db.withActorContext(
+      { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
+      async (exec) => {
+        const res = await exec.query<Record<string, unknown>>(
+          `UPDATE clinical.member_profiles
+           SET enrollment_status = 'paused', updated_at = now()
+           WHERE user_id = $1 AND tenant_id = $2
+           RETURNING user_id AS member_id, enrollment_status`,
+          [memberId, actor.tenantId],
+        );
+        if (!res.rows[0]) {
+          throw notFound('Member profile not found', actor.traceId);
+        }
+
+        await this.audit.record(exec, {
+          tenantId: actor.tenantId,
+          actorId: actor.actorId,
+          actorRole: actor.role,
+          actionId: 'member.remove',
+          targetType: 'member_profile',
+          targetId: memberId,
+          decision: 'allow',
+          requestId: actor.traceId,
         });
         return res.rows[0];
       },
