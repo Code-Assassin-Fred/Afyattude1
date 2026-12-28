@@ -523,7 +523,7 @@ export function AppShell({
           ) : null}
         </header>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-3 pb-24 lg:py-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:py-6 max-w-7xl w-full mx-auto">
           {children}
         </main>
 
@@ -531,7 +531,7 @@ export function AppShell({
         {isCompactViewport ? (
           <nav
             aria-label="Mobile bottom navigation"
-            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#D2D6D4] bg-[#FFFFFF] py-2"
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#D2D6D4] bg-[#FFFFFF] pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           >
             <div
               ref={conveyorRef}

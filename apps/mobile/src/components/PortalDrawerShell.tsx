@@ -629,7 +629,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: afyattudeColors.border,
     paddingTop: 8,
-    paddingBottom: Platform.OS === 'android' ? 14 : 10,
+    paddingBottom: Platform.OS === 'android' ? 44 : 14,
   },
   conveyorContent: {
     flexDirection: 'row',
