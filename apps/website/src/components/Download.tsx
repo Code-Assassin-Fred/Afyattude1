@@ -1,15 +1,16 @@
 import Image from "next/image";
 import { Figtree } from "next/font/google";
 import ScrollReveal from "./ScrollReveal";
+import { getApkUrl, getAppUrl } from "@/lib/site-config";
 
 const font = Figtree({ subsets: ["latin"], weight: ["400", "500"] });
 
 const STAIRS_IMAGE = "/stairs.jpg";
-// Put the APK in /public, or paste the link where it is hosted.
-const APK_URL = "/afyattude.apk";
+// Put the APK in /public, or set NEXT_PUBLIC_APK_URL to where it is hosted.
+const APK_URL = getApkUrl();
 // Paste the Play Store link once the listing is live.
 const PLAY_STORE_URL = "";
-const LOGIN_URL = "https://app.afyattude.org/login";
+const LOGIN_URL = `${getAppUrl()}/login`;
 
 const button =
   "w-full rounded-sm px-6 py-3.5 text-center text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto sm:py-3";

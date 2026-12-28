@@ -4,10 +4,11 @@ import Link from "next/link";
 import { Bricolage_Grotesque } from "next/font/google";
 import { useEffect, useRef, useState } from "react";
 import ScrollReveal from "./ScrollReveal";
+import { getAppUrl } from "@/lib/site-config";
 
 const headingFont = Bricolage_Grotesque({ subsets: ["latin"], weight: "800" });
 
-const SIGNUP_URL = "https://app.afyattude.org/signup";
+const SIGNUP_URL = `${getAppUrl()}/signup`;
 
 const STAGES = [
   { name: "Discovery", text: "Understand your body and its metabolic health." },

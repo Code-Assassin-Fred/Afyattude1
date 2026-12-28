@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Exo_2 } from "next/font/google";
 import { useEffect, useRef, useState } from "react";
+import { getAppUrl } from "@/lib/site-config";
 
 const logoFont = Exo_2({ subsets: ["latin"], weight: "900", style: "italic" });
 
-// Change this if the web app lives on a different domain.
-const APP_URL = "https://app.afyattude.org";
+const APP_URL = getAppUrl();
 
 const MAIN_LINKS = [
   { label: "Home", href: "/" },
