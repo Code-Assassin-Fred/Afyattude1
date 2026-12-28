@@ -1333,38 +1333,7 @@ function MealsPanel() {
         </div>
 
         <div className="mt-4 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold text-ink-primary">Manual meal entry & food search</h3>
-          <div className="mt-2 flex flex-wrap items-end gap-2">
-            <Field label="Search food catalog" htmlFor="manual-food-search">
-              <TextInput
-                id="manual-food-search"
-                value={foodSearchQuery}
-                onChange={(e) => setFoodSearchQuery(e.target.value)}
-                placeholder="Search ugali, sukuma, tilapia, eggs…"
-              />
-            </Field>
-            <Button size="sm" variant="secondary" actionId="food.search" loading={searchingFoods} onClick={() => void searchFoods()}>
-              Search foods
-            </Button>
-          </div>
-          {foodSearchResults.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {foodSearchResults.map((food) => (
-                <Button
-                  key={textValue(food.id)}
-                  size="sm"
-                  variant={foodId === textValue(food.id) ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    setFoodId(textValue(food.id));
-                    setMealName(textValue(food.name));
-                    setGrams(String(Number(food.serving_grams) || 100));
-                  }}
-                >
-                  {textValue(food.name)}
-                </Button>
-              ))}
-            </div>
-          ) : null}
+          <h3 className="text-sm font-semibold text-ink-primary">Manual meal entry</h3>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Field label="Meal name" htmlFor="manual-meal-title">
