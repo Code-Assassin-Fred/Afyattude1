@@ -18,7 +18,7 @@ import {
 import { PortalState, RecordList, TrendChart } from '@/components/PortalStates';
 import { errorMessage, isRecord, PortalRecord, readPortalData, rowsFrom, runPortalAction, textValue, todayIso } from '@/lib/portal';
 import { useResource } from '@/components/clinician/shared';
-import { bffAuth, requestJson } from '@/lib/api';
+import { bffAuth, webApiClient } from '@/lib/api';
 
 type Section = 'dashboard' | 'triage' | 'messages' | 'members' | 'reports' | 'approvals' | 'labs' | 'settings' | 'cohort' | 'coaching';
 
@@ -349,12 +349,11 @@ function SpecialistAskAiCard({
     setAskError(null);
 
     try {
-      const res = await requestJson<{ answer: string; model_id: string }>('/api/proxy/v1/ai/clinician/ask', {
-        method: 'POST',
-        body: JSON.stringify({
+      const res = await webApiClient.request<{ answer: string; model_id: string }>('POST', '/v1/ai/clinician/ask', {
+        body: {
           member_id: activeThread.memberId || null,
           question: trimmed,
-        }),
+        },
       });
       const aiMsg: AiChatMessage = {
         id: `msg-${Date.now()}-a`,
