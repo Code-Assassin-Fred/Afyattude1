@@ -29,6 +29,7 @@ import {
 import { ReportService } from './modules/clinical/report.service.js';
 import { AuthGuard } from './modules/identity/auth.guard.js';
 import { CryptoAuthService } from './modules/identity/crypto-auth.service.js';
+import { FirebaseAdminService } from './modules/identity/firebase-admin.service.js';
 import { FirebaseTokenVerifierService } from './modules/identity/firebase-token-verifier.service.js';
 import { IdentityController } from './modules/identity/identity.controller.js';
 import { ConsentService, IdentityService } from './modules/identity/identity.service.js';
@@ -104,6 +105,7 @@ export class AppModule {
         { provide: AuditService, useFactory: () => new AuditService() },
         { provide: OutboxService, useFactory: () => new OutboxService() },
         { provide: CryptoAuthService, useFactory: () => new CryptoAuthService() },
+        { provide: FirebaseAdminService, useFactory: () => new FirebaseAdminService() },
         { provide: FirebaseTokenVerifierService, useFactory: () => new FirebaseTokenVerifierService() },
         {
           provide: IdempotencyService,
@@ -251,9 +253,13 @@ export class AppModule {
         },
         {
           provide: PrivacyDpaService,
-          useFactory: (db: DatabaseService, audit: AuditService, storage: StorageService) =>
-            new PrivacyDpaService(db, audit, storage),
-          inject: [DatabaseService, AuditService, StorageService],
+          useFactory: (
+            db: DatabaseService,
+            audit: AuditService,
+            storage: StorageService,
+            firebaseAdmin: FirebaseAdminService,
+          ) => new PrivacyDpaService(db, audit, storage, firebaseAdmin),
+          inject: [DatabaseService, AuditService, StorageService, FirebaseAdminService],
         },
         {
           provide: ActionRegistryService,

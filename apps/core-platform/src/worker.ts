@@ -4,6 +4,7 @@ import { AiServiceClient } from './common/ai-service.client.js';
 import { EventBusService } from './common/event-bus.service.js';
 import { StorageService } from './common/storage.service.js';
 import { DatabaseService } from './db/database.service.js';
+import { PrivacyDpaService } from './modules/admin/admin.service.js';
 import { AuditService, OutboxService } from './modules/audit/audit-outbox.service.js';
 import { ReportService } from './modules/clinical/report.service.js';
 
@@ -171,11 +172,15 @@ export async function runWorkerTick(deps: {
   db: DatabaseService;
   eventBus: EventBusService;
   reportService: ReportService;
+  privacyService?: PrivacyDpaService;
   runPeriodicReports?: boolean;
 }) {
   const relayed = await relayOutboxBatch(deps.db, deps.eventBus);
   const unlockedLetters = await unlockDueFutureSelfLetters(deps.db);
   const inactiveMembers = await flagInactiveMembers(deps.db, deps.eventBus, 4);
+  const reconciledFirebaseUsers = deps.privacyService
+    ? await deps.privacyService.reconcileDeletedFirebaseUsers()
+    : 0;
   let weeklyReports = 0;
   if (deps.runPeriodicReports) {
     weeklyReports = await triggerPeriodicReports(deps.db, deps.reportService, 'weekly');
@@ -184,6 +189,7 @@ export async function runWorkerTick(deps: {
     relayed,
     unlockedCount: unlockedLetters.length,
     inactiveFlaggedCount: inactiveMembers.length,
+    reconciledFirebaseUsers,
     weeklyReports,
   };
 }
@@ -202,6 +208,7 @@ if (isDirectEntry) {
     const aiClient = new AiServiceClient();
     const storage = new StorageService();
     const reportService = new ReportService(db, audit, outbox, aiClient, storage);
+    const privacyService = new PrivacyDpaService(db, audit, storage);
 
     const intervalMs = Number(process.env.WORKER_POLL_INTERVAL_MS ?? 5000);
     let stopped = false;
@@ -218,8 +225,13 @@ if (isDirectEntry) {
     console.log(`Afyattude worker started (poll=${intervalMs}ms, db=${db.getMode()})`);
     while (!stopped) {
       try {
-        const res = await runWorkerTick({ db, eventBus, reportService });
-        if (res.relayed > 0 || res.unlockedCount > 0 || res.inactiveFlaggedCount > 0) {
+        const res = await runWorkerTick({ db, eventBus, reportService, privacyService });
+        if (
+          res.relayed > 0 ||
+          res.unlockedCount > 0 ||
+          res.inactiveFlaggedCount > 0 ||
+          res.reconciledFirebaseUsers > 0
+        ) {
           console.log('Worker tick:', JSON.stringify(res));
         }
       } catch (err) {

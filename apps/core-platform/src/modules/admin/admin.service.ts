@@ -4,6 +4,7 @@ import { AiProviderId, AiWorkloadScope, Role } from '@afyattude/shared-types';
 import { DatabaseService } from '../../db/database.service.js';
 import { AuditService, OutboxService } from '../audit/audit-outbox.service.js';
 import { CryptoAuthService } from '../identity/crypto-auth.service.js';
+import { FirebaseAdminService } from '../identity/firebase-admin.service.js';
 import { StorageService } from '../../common/storage.service.js';
 import { notFound, validationFailed } from '../../common/errors.js';
 import { AuthenticatedActor } from '../../common/request-context.js';
@@ -382,6 +383,7 @@ export class PrivacyDpaService {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly firebaseAdmin: FirebaseAdminService = new FirebaseAdminService(),
   ) {}
 
   async exportMyData(actor: AuthenticatedActor) {
@@ -473,7 +475,12 @@ export class PrivacyDpaService {
     actor: AuthenticatedActor,
     input: { reason?: string; immediate_anonymize?: boolean },
   ) {
-    return this.db.withSystemContext(async (exec) => {
+    const result = await this.db.withSystemContext(async (exec) => {
+      const existingRes = await exec.query<{ firebase_uid: string | null }>(
+        'SELECT firebase_uid FROM identity.users WHERE id = $1 AND tenant_id = $2',
+        [actor.actorId, actor.tenantId],
+      );
+      const firebaseUid = existingRes.rows[0]?.firebase_uid ?? null;
       const anonymizedEmail = `anonymized+${actor.actorId}@deleted.afyattude.local`;
 
       await exec.query(
@@ -482,6 +489,7 @@ export class PrivacyDpaService {
              full_name = CASE WHEN $3 THEN 'Anonymized Member' ELSE full_name END,
              email = CASE WHEN $3 THEN $4 ELSE email END,
              phone = CASE WHEN $3 THEN NULL ELSE phone END,
+             firebase_uid = CASE WHEN $3 THEN NULL ELSE firebase_uid END,
              updated_at = now()
          WHERE id = $1 AND tenant_id = $5`,
         [
@@ -525,7 +533,65 @@ export class PrivacyDpaService {
         metadata: { immediate_anonymize: Boolean(input.immediate_anonymize) },
       });
 
-      return { ...row, download_url: null };
+      return { row, firebaseUid };
     });
+
+    if (result.firebaseUid && this.firebaseAdmin.isConfigured()) {
+      await this.firebaseAdmin.deleteUserByUid(result.firebaseUid);
+    }
+
+    return { ...result.row, download_url: null };
+  }
+
+  /**
+   * Checks active users linked to Firebase Auth and anonymizes any account
+   * whose Firebase user was deleted directly in the Firebase Console.
+   */
+  async reconcileDeletedFirebaseUsers(limit = 50): Promise<number> {
+    if (!this.firebaseAdmin.isConfigured()) {
+      return 0;
+    }
+    const candidates = await this.db.withSystemContext(async (exec) => {
+      const res = await exec.query<{
+        id: string;
+        tenant_id: string;
+        role: AuthenticatedActor['role'];
+        email: string;
+        firebase_uid: string;
+      }>(
+        `SELECT id, tenant_id, role, email, firebase_uid
+         FROM identity.users
+         WHERE firebase_uid IS NOT NULL
+           AND account_status = 'active'
+         ORDER BY updated_at ASC
+         LIMIT $1`,
+        [limit],
+      );
+      return res.rows;
+    });
+
+    let reconciled = 0;
+    for (const user of candidates) {
+      const exists = await this.firebaseAdmin.userExists(user.firebase_uid);
+      if (exists === false) {
+        await this.requestAccountDeletion(
+          {
+            tenantId: user.tenant_id,
+            actorId: user.id,
+            role: user.role,
+            email: user.email,
+            traceId: `firebase-reconcile-${Date.now()}`,
+            requestIp: '127.0.0.1',
+            userAgent: 'afyattude-worker',
+          },
+          {
+            reason: 'firebase_console_deletion_sync',
+            immediate_anonymize: true,
+          },
+        );
+        reconciled += 1;
+      }
+    }
+    return reconciled;
   }
 }
