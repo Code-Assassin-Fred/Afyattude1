@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -33,7 +34,7 @@ export default function OnboardingScreen() {
     logout,
   } = useAuthSession();
 
-  const [step, setStep] = useState<'account' | 'baseline'>('account');
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [dpaHealthConsent, setDpaHealthConsent] = useState(false);
@@ -110,9 +111,9 @@ export default function OnboardingScreen() {
           }
           return;
         } else if (!progress.account_completed) {
-          setStep('account');
+          setStep(1);
         } else if (progress.enrollment_status === 'changes_requested' || !progress.profile_completed) {
-          setStep('baseline');
+          setStep(3);
         }
       })
       .catch((err) => {
@@ -129,14 +130,11 @@ export default function OnboardingScreen() {
     };
   }, [authLoading, isAuthenticated, progressRetry, refreshSession, router, sessionError]);
 
-  const handleSaveAccountAndConsents = async () => {
+  const handleSaveAccountDetails = async () => {
     setErrorMsg(null);
+    setInfoMsg(null);
     if (fullName.trim().length < 2) {
       setErrorMsg('Enter your full name to continue.');
-      return;
-    }
-    if (!dpaHealthConsent || !aiDraftConsent || !termsConsent) {
-      setErrorMsg('Accept the required health data, AI processing, and Terms consents to continue.');
       return;
     }
     setLoading(true);
@@ -146,6 +144,24 @@ export default function OnboardingScreen() {
         phone: phone.trim() || null,
         preferred_glucose_unit: 'mmol_l',
       });
+      await refreshSession();
+      setStep(2);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save account details.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveConsents = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    if (!dpaHealthConsent || !aiDraftConsent || !termsConsent) {
+      setErrorMsg('Accept the required health data, AI processing, and Terms consents to continue.');
+      return;
+    }
+    setLoading(true);
+    try {
       await Promise.all(
         [
           { consent_type: 'dpa_health_data' as const, granted: dpaHealthConsent },
@@ -159,13 +175,34 @@ export default function OnboardingScreen() {
         ),
       );
       await refreshSession();
-      setStep('baseline');
+      setStep(3);
       setInfoMsg('Account details and consent preferences saved.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to save account details and consent.');
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to save consent preferences.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleContinueFromSex = () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    if (!biologicalSex) {
+      setErrorMsg('Select your biological sex to continue.');
+      return;
+    }
+    setStep(4);
+  };
+
+  const handleContinueFromMeasurements = () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const baselineValues = [Number(age), Number(heightCm), Number(weightKg), Number(waistCm)];
+    if (baselineValues.some((value) => !Number.isFinite(value) || value <= 0)) {
+      setErrorMsg('Enter valid values for age, height, weight, and waist measurements.');
+      return;
+    }
+    setStep(5);
   };
 
   const continueFromBaseline = async () => {
@@ -268,31 +305,22 @@ export default function OnboardingScreen() {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.topBar}>
-          <Text style={styles.brandName}>Afyattude</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={async () => {
-              await logout();
-              router.replace('/(auth)/login');
-            }}
-          >
-            <Text style={styles.signOutText}>Sign out</Text>
-          </TouchableOpacity>
-        </View>
-
         <View style={styles.illustrationWrap}>
           <Image source={WELLNESS_ILLUSTRATION} style={styles.illustration} resizeMode="contain" />
         </View>
 
-        {errorMsg ? <StatusBanner title="Onboarding error" message={errorMsg} tone="danger" /> : null}
-        {infoMsg ? <StatusBanner title="Status update" message={infoMsg} tone="info" /> : null}
+        {errorMsg ? (
+          <Text style={styles.errorText}>{errorMsg}</Text>
+        ) : null}
+        {infoMsg ? (
+          <Text style={styles.infoText}>{infoMsg}</Text>
+        ) : null}
 
-        {step === 'account' ? (
+        {step === 1 ? (
           <View style={styles.section}>
-            <Text style={styles.heading}>Set up your account &amp; consents</Text>
+            <Text style={styles.heading}>Set up your account</Text>
             <Text style={styles.subheading}>
-              Step 1 of 2 · Review your details and required Kenya DPA (2019) consents.
+              Step 1 of 5 · Enter your contact details to get started.
             </Text>
 
             <View style={styles.fieldGroup}>
@@ -302,7 +330,7 @@ export default function OnboardingScreen() {
                 value={fullName}
                 onChangeText={setFullName}
                 placeholder="Your full name"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#68756E"
               />
             </View>
 
@@ -313,10 +341,33 @@ export default function OnboardingScreen() {
                 value={phone}
                 onChangeText={setPhone}
                 placeholder="+254712345678"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#68756E"
                 keyboardType="phone-pad"
               />
             </View>
+
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && styles.disabledBtn]}
+                onPress={handleSaveAccountDetails}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Next ›</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
+        {step === 2 ? (
+          <View style={styles.section}>
+            <Text style={styles.heading}>Review your consents</Text>
+            <Text style={styles.subheading}>
+              Step 2 of 5 · Accept the required Kenya DPA (2019) consents.
+            </Text>
 
             <View style={styles.cardList}>
               {[
@@ -329,8 +380,8 @@ export default function OnboardingScreen() {
                 {
                   checked: aiDraftConsent,
                   toggle: () => setAiDraftConsent((v) => !v),
-                  title: 'Clinician-Gated AI Drafting',
-                  desc: 'Zero-retention AI drafting for triage and reports; clinicians sign off all outputs.',
+                  title: 'Specialist-Gated AI Drafting',
+                  desc: 'Zero-retention AI drafting for triage and reports; your specialist signs off all outputs.',
                 },
                 {
                   checked: termsConsent,
@@ -342,51 +393,65 @@ export default function OnboardingScreen() {
                 <TouchableOpacity
                   key={item.title}
                   onPress={item.toggle}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: item.checked }}
                   style={[
                     styles.selectCard,
                     item.checked ? styles.selectCardActive : styles.selectCardInactive,
                   ]}
                 >
-                  <View style={styles.selectCardHeader}>
-                    <Text style={styles.selectCardTitle}>{item.title}</Text>
+                  <View style={styles.checkboxRow}>
                     <View
                       style={[
-                        styles.pill,
-                        item.checked ? styles.pillActive : styles.pillInactive,
+                        styles.checkboxBox,
+                        item.checked ? styles.checkboxBoxChecked : styles.checkboxBoxUnchecked,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.pillText,
-                          item.checked ? styles.pillTextActive : styles.pillTextInactive,
-                        ]}
-                      >
-                        {item.checked ? 'Accepted' : 'Required'}
-                      </Text>
+                      {item.checked ? <Text style={styles.checkboxTick}>✓</Text> : null}
+                    </View>
+                    <View style={styles.checkboxBody}>
+                      <View style={styles.selectCardHeader}>
+                        <Text style={styles.selectCardTitle}>{item.title}</Text>
+                        <Text
+                          style={[
+                            styles.consentStatusText,
+                            item.checked ? styles.consentAcceptedText : styles.consentRequiredText,
+                          ]}
+                        >
+                          {item.checked ? 'Accepted' : 'Required'}
+                        </Text>
+                      </View>
+                      <Text style={styles.selectCardDesc}>{item.desc}</Text>
                     </View>
                   </View>
-                  <Text style={styles.selectCardDesc}>{item.desc}</Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <TouchableOpacity
-              style={[styles.primaryBtn, loading && styles.disabledBtn]}
-              onPress={handleSaveAccountAndConsents}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.primaryBtnText}>Next  ›</Text>
-              )}
-            </TouchableOpacity>
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && styles.disabledBtn]}
+                onPress={handleSaveConsents}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Next ›</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setStep(1)} style={styles.backLinkBtn}>
+                <Text style={styles.backLinkText}>Back</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        ) : (
+        ) : null}
+
+        {step === 3 ? (
           <View style={styles.section}>
-            <Text style={styles.heading}>Tell us about yourself to get started</Text>
+            <Text style={styles.heading}>Tell us about yourself</Text>
             <Text style={styles.subheading}>
-              Step 2 of 2 · Baseline measurements help your care team personalise your plan.
+              Step 3 of 5 · Biological sex helps your specialist tailor reference ranges.
             </Text>
 
             <View style={styles.fieldGroup}>
@@ -412,6 +477,28 @@ export default function OnboardingScreen() {
               </View>
             </View>
 
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && styles.disabledBtn]}
+                onPress={handleContinueFromSex}
+                disabled={loading}
+              >
+                <Text style={styles.primaryBtnText}>Next ›</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setStep(2)} style={styles.backLinkBtn}>
+                <Text style={styles.backLinkText}>Back</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
+        {step === 4 ? (
+          <View style={styles.section}>
+            <Text style={styles.heading}>Baseline measurements</Text>
+            <Text style={styles.subheading}>
+              Step 4 of 5 · Baseline measurements help your specialist personalise your plan.
+            </Text>
+
             <View style={styles.gridRow}>
               <View style={[styles.fieldGroup, styles.halfField]}>
                 <Text style={styles.label}>Age</Text>
@@ -420,7 +507,7 @@ export default function OnboardingScreen() {
                   value={age}
                   onChangeText={setAge}
                   placeholder="35"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#68756E"
                   keyboardType="numeric"
                 />
               </View>
@@ -431,7 +518,7 @@ export default function OnboardingScreen() {
                   value={heightCm}
                   onChangeText={setHeightCm}
                   placeholder="170"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#68756E"
                   keyboardType="decimal-pad"
                 />
               </View>
@@ -445,7 +532,7 @@ export default function OnboardingScreen() {
                   value={weightKg}
                   onChangeText={setWeightKg}
                   placeholder="75"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#68756E"
                   keyboardType="decimal-pad"
                 />
               </View>
@@ -456,11 +543,33 @@ export default function OnboardingScreen() {
                   value={waistCm}
                   onChangeText={setWaistCm}
                   placeholder="85"
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#68756E"
                   keyboardType="decimal-pad"
                 />
               </View>
             </View>
+
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && styles.disabledBtn]}
+                onPress={handleContinueFromMeasurements}
+                disabled={loading}
+              >
+                <Text style={styles.primaryBtnText}>Next ›</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setStep(3)} style={styles.backLinkBtn}>
+                <Text style={styles.backLinkText}>Back</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
+        {step === 5 ? (
+          <View style={styles.section}>
+            <Text style={styles.heading}>Medical context &amp; support</Text>
+            <Text style={styles.subheading}>
+              Step 5 of 5 · Optional details to help your specialist support you better.
+            </Text>
 
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Medical conditions (optional)</Text>
@@ -469,7 +578,7 @@ export default function OnboardingScreen() {
                 value={conditions}
                 onChangeText={setConditions}
                 placeholder="Prediabetes, Hypertension"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#68756E"
               />
             </View>
 
@@ -480,7 +589,7 @@ export default function OnboardingScreen() {
                 value={medications}
                 onChangeText={setMedications}
                 placeholder="Comma-separated"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#68756E"
               />
             </View>
 
@@ -491,7 +600,7 @@ export default function OnboardingScreen() {
                 value={supportSystem}
                 onChangeText={setSupportSystem}
                 placeholder="Family or spouse"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#68756E"
               />
             </View>
 
@@ -504,15 +613,27 @@ export default function OnboardingScreen() {
                 {loading ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Get Started  ›</Text>
+                  <Text style={styles.primaryBtnText}>Get Started ›</Text>
                 )}
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => setStep('account')} style={styles.backLinkBtn}>
-                <Text style={styles.backLinkText}>Back to Account &amp; Consent</Text>
+              <TouchableOpacity onPress={() => setStep(4)} style={styles.backLinkBtn}>
+                <Text style={styles.backLinkText}>Back</Text>
               </TouchableOpacity>
             </View>
           </View>
-        )}
+        ) : null}
+
+        <View style={styles.bottomSignOutWrap}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={async () => {
+              await logout();
+              router.replace('/(auth)/login');
+            }}
+          >
+            <Text style={styles.signOutText}>Sign out</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -522,6 +643,7 @@ const styles = StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 44,
   },
   centerPage: {
     flex: 1,
@@ -532,31 +654,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loadingText: {
-    color: '#64748B',
+    color: '#47544D',
     fontSize: 13,
   },
   scrollContent: {
     flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 36,
     gap: 16,
     backgroundColor: '#FFFFFF',
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brandName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0D6E4A',
-  },
-  signOutText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
   },
   illustrationWrap: {
     alignItems: 'center',
@@ -565,7 +673,17 @@ const styles = StyleSheet.create({
   },
   illustration: {
     width: '100%',
-    height: 170,
+    height: 150,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#B3261E',
+  },
+  infoText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#176B3E',
   },
   section: {
     gap: 14,
@@ -573,83 +691,103 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#17211C',
   },
   subheading: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#17211C',
   },
   fieldGroup: {
     gap: 6,
   },
   label: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: '#17211C',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderColor: '#B5BBB8',
+    borderRadius: 4,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#0F172A',
+    color: '#17211C',
     backgroundColor: '#FFFFFF',
   },
   cardList: {
     gap: 10,
   },
   selectCard: {
-    borderRadius: 10,
+    borderRadius: 4,
     padding: 14,
     backgroundColor: '#FFFFFF',
-    gap: 4,
   },
   selectCardActive: {
     borderWidth: 1.5,
-    borderColor: '#0D6E4A',
+    borderColor: '#144D36',
   },
   selectCardInactive: {
     borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: '#CBD5E1',
+    borderColor: '#D2D6D4',
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  checkboxBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 3,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  checkboxBoxChecked: {
+    backgroundColor: '#144D36',
+    borderColor: '#144D36',
+  },
+  checkboxBoxUnchecked: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#68756E',
+  },
+  checkboxTick: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  checkboxBody: {
+    flex: 1,
+    gap: 4,
   },
   selectCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
   selectCardTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#17211C',
   },
   selectCardDesc: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#47544D',
     lineHeight: 17,
   },
-  pill: {
-    borderRadius: 99,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+  consentStatusText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
-  pillActive: {
-    backgroundColor: '#0D6E4A',
+  consentAcceptedText: {
+    color: '#176B3E',
   },
-  pillInactive: {
-    backgroundColor: '#F1F5F9',
-  },
-  pillText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  pillTextActive: {
-    color: '#FFFFFF',
-  },
-  pillTextInactive: {
-    color: '#475569',
+  consentRequiredText: {
+    color: '#47544D',
   },
   sexRow: {
     flexDirection: 'row',
@@ -657,7 +795,7 @@ const styles = StyleSheet.create({
   },
   sexCard: {
     flex: 1,
-    borderRadius: 10,
+    borderRadius: 4,
     paddingVertical: 11,
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
@@ -665,10 +803,10 @@ const styles = StyleSheet.create({
   sexText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: '#17211C',
   },
   sexTextActive: {
-    color: '#0D6E4A',
+    color: '#144D36',
   },
   gridRow: {
     flexDirection: 'row',
@@ -684,8 +822,8 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   primaryBtn: {
-    backgroundColor: '#0D6E4A',
-    borderRadius: 10,
+    backgroundColor: '#144D36',
+    borderRadius: 4,
     paddingHorizontal: 22,
     paddingVertical: 12,
     alignItems: 'center',
@@ -693,7 +831,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   disabledBtn: {
-    opacity: 0.6,
+    backgroundColor: '#5E6B64',
   },
   primaryBtnText: {
     color: '#FFFFFF',
@@ -704,8 +842,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   backLinkText: {
-    color: '#0D6E4A',
+    color: '#144D36',
     fontSize: 13,
     fontWeight: '600',
+  },
+  bottomSignOutWrap: {
+    paddingTop: 12,
+    alignItems: 'flex-start',
+  },
+  signOutText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#47544D',
   },
 });

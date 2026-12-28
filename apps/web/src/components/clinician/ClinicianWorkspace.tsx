@@ -487,7 +487,7 @@ function MembersPanel() {
                   >
                     <button
                       type="button"
-                      className="min-w-0 flex-1 text-left hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      className="min-w-0 flex-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                       onClick={() => {
                         setSelectedMember(member);
                         setTrack(textValue(member.selected_track_code, 'moderate'));

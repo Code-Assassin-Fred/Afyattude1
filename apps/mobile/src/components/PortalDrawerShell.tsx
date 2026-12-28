@@ -2,8 +2,6 @@ import { afyattudeColors } from '@afyattude/ui-tokens';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
-  Modal,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -41,6 +39,206 @@ function formatHeaderDate(): { weekday: string; rest: string } {
   return { weekday, rest };
 }
 
+function MonochromeBellIcon({ color }: { color: string }) {
+  return (
+    <View style={iconStyles.box}>
+      <View
+        style={{
+          width: 12,
+          height: 11,
+          borderTopLeftRadius: 6,
+          borderTopRightRadius: 6,
+          borderWidth: 1.6,
+          borderBottomWidth: 0,
+          borderColor: color,
+        }}
+      />
+      <View
+        style={{
+          width: 16,
+          height: 2,
+          backgroundColor: color,
+          borderRadius: 1,
+        }}
+      />
+      <View
+        style={{
+          width: 4,
+          height: 2,
+          backgroundColor: color,
+          borderBottomLeftRadius: 2,
+          borderBottomRightRadius: 2,
+          marginTop: 1,
+        }}
+      />
+    </View>
+  );
+}
+
+function MonochromeGearIcon({ color }: { color: string }) {
+  return (
+    <View style={iconStyles.box}>
+      <View
+        style={{
+          width: 14,
+          height: 14,
+          borderRadius: 7,
+          borderWidth: 2,
+          borderStyle: 'dashed',
+          borderColor: color,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: 5,
+            height: 5,
+            borderRadius: 2.5,
+            borderWidth: 1.5,
+            borderColor: color,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+function MonochromeNavIcon({ id, active }: { id: string; active: boolean }) {
+  const color = active ? afyattudeColors.primary : afyattudeColors.inkSecondary;
+
+  if (id === 'home') {
+    return (
+      <View style={iconStyles.box}>
+        <View
+          style={{
+            width: 13,
+            height: 10,
+            borderWidth: 1.6,
+            borderColor: color,
+            borderRadius: 2,
+          }}
+        />
+        <View style={{ width: 5, height: 4, backgroundColor: color, marginTop: -5 }} />
+      </View>
+    );
+  }
+
+  if (id === 'journal' || id === 'reports' || id === 'audit') {
+    return (
+      <View style={iconStyles.box}>
+        <View
+          style={{
+            width: 12,
+            height: 14,
+            borderWidth: 1.6,
+            borderColor: color,
+            borderRadius: 2,
+            justifyContent: 'space-evenly',
+            paddingHorizontal: 2,
+          }}
+        >
+          <View style={{ height: 1.5, backgroundColor: color }} />
+          <View style={{ height: 1.5, backgroundColor: color }} />
+        </View>
+      </View>
+    );
+  }
+
+  if (id === 'meals') {
+    return (
+      <View style={iconStyles.box}>
+        <View
+          style={{
+            width: 13,
+            height: 13,
+            borderRadius: 6.5,
+            borderWidth: 1.6,
+            borderColor: color,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: color }} />
+        </View>
+      </View>
+    );
+  }
+
+  if (id === 'goals' || id === 'approvals') {
+    return (
+      <View style={iconStyles.box}>
+        <View
+          style={{
+            width: 13,
+            height: 13,
+            borderRadius: 6.5,
+            borderWidth: 1.6,
+            borderColor: color,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: color }} />
+        </View>
+      </View>
+    );
+  }
+
+  if (id === 'progress' || id === 'labs') {
+    return (
+      <View style={[iconStyles.box, { flexDirection: 'row', alignItems: 'flex-end', gap: 2 }]}>
+        <View style={{ width: 3, height: 6, backgroundColor: color }} />
+        <View style={{ width: 3, height: 11, backgroundColor: color }} />
+        <View style={{ width: 3, height: 8, backgroundColor: color }} />
+      </View>
+    );
+  }
+
+  if (id === 'triage' || id === 'messages') {
+    return (
+      <View style={iconStyles.box}>
+        <View
+          style={{
+            width: 14,
+            height: 11,
+            borderWidth: 1.6,
+            borderColor: color,
+            borderRadius: 2,
+          }}
+        />
+      </View>
+    );
+  }
+
+  if (id === 'settings') {
+    return <MonochromeGearIcon color={color} />;
+  }
+
+  return (
+    <View style={iconStyles.box}>
+      <View
+        style={{
+          width: 12,
+          height: 12,
+          borderWidth: 1.6,
+          borderColor: color,
+          borderRadius: 2,
+        }}
+      />
+    </View>
+  );
+}
+
+const iconStyles = StyleSheet.create({
+  box: {
+    width: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
 export function PortalDrawerShell({
   portalTitle,
   userName,
@@ -51,7 +249,8 @@ export function PortalDrawerShell({
   onLogout,
   children,
 }: PortalDrawerShellProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const scrollOffsetRef = useRef(0);
   const singleSetWidthRef = useRef(0);
@@ -106,46 +305,91 @@ export function PortalDrawerShell({
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Top-right utility icons: Bell, Settings, User Initial Avatar */}
-      <View style={styles.topUtilityBar}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Notifications"
-          onPress={() =>
-            Alert.alert(
-              'Notifications',
-              'No unread notifications. Clinician messages and released reports will appear here.',
-            )
-          }
-          style={styles.iconCircle}
-        >
-          <Text style={styles.iconGlyph}>🔔</Text>
-          <View style={styles.unreadDot} />
-        </TouchableOpacity>
+      {/* Top-right utility icons: Bell (icon-only), Settings (icon-only), User Initial Avatar */}
+      <View style={styles.topHeaderWrap}>
+        <View style={styles.topUtilityBar}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            onPress={() => {
+              setNotificationsOpen((prev) => !prev);
+              setAccountMenuOpen(false);
+            }}
+            style={styles.iconButton}
+          >
+            <MonochromeBellIcon color={afyattudeColors.inkPrimary} />
+            <View style={styles.unreadDot} />
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-          onPress={() => {
-            if (hasSettings) {
-              onSelect('settings');
-            } else {
-              setDrawerOpen(true);
-            }
-          }}
-          style={styles.iconCircle}
-        >
-          <Text style={styles.iconGlyph}>⚙</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => {
+              setNotificationsOpen(false);
+              setAccountMenuOpen(false);
+              if (hasSettings) {
+                onSelect('settings');
+              }
+            }}
+            style={styles.iconButton}
+          >
+            <MonochromeGearIcon color={afyattudeColors.inkPrimary} />
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Account menu"
-          onPress={() => setDrawerOpen(true)}
-          style={styles.avatarCircle}
-        >
-          <Text style={styles.avatarText}>{initial}</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Account menu"
+            onPress={() => {
+              setAccountMenuOpen((prev) => !prev);
+              setNotificationsOpen(false);
+            }}
+            style={styles.avatarSquare}
+          >
+            <Text style={styles.avatarText}>{initial}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {notificationsOpen ? (
+          <View style={styles.popoverCard}>
+            <Text style={styles.popoverTitle}>Notifications</Text>
+            <Text style={styles.popoverBody}>
+              No unread notifications. Specialist messages and released reports will appear here.
+            </Text>
+          </View>
+        ) : null}
+
+        {accountMenuOpen ? (
+          <View style={styles.popoverCard}>
+            <Text style={styles.popoverTitle} numberOfLines={1}>
+              {userName ?? displayName}
+            </Text>
+            {userRole ? (
+              <Text style={styles.popoverRole}>{userRole.toUpperCase()}</Text>
+            ) : null}
+            {hasSettings ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => {
+                  setAccountMenuOpen(false);
+                  onSelect('settings');
+                }}
+                style={styles.popoverActionBtn}
+              >
+                <Text style={styles.popoverActionText}>Profile &amp; Settings</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => {
+                setAccountMenuOpen(false);
+                onLogout();
+              }}
+              style={styles.popoverSignOutBtn}
+            >
+              <Text style={styles.popoverSignOutText}>Sign out</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
 
       {/* Separated Display Name (left) & Date (right) pills */}
@@ -163,7 +407,7 @@ export function PortalDrawerShell({
 
       <View style={styles.content}>{children}</View>
 
-      {/* Continuously looping conveyor-belt bottom navigation bar */}
+      {/* Continuously looping conveyor-belt bottom navigation bar with monochrome icons */}
       <View style={styles.conveyorBar}>
         <ScrollView
           ref={scrollRef}
@@ -217,6 +461,7 @@ export function PortalDrawerShell({
                 }}
                 style={styles.conveyorItem}
               >
+                <MonochromeNavIcon id={item.id} active={active} />
                 <Text
                   style={[styles.conveyorLabel, active && styles.conveyorTextActive]}
                   numberOfLines={1}
@@ -228,68 +473,6 @@ export function PortalDrawerShell({
           })}
         </ScrollView>
       </View>
-
-      <Modal
-        visible={drawerOpen}
-        animationType="slide"
-        transparent={false}
-        onRequestClose={() => setDrawerOpen(false)}
-      >
-        <SafeAreaView style={styles.drawerSafe}>
-          <View style={styles.drawerHeader}>
-            <View>
-              <Text style={styles.brandTitle}>Afyattude</Text>
-              <Text style={styles.brandSubtitle}>
-                {portalTitle}
-                {userRole ? ` · ${userRole.toUpperCase()}` : ''}
-              </Text>
-            </View>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Close navigation menu"
-              onPress={() => setDrawerOpen(false)}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeButtonText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView style={styles.navList} contentContainerStyle={styles.navListContent}>
-            {navItems.map((item) => {
-              const active = item.id === activeId;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => {
-                    onSelect(item.id);
-                    setDrawerOpen(false);
-                  }}
-                  style={[styles.navItem, active ? styles.navItemActive : styles.navItemIdle]}
-                >
-                  <Text style={[styles.navItemText, active ? styles.navItemTextActive : styles.navItemTextIdle]}>
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          <View style={styles.drawerFooter}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={() => {
-                setDrawerOpen(false);
-                onLogout();
-              }}
-              style={styles.logoutButton}
-            >
-              <Text style={styles.logoutText}>Sign out</Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -300,51 +483,100 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.surface,
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 0,
   },
+  topHeaderWrap: {
+    position: 'relative',
+    zIndex: 40,
+  },
   topUtilityBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 10,
+    gap: 12,
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 6,
   },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: afyattudeColors.card,
-    borderWidth: 1,
-    borderColor: afyattudeColors.border,
+  iconButton: {
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  iconGlyph: {
-    fontSize: 16,
-    color: afyattudeColors.inkPrimary,
-  },
   unreadDot: {
     position: 'absolute',
-    top: 7,
-    right: 8,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#EF4444',
+    top: 5,
+    right: 6,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#B3261E',
   },
-  avatarCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#7C3AED',
+  avatarSquare: {
+    width: 34,
+    height: 34,
+    borderRadius: 4,
+    backgroundColor: afyattudeColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
+  },
+  popoverCard: {
+    position: 'absolute',
+    top: 48,
+    right: 16,
+    width: 220,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D2D6D4',
+    borderRadius: 4,
+    padding: 12,
+    gap: 8,
+    zIndex: 50,
+  },
+  popoverTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: afyattudeColors.inkPrimary,
+  },
+  popoverRole: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: afyattudeColors.accent,
+  },
+  popoverBody: {
+    fontSize: 12,
+    color: afyattudeColors.inkSecondary,
+    lineHeight: 17,
+  },
+  popoverActionBtn: {
+    backgroundColor: '#E3EFEA',
+    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  popoverActionText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0E3928',
+  },
+  popoverSignOutBtn: {
+    backgroundColor: '#F4F5F4',
+    borderWidth: 1,
+    borderColor: '#D2D6D4',
+    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  popoverSignOutText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: afyattudeColors.inkPrimary,
   },
   pillRow: {
     flexDirection: 'row',
@@ -358,8 +590,8 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.card,
     borderWidth: 1,
     borderColor: afyattudeColors.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
+    borderRadius: 4,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     maxWidth: '52%',
   },
@@ -375,8 +607,8 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.card,
     borderWidth: 1,
     borderColor: afyattudeColors.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
+    borderRadius: 4,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
   dateWeekday: {
@@ -396,110 +628,30 @@ const styles = StyleSheet.create({
     backgroundColor: afyattudeColors.card,
     borderTopWidth: 1,
     borderTopColor: afyattudeColors.border,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'android' ? 16 : 12,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'android' ? 14 : 10,
   },
   conveyorContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     paddingHorizontal: 10,
   },
   conveyorItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minWidth: 92,
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    minWidth: 84,
   },
   conveyorLabel: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
     color: afyattudeColors.inkSecondary,
   },
   conveyorTextActive: {
     color: afyattudeColors.primary,
-    fontWeight: '700',
-  },
-  drawerSafe: {
-    flex: 1,
-    backgroundColor: afyattudeColors.primary,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 8 : 0,
-  },
-  drawerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: afyattudeColors.primaryHover,
-  },
-  brandTitle: {
-    color: afyattudeColors.card,
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  brandSubtitle: {
-    color: afyattudeColors.primarySoft,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  closeButton: {
-    backgroundColor: afyattudeColors.primaryHover,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  closeButtonText: {
-    color: afyattudeColors.card,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  navList: {
-    flex: 1,
-  },
-  navListContent: {
-    padding: 16,
-    gap: 8,
-  },
-  navItem: {
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  navItemActive: {
-    backgroundColor: afyattudeColors.card,
-  },
-  navItemIdle: {
-    backgroundColor: afyattudeColors.primaryHover,
-  },
-  navItemText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  navItemTextActive: {
-    color: afyattudeColors.primary,
-  },
-  navItemTextIdle: {
-    color: afyattudeColors.card,
-  },
-  drawerFooter: {
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: afyattudeColors.primaryHover,
-  },
-  logoutButton: {
-    backgroundColor: afyattudeColors.card,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  logoutText: {
-    color: afyattudeColors.primary,
-    fontSize: 14,
     fontWeight: '700',
   },
 });

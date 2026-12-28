@@ -127,14 +127,9 @@ export function StatusBanner({
 }) {
   const palette = TONE_MAP[tone];
   return (
-    <View
-      style={[
-        styles.banner,
-        { backgroundColor: palette.bg, borderColor: palette.border },
-      ]}
-    >
+    <View style={styles.banner}>
       <Text style={[styles.bannerTitle, { color: palette.fg }]}>{title}</Text>
-      <Text style={styles.bannerMessage}>{message}</Text>
+      <Text style={[styles.bannerMessage, { color: palette.fg }]}>{message}</Text>
     </View>
   );
 }
@@ -375,7 +370,7 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
   },
   card: {
-    borderRadius: 3,
+    borderRadius: 4,
     borderWidth: 1,
     padding: 16,
     gap: 10,
@@ -385,7 +380,7 @@ const styles = StyleSheet.create({
     borderColor: afyattudeColors.cardBorder,
   },
   cardElevated: {
-    backgroundColor: afyattudeColors.cardElevated,
+    backgroundColor: afyattudeColors.card,
     borderColor: afyattudeColors.borderStrong,
   },
   sectionHeader: {
@@ -409,30 +404,28 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   banner: {
-    borderRadius: 3,
-    borderWidth: 1,
-    padding: 12,
-    gap: 4,
+    paddingVertical: 4,
+    gap: 2,
   },
   bannerTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   bannerMessage: {
     fontSize: 13,
-    color: afyattudeColors.inkPrimary,
     lineHeight: 18,
   },
   button: {
-    borderRadius: 3,
+    alignSelf: 'flex-start',
+    borderRadius: 4,
     borderWidth: 1,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
   },
   fieldGroup: {
@@ -441,13 +434,13 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: afyattudeColors.inkSecondary,
+    color: afyattudeColors.inkPrimary,
   },
   input: {
     backgroundColor: afyattudeColors.card,
     borderColor: afyattudeColors.borderStrong,
     borderWidth: 1,
-    borderRadius: 3,
+    borderRadius: 4,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,
@@ -503,7 +496,7 @@ const styles = StyleSheet.create({
   },
   syncPill: {
     alignSelf: 'flex-start',
-    borderRadius: 999,
+    borderRadius: 4,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 6,

@@ -171,15 +171,15 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-[420px] rounded-2xl bg-white border border-slate-100 shadow-[0_6px_30px_rgba(15,23,42,0.06)] p-7 sm:p-8 space-y-5">
+    <div className="min-h-screen bg-[#F4F5F4] text-[#17211C] flex flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-[420px] rounded-[4px] bg-white border border-[#D2D6D4] p-7 sm:p-8 space-y-5">
         <button
           type="button"
           onClick={handleGoogleSignIn}
           disabled={loading || checkingSession}
           data-action="auth.login"
           aria-label="Continue with Google"
-          className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-xs hover:bg-slate-50 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full inline-flex items-center justify-center gap-2.5 rounded-[4px] border border-[#B5BBB8] bg-white px-4 py-2.5 text-sm font-medium text-[#17211C] hover:bg-[#F4F5F4] transition-colors disabled:cursor-not-allowed disabled:bg-[#DFE2E0] disabled:text-[#68756E]"
         >
           <GoogleGIcon />
           <span>Sign in with Google</span>
@@ -193,7 +193,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block space-y-1.5">
-            <span className="block text-xs font-semibold text-slate-700">Email address</span>
+            <span className="block text-xs font-semibold text-[#17211C]">Email address</span>
             <input
               type="email"
               required
@@ -201,12 +201,12 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0D6E4A] focus:outline-none focus:ring-2 focus:ring-[#0D6E4A]/15"
+              className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3.5 py-2.5 text-sm text-[#17211C] placeholder:text-[#68756E] focus:border-[#144D36] focus:outline-none"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="block text-xs font-semibold text-slate-700">Password</span>
+            <span className="block text-xs font-semibold text-[#17211C]">Password</span>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
@@ -215,7 +215,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0D6E4A] focus:outline-none focus:ring-2 focus:ring-[#0D6E4A]/15"
+                className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3.5 py-2.5 pr-10 text-sm text-[#17211C] placeholder:text-[#68756E] focus:border-[#144D36] focus:outline-none"
               />
               <button
                 type="button"
@@ -229,15 +229,15 @@ export default function LoginPage() {
           </label>
 
           {info ? (
-            <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900">
+            <p className="text-xs font-medium text-[#176B3E]">
               {info}
-            </div>
+            </p>
           ) : null}
 
           {error ? (
-            <div className="rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800">
+            <p role="alert" className="text-xs font-medium text-[#B3261E]">
               {error}
-            </div>
+            </p>
           ) : null}
 
           {needsVerification ? (
@@ -246,7 +246,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={handleCheckVerification}
                 disabled={loading}
-                className="w-full rounded-lg bg-[#0D6E4A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0A583B] disabled:opacity-60"
+                className="w-full rounded-[4px] bg-[#144D36] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3928] disabled:bg-[#5E6B64]"
               >
                 I&apos;ve verified — Continue
               </button>
@@ -254,7 +254,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={handleResendVerification}
                 disabled={loading}
-                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-4 py-2 text-xs font-semibold text-[#17211C] hover:bg-[#F4F5F4] disabled:bg-[#DFE2E0]"
               >
                 Resend verification email
               </button>
@@ -265,7 +265,7 @@ export default function LoginPage() {
             type="submit"
             disabled={loading || checkingSession}
             data-action="auth.login"
-            className="w-full rounded-lg bg-[#0D6E4A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0A583B] transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+            className="w-full rounded-[4px] bg-[#144D36] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3928] transition-colors disabled:cursor-not-allowed disabled:bg-[#DFE2E0] disabled:text-[#68756E]"
           >
             {checkingSession ? 'Checking session...' : loading ? 'Signing in...' : 'Sign in'}
           </button>

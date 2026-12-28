@@ -3,7 +3,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Settings } from 'lucide-react';
+import {
+  Activity,
+  Bell,
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  Home,
+  MessageSquare,
+  MessageSquareWarning,
+  Settings,
+  ShieldCheck,
+  Target,
+  UserCheck,
+  Users,
+  Utensils,
+} from 'lucide-react';
 import { bffAuth } from '@/lib/api';
 import { BrandLogo } from '@/components/BrandLogo';
 
@@ -43,6 +58,44 @@ interface AppShellProps {
   navItems: NavItem[];
   headerRight?: React.ReactNode;
   children: React.ReactNode;
+}
+
+function renderNavIcon(icon: NavItem['icon'], active: boolean) {
+  const cls = `h-4 w-4 ${active ? 'text-[#144D36]' : 'text-[#47544D]'}`;
+  switch (icon) {
+    case 'home':
+      return <Home className={cls} aria-hidden="true" />;
+    case 'journal':
+      return <BookOpen className={cls} aria-hidden="true" />;
+    case 'meals':
+      return <Utensils className={cls} aria-hidden="true" />;
+    case 'goals':
+      return <Target className={cls} aria-hidden="true" />;
+    case 'progress':
+      return <Activity className={cls} aria-hidden="true" />;
+    case 'reports':
+      return <FileText className={cls} aria-hidden="true" />;
+    case 'triage':
+      return <MessageSquareWarning className={cls} aria-hidden="true" />;
+    case 'messages':
+      return <MessageSquare className={cls} aria-hidden="true" />;
+    case 'settings':
+      return <Settings className={cls} aria-hidden="true" />;
+    case 'users':
+    case 'member':
+      return <Users className={cls} aria-hidden="true" />;
+    case 'approvals':
+      return <UserCheck className={cls} aria-hidden="true" />;
+    case 'consent':
+    case 'audit':
+      return <ShieldCheck className={cls} aria-hidden="true" />;
+    case 'labs':
+    case 'clinician':
+    case 'admin':
+    case 'onboarding':
+    default:
+      return <ClipboardCheck className={cls} aria-hidden="true" />;
+  }
 }
 
 export function AppShell({
@@ -213,9 +266,9 @@ export function AppShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Small-screen Mobile Header (inspired by mobile dashboard) */}
-        <header className="lg:hidden sticky top-0 z-20 bg-[#F4F5F4]/95 backdrop-blur px-4 pt-3 pb-2 space-y-2.5">
-          <div className="flex items-center justify-end gap-2.5">
+        {/* Small-screen Mobile Header */}
+        <header className="lg:hidden sticky top-0 z-20 bg-[#F4F5F4] px-4 pt-3 pb-2 space-y-2.5">
+          <div className="flex items-center justify-end gap-3">
             <div className="relative">
               <button
                 type="button"
@@ -225,16 +278,16 @@ export function AppShell({
                 }}
                 aria-label="Notifications"
                 aria-expanded={notificationsOpen}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#D2D6D4] bg-[#FFFFFF] text-[#17211C]"
+                className="relative inline-flex h-8 w-8 items-center justify-center text-[#17211C]"
               >
-                <Bell className="h-4 w-4" aria-hidden="true" />
-                <span className="absolute top-1.5 right-2 h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+                <Bell className="h-5 w-5" aria-hidden="true" />
+                <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[#B3261E]" />
               </button>
               {notificationsOpen ? (
-                <div className="absolute right-0 mt-2 w-64 rounded-xl border border-[#D2D6D4] bg-[#FFFFFF] p-3 shadow-lg z-30">
+                <div className="absolute right-0 mt-2 w-64 rounded-[4px] border border-[#D2D6D4] bg-[#FFFFFF] p-3 z-30">
                   <p className="text-xs font-semibold text-[#17211C]">Notifications</p>
                   <p className="mt-1 text-xs text-[#47544D]">
-                    No unread notifications. Clinician messages and released reports will appear here.
+                    No unread notifications. Specialist messages and released reports will appear here.
                   </p>
                 </div>
               ) : null}
@@ -255,9 +308,9 @@ export function AppShell({
                   setMobileMenuOpen((prev) => !prev);
                 }
               }}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#D2D6D4] bg-[#FFFFFF] text-[#17211C]"
+              className="inline-flex h-8 w-8 items-center justify-center text-[#17211C]"
             >
-              <Settings className="h-4 w-4" aria-hidden="true" />
+              <Settings className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <div className="relative">
@@ -269,12 +322,12 @@ export function AppShell({
                 }}
                 aria-label="Account menu"
                 aria-expanded={accountMenuOpen}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#7C3AED] text-sm font-bold text-[#FFFFFF]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] bg-[#144D36] text-xs font-bold text-[#FFFFFF]"
               >
                 {userInitial}
               </button>
               {accountMenuOpen ? (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#D2D6D4] bg-[#FFFFFF] p-3 shadow-lg z-30 space-y-2.5">
+                <div className="absolute right-0 mt-2 w-52 rounded-[4px] border border-[#D2D6D4] bg-[#FFFFFF] p-3 z-30 space-y-2.5">
                   <div>
                     <p className="text-xs font-bold text-[#17211C] truncate">{userName ?? displayName}</p>
                     {userRole ? (
@@ -285,7 +338,7 @@ export function AppShell({
                     <button
                       type="button"
                       onClick={onToggleUnit}
-                      className="w-full rounded-lg bg-[#E3EFEA] px-3 py-1.5 text-left text-xs font-semibold text-[#0E3928]"
+                      className="w-full rounded-[4px] bg-[#E3EFEA] px-3 py-1.5 text-left text-xs font-semibold text-[#0E3928]"
                     >
                       Unit: {activeUnit === 'mmol_l' ? 'mmol/L' : 'mg/dL'}
                     </button>
@@ -295,7 +348,7 @@ export function AppShell({
                     onClick={handleLogout}
                     disabled={loggingOut}
                     data-action="auth.logout"
-                    className="w-full rounded-lg border border-[#D2D6D4] bg-[#F4F5F4] px-3 py-1.5 text-xs font-semibold text-[#17211C]"
+                    className="w-full rounded-[4px] border border-[#D2D6D4] bg-[#F4F5F4] px-3 py-1.5 text-xs font-semibold text-[#17211C]"
                   >
                     {loggingOut ? 'Signing out...' : 'Sign out'}
                   </button>
@@ -306,10 +359,10 @@ export function AppShell({
 
           {/* Separated Display Name (left) and Date (right) pills */}
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center rounded-full border border-[#D2D6D4] bg-[#FFFFFF] px-3.5 py-1 text-xs font-bold text-[#17211C] truncate max-w-[52%]">
+            <span className="inline-flex items-center rounded-[4px] border border-[#D2D6D4] bg-[#FFFFFF] px-3 py-1 text-xs font-bold text-[#17211C] truncate max-w-[52%]">
               {displayName}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D2D6D4] bg-[#FFFFFF] px-3.5 py-1 text-xs shrink-0">
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#D2D6D4] bg-[#FFFFFF] px-3 py-1 text-xs shrink-0">
               <span className="font-bold text-[#17211C]">{weekday}</span>
               <span className="text-[#47544D]">{dateRest}</span>
             </span>
@@ -478,7 +531,7 @@ export function AppShell({
         {isCompactViewport ? (
           <nav
             aria-label="Mobile bottom navigation"
-            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#D2D6D4] bg-[#FFFFFF]/95 backdrop-blur py-3"
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#D2D6D4] bg-[#FFFFFF] py-2"
           >
             <div
               ref={conveyorRef}
@@ -516,13 +569,14 @@ export function AppShell({
                     aria-current={active ? 'page' : undefined}
                     aria-hidden={isClone ? true : undefined}
                     tabIndex={isClone ? -1 : undefined}
-                    className={`flex shrink-0 items-center justify-center px-3.5 py-2 min-w-[90px] text-center transition-colors ${
+                    className={`flex flex-col shrink-0 items-center justify-center gap-1 px-3 py-1.5 min-w-[84px] text-center transition-colors ${
                       active
                         ? 'text-[#144D36] font-bold'
                         : 'text-[#47544D] font-semibold hover:text-[#17211C]'
                     }`}
                   >
-                    <span className="text-[13px] whitespace-nowrap">{item.label}</span>
+                    {renderNavIcon(item.icon, active)}
+                    <span className="text-[11px] whitespace-nowrap">{item.label}</span>
                   </Link>
                 );
               })}

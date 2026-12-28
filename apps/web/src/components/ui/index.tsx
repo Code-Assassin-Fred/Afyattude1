@@ -159,10 +159,10 @@ export function riskTone(band: string | null | undefined): Tone {
 /* ------------------------------------------------------------------- Alert */
 
 const ALERT_TONES = {
-  info: 'bg-info-surface text-[#103A61] border-info-border',
-  success: 'bg-success-surface text-[#0F4A2A] border-success-border',
-  warning: 'bg-warning-surface text-[#6E3604] border-warning-border',
-  danger: 'bg-danger-surface text-[#7A1A14] border-danger-border',
+  info: 'text-[#18538A]',
+  success: 'text-[#176B3E]',
+  warning: 'text-[#A65107]',
+  danger: 'text-[#B3261E]',
 } as const;
 
 export function Alert({
@@ -181,7 +181,7 @@ export function Alert({
   return (
     <div
       role={role ?? (tone === 'danger' ? 'alert' : 'status')}
-      className={cx('rounded-[3px] border px-4 py-3 text-sm', ALERT_TONES[tone], className)}
+      className={cx('py-1 text-sm', ALERT_TONES[tone], className)}
     >
       <div className="min-w-0 space-y-0.5">
         {title ? <p className="font-semibold">{title}</p> : null}

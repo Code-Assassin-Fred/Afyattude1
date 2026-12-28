@@ -19,9 +19,9 @@ import {
   webApiClient,
 } from '@/lib/api';
 
-function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 0 | 1 {
-  if (!progress.account_completed) return 0;
-  return 1;
+function getFirstIncompleteStep(progress: CoreSchemas['OnboardingProgress']): 1 | 2 | 3 | 4 | 5 {
+  if (!progress.account_completed) return 1;
+  return 3;
 }
 
 function hasCompletedOnboarding(progress: CoreSchemas['OnboardingProgress']): boolean {
@@ -30,7 +30,7 @@ function hasCompletedOnboarding(progress: CoreSchemas['OnboardingProgress']): bo
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = useState<0 | 1>(0);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [me, setMe] = useState<CoreSchemas['UserMeResponse'] | null>(null);
   const [enrollmentStatus, setEnrollmentStatus] = useState<EnrollmentStatus>('onboarding_incomplete');
   const [, setUnit] = useState<GlucoseUnit>('mmol_l');
@@ -182,13 +182,9 @@ export default function OnboardingPage() {
     }
   }
 
-  async function handleSaveAccountAndConsents() {
+  async function handleSaveAccountDetails() {
     if (fullName.trim().length < 2) {
       setError('Enter your full name to continue.');
-      return;
-    }
-    if (!dpaHealthConsent || !aiDraftConsent || !tosConsent) {
-      setError('Please accept all required health data, AI processing, and Terms consents.');
       return;
     }
     setSaving(true);
@@ -200,6 +196,24 @@ export default function OnboardingPage() {
         phone: phone.trim() || null,
         preferred_glucose_unit: 'mmol_l',
       });
+      setMe(await bffAuth.me());
+      setStep(2);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveConsents() {
+    if (!dpaHealthConsent || !aiDraftConsent || !tosConsent) {
+      setError('Please accept all required health data, AI processing, and Terms consents.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
       await Promise.all(
         [
           { consent_type: 'dpa_health_data' as const, granted: dpaHealthConsent },
@@ -214,12 +228,41 @@ export default function OnboardingPage() {
       );
       setMe(await bffAuth.me());
       setStatusMessage('Account details and consent preferences saved.');
-      setStep(1);
+      setStep(3);
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleContinueFromSex() {
+    setError(null);
+    setStatusMessage(null);
+    if (!sex) {
+      setError('Select your biological sex to continue.');
+      return;
+    }
+    setStep(4);
+  }
+
+  function handleContinueFromMeasurements() {
+    setError(null);
+    setStatusMessage(null);
+    if (
+      !Number.isFinite(Number(age)) ||
+      Number(age) <= 0 ||
+      !Number.isFinite(Number(heightCm)) ||
+      Number(heightCm) <= 0 ||
+      !Number.isFinite(Number(weightKg)) ||
+      Number(weightKg) <= 0 ||
+      !Number.isFinite(Number(waistCm)) ||
+      Number(waistCm) <= 0
+    ) {
+      setError('Enter valid values for age, height, weight, and waist measurements.');
+      return;
+    }
+    setStep(5);
   }
 
   if (loadingSession) {
@@ -259,75 +302,87 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white text-slate-900 flex flex-col">
-      <header className="w-full max-w-6xl mx-auto flex items-center justify-between px-6 py-5">
-        <Link href="/" className="text-base font-bold tracking-tight text-[#0D6E4A]">
-          Afyattude
-        </Link>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-        >
-          Sign out
-        </button>
-      </header>
-
+    <main className="min-h-screen bg-white text-[#17211C] flex flex-col">
       <div className="flex-1 flex items-center">
-        <div className="w-full max-w-6xl mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div className="w-full max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
             {enrollmentStatus === 'changes_requested' && me?.profile?.clinician_review_notes ? (
-              <div role="status" className="rounded-lg bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900">
-                <strong>Clinician Requested Changes:</strong> {me.profile.clinician_review_notes}
-              </div>
+              <p role="status" className="text-xs font-medium text-[#A65107]">
+                <strong>Specialist Requested Changes:</strong> {me.profile.clinician_review_notes}
+              </p>
             ) : null}
 
             {statusMessage ? (
-              <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0D6E4A]" />
+              <p className="text-xs font-medium text-[#176B3E] flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#176B3E]" />
                 <span>{statusMessage}</span>
-              </div>
+              </p>
             ) : null}
 
             {error ? (
-              <div role="alert" className="rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800">
+              <p role="alert" className="text-xs font-medium text-[#B3261E]">
                 {error}
-              </div>
+              </p>
             ) : null}
 
-            {step === 0 ? (
+            {step === 1 ? (
               <div className="space-y-4">
                 <div>
-                  <h1 className="text-xl font-semibold text-slate-900">
-                    Set up your account &amp; consents
+                  <h1 className="text-xl font-bold text-[#17211C]">
+                    Set up your account
                   </h1>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Step 1 of 2 · Review your details and required Kenya DPA (2019) consents.
+                  <p className="mt-1 text-xs font-medium text-[#17211C]">
+                    Step 1 of 5 · Enter your contact details to get started.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Full name</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Full name</span>
                     <input
                       type="text"
                       required
                       minLength={2}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none focus:ring-2 focus:ring-[#0D6E4A]/15"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Phone (optional)</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Phone (optional)</span>
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+254 712 345 678"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none focus:ring-2 focus:ring-[#0D6E4A]/15"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveAccountDetails}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#144D36] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3928] transition-colors disabled:cursor-not-allowed disabled:bg-[#DFE2E0] disabled:text-[#68756E]"
+                  >
+                    <span>{saving ? 'Saving...' : 'Next'}</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {step === 2 ? (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-bold text-[#17211C]">
+                    Review your consents
+                  </h1>
+                  <p className="mt-1 text-xs font-medium text-[#17211C]">
+                    Step 2 of 5 · Accept the required Kenya DPA (2019) consents.
+                  </p>
                 </div>
 
                 <div className="space-y-2.5">
@@ -341,8 +396,8 @@ export default function OnboardingPage() {
                     {
                       checked: aiDraftConsent,
                       toggle: () => setAiDraftConsent((v) => !v),
-                      title: 'Clinician-Gated AI Drafting',
-                      desc: 'Zero-retention AI drafting for triage and reports; clinicians sign off all outputs.',
+                      title: 'Specialist-Gated AI Drafting',
+                      desc: 'Zero-retention AI drafting for triage and reports; your specialist signs off all outputs.',
                     },
                     {
                       checked: tosConsent,
@@ -351,61 +406,72 @@ export default function OnboardingPage() {
                       desc: 'Accept the Afyattude Terms of Service and Safety Notice.',
                     },
                   ].map((item) => (
-                    <button
+                    <label
                       key={item.title}
-                      type="button"
-                      onClick={item.toggle}
-                      className={`w-full rounded-lg px-4 py-3 text-left transition-colors ${
+                      className={`flex items-start gap-3 rounded-[4px] px-4 py-3 cursor-pointer transition-colors ${
                         item.checked
-                          ? 'border-[1.5px] border-[#0D6E4A] bg-white'
-                          : 'border border-dashed border-slate-300 bg-white hover:border-slate-400'
+                          ? 'border-[1.5px] border-[#144D36] bg-white'
+                          : 'border border-[#D2D6D4] bg-white hover:border-[#B5BBB8]'
                       }`}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900">{item.title}</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            item.checked
-                              ? 'bg-[#0D6E4A] text-white'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {item.checked ? 'Accepted' : 'Required'}
-                        </span>
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={item.toggle}
+                        className="mt-0.5 h-4 w-4 rounded-[3px] accent-[#144D36]"
+                      />
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-[#17211C]">{item.title}</span>
+                          <span
+                            className={`text-xs font-bold ${
+                              item.checked ? 'text-[#176B3E]' : 'text-[#47544D]'
+                            }`}
+                          >
+                            {item.checked ? 'Accepted' : 'Required'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#47544D]">{item.desc}</p>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">{item.desc}</p>
-                    </button>
+                    </label>
                   ))}
                 </div>
 
-                <div className="pt-2">
+                <div className="pt-2 flex items-center gap-4">
                   <button
                     type="button"
-                    onClick={handleSaveAccountAndConsents}
+                    onClick={handleSaveConsents}
                     disabled={saving}
                     data-action="consent.record"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D6E4A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0A583B] transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#144D36] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3928] transition-colors disabled:cursor-not-allowed disabled:bg-[#DFE2E0] disabled:text-[#68756E]"
                   >
                     <span>{saving ? 'Saving...' : 'Next'}</span>
                     <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="text-sm font-semibold text-[#144D36] hover:underline"
+                  >
+                    Back
                   </button>
                 </div>
               </div>
             ) : null}
 
-            {step === 1 ? (
+            {step === 3 ? (
               <div className="space-y-4">
                 <div>
-                  <h1 className="text-xl font-semibold text-slate-900">
-                    Tell us about yourself to get started
+                  <h1 className="text-xl font-bold text-[#17211C]">
+                    Tell us about yourself
                   </h1>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Step 2 of 2 · Baseline measurements help your care team personalise your plan.
+                  <p className="mt-1 text-xs font-medium text-[#17211C]">
+                    Step 3 of 5 · Biological sex helps your specialist tailor reference ranges.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold text-slate-700">Biological sex</span>
+                  <span className="block text-xs font-semibold text-[#17211C]">Biological sex</span>
                   <div className="grid grid-cols-3 gap-2.5">
                     {(['female', 'male', 'other'] as const).map((option) => {
                       const active = sex === option;
@@ -414,10 +480,10 @@ export default function OnboardingPage() {
                           key={option}
                           type="button"
                           onClick={() => setSex(option)}
-                          className={`rounded-lg px-3 py-2.5 text-sm font-medium capitalize transition-colors ${
+                          className={`rounded-[4px] px-3 py-2.5 text-sm font-medium capitalize transition-colors ${
                             active
-                              ? 'border-[1.5px] border-[#0D6E4A] bg-emerald-50/40 text-[#0D6E4A]'
-                              : 'border border-dashed border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                              ? 'border-[1.5px] border-[#144D36] bg-white text-[#144D36]'
+                              : 'border border-[#D2D6D4] bg-white text-[#17211C] hover:border-[#B5BBB8]'
                           }`}
                         >
                           {option}
@@ -427,83 +493,145 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
+                <div className="pt-2 flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={handleContinueFromSex}
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#144D36] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3928] transition-colors"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="text-sm font-semibold text-[#144D36] hover:underline"
+                  >
+                    Back
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {step === 4 ? (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-bold text-[#17211C]">
+                    Baseline measurements
+                  </h1>
+                  <p className="mt-1 text-xs font-medium text-[#17211C]">
+                    Step 4 of 5 · Baseline measurements help your specialist personalise your plan.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Age</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Age</span>
                     <input
                       type="number"
                       value={age}
                       onChange={(e) => setAge(e.target.value)}
                       placeholder="35"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Height (cm)</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Height (cm)</span>
                     <input
                       type="number"
                       step="0.1"
                       value={heightCm}
                       onChange={(e) => setHeightCm(e.target.value)}
                       placeholder="170"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Weight (kg)</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Weight (kg)</span>
                     <input
                       type="number"
                       step="0.1"
                       value={weightKg}
                       onChange={(e) => setWeightKg(e.target.value)}
                       placeholder="75"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Waist (cm)</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Waist (cm)</span>
                     <input
                       type="number"
                       step="0.1"
                       value={waistCm}
                       onChange={(e) => setWaistCm(e.target.value)}
                       placeholder="85"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
                 </div>
 
+                <div className="pt-2 flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={handleContinueFromMeasurements}
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#144D36] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3928] transition-colors"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="text-sm font-semibold text-[#144D36] hover:underline"
+                  >
+                    Back
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {step === 5 ? (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-xl font-bold text-[#17211C]">
+                    Medical context &amp; support
+                  </h1>
+                  <p className="mt-1 text-xs font-medium text-[#17211C]">
+                    Step 5 of 5 · Optional details to help your specialist support you better.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Medical conditions (optional)</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Medical conditions (optional)</span>
                     <input
                       type="text"
                       value={conditionsRaw}
                       onChange={(e) => setConditionsRaw(e.target.value)}
                       placeholder="Prediabetes, Hypertension"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Support system (optional)</span>
+                    <span className="text-xs font-semibold text-[#17211C]">Support system (optional)</span>
                     <input
                       type="text"
                       value={supportSystem}
                       onChange={(e) => setSupportSystem(e.target.value)}
                       placeholder="Family or spouse"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none"
+                      className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                     />
                   </label>
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-slate-700">Medications / supplements (optional)</span>
+                  <span className="text-xs font-semibold text-[#17211C]">Medications / supplements (optional)</span>
                   <input
                     type="text"
                     value={medicationsRaw}
                     onChange={(e) => setMedicationsRaw(e.target.value)}
                     placeholder="Comma-separated"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0D6E4A] focus:outline-none"
+                    className="w-full rounded-[4px] border border-[#B5BBB8] bg-white px-3 py-2 text-sm text-[#17211C] focus:border-[#144D36] focus:outline-none"
                   />
                 </label>
 
@@ -512,21 +640,31 @@ export default function OnboardingPage() {
                     type="button"
                     onClick={continueFromProfile}
                     disabled={saving}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D6E4A] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0A583B] transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#144D36] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0E3928] transition-colors disabled:cursor-not-allowed disabled:bg-[#DFE2E0] disabled:text-[#68756E]"
                   >
                     <span>{saving ? 'Saving...' : 'Get Started'}</span>
                     <ChevronRight className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStep(0)}
-                    className="text-sm font-medium text-[#0D6E4A] hover:underline"
+                    onClick={() => setStep(4)}
+                    className="text-sm font-semibold text-[#144D36] hover:underline"
                   >
-                    Back to Account &amp; Consent
+                    Back
                   </button>
                 </div>
               </div>
             ) : null}
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="text-xs font-semibold text-[#47544D] hover:text-[#17211C]"
+              >
+                Sign out
+              </button>
+            </div>
           </div>
 
           <div className="lg:col-span-6 flex items-center justify-center">

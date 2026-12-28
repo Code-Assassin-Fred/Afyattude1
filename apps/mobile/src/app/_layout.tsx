@@ -10,15 +10,14 @@ export default function RootLayout() {
         <StatusBar style="dark" backgroundColor={afyattudeColors.surface} />
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: afyattudeColors.card },
-            headerTintColor: afyattudeColors.inkPrimary,
+            headerShown: false,
             contentStyle: { backgroundColor: afyattudeColors.surface },
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)/login" options={{ title: 'Sign in' }} />
-          <Stack.Screen name="(auth)/register" options={{ title: 'Create account' }} />
-          <Stack.Screen name="(auth)/onboarding" options={{ title: 'Member onboarding' }} />
+          <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)/register" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)/onboarding" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         </Stack>
       </OfflineProvider>
