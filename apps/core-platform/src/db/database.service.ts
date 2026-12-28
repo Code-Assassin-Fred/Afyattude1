@@ -87,11 +87,23 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    if (process.env.NODE_ENV === 'production' && !this.databaseUrl) {
+      throw new Error(
+        'DATABASE_URL must be configured in production; embedded PGlite is for local development and tests.',
+      );
+    }
+
     if (this.mode === 'pg') {
-      this.pool = new Pool({ connectionString: this.databaseUrl });
+      this.pool = new Pool({
+        connectionString: this.databaseUrl,
+        connectionTimeoutMillis: 10_000,
+      });
       this.migrationPool =
         this.migrationDatabaseUrl && this.migrationDatabaseUrl !== this.databaseUrl
-          ? new Pool({ connectionString: this.migrationDatabaseUrl })
+          ? new Pool({
+              connectionString: this.migrationDatabaseUrl,
+              connectionTimeoutMillis: 10_000,
+            })
           : this.pool;
     } else {
       const inMemory =

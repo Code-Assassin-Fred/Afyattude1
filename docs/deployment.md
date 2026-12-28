@@ -8,6 +8,8 @@ Deploy `apps/web` and `apps/website` with Next.js-compatible Node hosting. Set a
 
 Run the core API and AI service with TLS termination in front of both. Use PostgreSQL, Redis/Valkey, NATS JetStream, and S3-compatible storage in production. Keep migration credentials separate from runtime `app_user` credentials.
 
+For the core API, configure `DATABASE_URL` with the production PostgreSQL connection string and set `NODE_ENV=production`. The API applies pending migrations during startup, before it opens the port supplied by `PORT`; a database that is unreachable or missing will prevent the health check from succeeding. PostgreSQL connection attempts time out after 10 seconds.
+
 ## Android
 
 Configure Expo EAS production profiles:

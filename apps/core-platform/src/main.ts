@@ -62,8 +62,9 @@ const isDirectEntry =
 
 if (isDirectEntry) {
   (async () => {
-    const app = await createCoreApp();
     const port = Number(process.env.PORT ?? 4000);
+    console.log(`Starting Afyattude Core Platform on port ${port}...`);
+    const app = await createCoreApp();
     await app.listen(port, '0.0.0.0');
     console.log(`Afyattude Core Platform API listening on http://0.0.0.0:${port}`);
   })().catch((err) => {

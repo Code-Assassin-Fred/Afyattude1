@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CacheService } from '../common/cache.service.js';
 import { unauthorized } from '../common/errors.js';
 import { IdempotencyService } from '../common/idempotency.service.js';
+import { DatabaseService } from '../db/database.service.js';
 import { CryptoAuthService } from '../modules/identity/crypto-auth.service.js';
 
 describe('core platform service units', () => {
@@ -10,6 +11,24 @@ describe('core platform service units', () => {
     expect(unauthorized('Invalid or expired access token').message).toBe(
       'Invalid or expired access token',
     );
+  });
+
+  it('fails fast in production when DATABASE_URL is missing', async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+    process.env.NODE_ENV = 'production';
+    delete process.env.DATABASE_URL;
+
+    try {
+      await expect(new DatabaseService().init()).rejects.toThrow(
+        'DATABASE_URL must be configured in production',
+      );
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabaseUrl;
+    }
   });
 
   it('verifies sessions across Core API instances using the same configured signing keys', async () => {
