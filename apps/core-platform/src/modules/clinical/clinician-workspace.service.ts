@@ -25,6 +25,18 @@ export class ClinicianWorkspaceService {
           full_name: string;
           email: string | null;
           selected_track_code: MealTrackCode;
+          age: number | null;
+          biological_sex: string | null;
+          height_cm: number | null;
+          baseline_weight_kg: number | null;
+          baseline_waist_cm: number | null;
+          medical_conditions: string[] | null;
+          medications_supplements: Array<{ name?: string }> | null;
+          support_system: string | null;
+          custom_carb_target_g: number | null;
+          custom_protein_target_g: number | null;
+          custom_fasting_protocol: string | null;
+          approved_at: string | null;
           risk_bands: Record<string, string> | null;
           urgent_triage_count: string | number;
           last_log_date: string | null;
@@ -34,6 +46,18 @@ export class ClinicianWorkspaceService {
             u.full_name,
             u.email,
             mp.selected_track_code,
+            mp.age,
+            mp.biological_sex,
+            mp.height_cm,
+            mp.baseline_weight_kg,
+            mp.baseline_waist_cm,
+            mp.medical_conditions,
+            mp.medications_supplements,
+            mp.support_system,
+            mp.custom_carb_target_g,
+            mp.custom_protein_target_g,
+            mp.custom_fasting_protocol,
+            mp.approved_at::text,
             (
               SELECT ba.risk_bands
               FROM clinical.biomarker_assessments ba
@@ -71,6 +95,18 @@ export class ClinicianWorkspaceService {
               full_name: row.full_name,
               email: row.email,
               selected_track_code: row.selected_track_code,
+              age: row.age,
+              biological_sex: row.biological_sex,
+              height_cm: row.height_cm != null ? Number(row.height_cm) : null,
+              baseline_weight_kg: row.baseline_weight_kg != null ? Number(row.baseline_weight_kg) : null,
+              baseline_waist_cm: row.baseline_waist_cm != null ? Number(row.baseline_waist_cm) : null,
+              medical_conditions: row.medical_conditions ?? [],
+              medications_supplements: row.medications_supplements ?? [],
+              support_system: row.support_system,
+              custom_carb_target_g: row.custom_carb_target_g,
+              custom_protein_target_g: row.custom_protein_target_g,
+              custom_fasting_protocol: row.custom_fasting_protocol,
+              approved_at: row.approved_at,
               highest_risk_count: highestRiskCount,
               urgent_triage_count: urgentCount,
               days_since_last_log: daysSinceLastLog,
@@ -98,7 +134,7 @@ export class ClinicianWorkspaceService {
     );
   }
 
-  async getMemberWellnessOverlay(actor: AuthenticatedActor, memberId: string, days = 30) {
+  async getMemberWellnessOverlay(actor: AuthenticatedActor, memberId: string, days = 365) {
     assertRoles(actor.role, ['clinician', 'coach', 'admin'], actor.traceId);
     return this.db.withActorContext(
       { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },

@@ -2196,8 +2196,14 @@ function ProfileSettingsPanel({
     <div className="space-y-5">
       <Card title="Health baseline & profile" description="Your active clinical profile.">
         <div className="grid gap-3 sm:grid-cols-2">
-          <StatTile label="Member name" value={user.full_name} />
-          <StatTile label="Email" value={user.email ?? '—'} />
+          <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Member name</p>
+            <p className="mt-0.5 text-sm font-semibold text-ink-primary">{user.full_name}</p>
+          </div>
+          <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Email</p>
+            <p className="mt-0.5 text-sm font-semibold text-ink-primary break-all">{user.email ?? '—'}</p>
+          </div>
         </div>
       </Card>
 

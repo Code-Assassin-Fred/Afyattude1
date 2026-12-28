@@ -491,8 +491,14 @@ function SettingsPanel() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Admin profile & password" description="Your administrator identity and password reset.">
           <div className="grid gap-3 sm:grid-cols-2">
-            <StatTile label="Name" value={textValue(user.full_name, 'Platform Admin')} />
-            <StatTile label="Email" value={textValue(user.email, '—')} />
+            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Name</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink-primary">{textValue(user.full_name, 'Platform Admin')}</p>
+            </div>
+            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Email</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink-primary break-all">{textValue(user.email, '—')}</p>
+            </div>
           </div>
           {user.email ? (
             <Button

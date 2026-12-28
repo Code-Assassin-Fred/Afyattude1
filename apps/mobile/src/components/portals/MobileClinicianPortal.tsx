@@ -48,6 +48,7 @@ export function MobileClinicianPortal({ section }: { section: string }) {
   const [dashboardTab, setDashboardTab] = useState<'flagged' | 'queue'>('flagged');
   const [approvalsTab, setApprovalsTab] = useState<'reports' | 'drafts'>('reports');
   const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [selectedMemberWellness, setSelectedMemberWellness] = useState<AnyRow[]>([]);
   const [triageResponse, setTriageResponse] = useState<Record<string, string>>({});
   const [audience, setAudience] = useState<'one' | 'group' | 'everyone'>('one');
   const [msgBody, setMsgBody] = useState('');
@@ -236,13 +237,45 @@ export function MobileClinicianPortal({ section }: { section: string }) {
 
       {section === 'members' ? (
         <Card>
-          <SectionTitle title="Members" subtitle="Wellness view, meal audit, protocol controls and PDF export." />
+          <SectionTitle title="Members" subtitle="Tap a member to view baseline, progress, logs, and export PDF." />
           {cohort.map((m, idx) => {
             const id = str(m.member_id ?? m.id, String(idx));
+            const isSelected = selectedMemberId === id;
             return (
               <View key={id} style={styles.item}>
-                <Text style={styles.heading}>{str(m.full_name ?? m.name, 'Member')}</Text>
-                {m.email ? <Text style={styles.body}>{str(m.email)}</Text> : null}
+                <TouchableOpacity
+                  onPress={async () => {
+                    setSelectedMemberId(id);
+                    try {
+                      const res = await mobileApiClient.request('GET', `/v1/clinician/members/${encodeURIComponent(id)}/wellness-overlay?days=365`);
+                      setSelectedMemberWellness(rows(res));
+                    } catch {
+                      setSelectedMemberWellness([]);
+                    }
+                  }}
+                >
+                  <Text style={styles.heading}>{str(m.full_name ?? m.name, 'Member')}</Text>
+                  {m.email ? <Text style={styles.body}>{str(m.email)}</Text> : null}
+                </TouchableOpacity>
+                {isSelected ? (
+                  <View style={{ gap: 4, paddingVertical: 6 }}>
+                    <Text style={styles.body}>
+                      Sex: {str(m.biological_sex)} · Age: {str(m.age)} · Height: {str(m.height_cm)} cm
+                    </Text>
+                    <Text style={styles.body}>
+                      Baseline weight: {str(m.baseline_weight_kg)} kg · Waist: {str(m.baseline_waist_cm)} cm
+                    </Text>
+                    <Text style={styles.body}>
+                      Track: {str(m.selected_track_code)} · Support: {str(m.support_system, 'None')}
+                    </Text>
+                    <Text style={styles.body}>
+                      Conditions: {Array.isArray(m.medical_conditions) && m.medical_conditions.length ? m.medical_conditions.join(', ') : 'None'}
+                    </Text>
+                    <Text style={styles.body}>
+                      Logged days ({selectedMemberWellness.length}): {selectedMemberWellness.slice(-5).map((pt) => `${str(pt.date)} (${str(pt.weight_kg)}kg)`).join(' · ') || 'No logs yet'}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.row}>
                   <ActionButton
                     actionId="consultation.export_pdf"
