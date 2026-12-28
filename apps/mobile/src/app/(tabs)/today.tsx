@@ -21,7 +21,7 @@ export default function PortalHomeScreen() {
   const portalTitle = isAdmin
     ? 'Admin portal'
     : isClinician
-      ? 'Clinician portal'
+      ? 'Specialist portal'
       : 'Member portal';
 
   const [activeSection, setActiveSection] = useState<string>(navItems[0]?.id ?? 'home');

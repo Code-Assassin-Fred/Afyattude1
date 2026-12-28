@@ -123,58 +123,6 @@ function DashboardPanel() {
         <StatTile label="Review priorities" value="Flags · labs · approvals" />
       </div>
 
-      <Card title="Member baseline & onboarding profile" description="Onboarding measurements, medical context, and protocol details.">
-        {!selectedMember ? (
-          <EmptyState title="Select a member" description="Choose a member above to view their onboarding profile and baseline measurements." />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Name &amp; Sex</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.full_name)} · {textValue(selectedMember.biological_sex)}
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Age &amp; Height</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.age)} yrs · {textValue(selectedMember.height_cm)} cm
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Baseline Weight &amp; Waist</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.baseline_weight_kg)} kg · {textValue(selectedMember.baseline_waist_cm)} cm
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Support &amp; Track</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.support_system, 'None')} · {textValue(selectedMember.selected_track_code)}
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5 sm:col-span-2">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Medical conditions</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {Array.isArray(selectedMember.medical_conditions) && selectedMember.medical_conditions.length > 0
-                  ? selectedMember.medical_conditions.join(', ')
-                  : 'None reported'}
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5 sm:col-span-2">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Medications &amp; supplements</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {Array.isArray(selectedMember.medications_supplements) && selectedMember.medications_supplements.length > 0
-                  ? selectedMember.medications_supplements
-                      .map((m) => (isRecord(m) ? textValue(m.name, '') : String(m)))
-                      .filter(Boolean)
-                      .join(', ')
-                  : 'None reported'}
-              </p>
-            </div>
-          </div>
-        )}
-      </Card>
-
       <div className="grid gap-5 lg:grid-cols-2">
         <Card title="Flagged members" description="Prioritized by rising glucose, missed check-ins, severe symptoms, high stress and due labs.">
           <PortalState loading={cohort.loading} error={cohort.error} data={cohort.data} label="flagged members" retry={cohort.reload}>
@@ -578,58 +526,6 @@ function MembersPanel() {
             />
           )}
         </PortalState>
-      </Card>
-
-      <Card title="Member baseline & onboarding profile" description="Onboarding measurements, medical context, and protocol details.">
-        {!selectedMember ? (
-          <EmptyState title="Select a member" description="Choose a member above to view their onboarding profile and baseline measurements." />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Name &amp; Sex</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.full_name)} · {textValue(selectedMember.biological_sex)}
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Age &amp; Height</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.age)} yrs · {textValue(selectedMember.height_cm)} cm
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Baseline Weight &amp; Waist</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.baseline_weight_kg)} kg · {textValue(selectedMember.baseline_waist_cm)} cm
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Support &amp; Track</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {textValue(selectedMember.support_system, 'None')} · {textValue(selectedMember.selected_track_code)}
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5 sm:col-span-2">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Medical conditions</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {Array.isArray(selectedMember.medical_conditions) && selectedMember.medical_conditions.length > 0
-                  ? selectedMember.medical_conditions.join(', ')
-                  : 'None reported'}
-              </p>
-            </div>
-            <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5 sm:col-span-2">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Medications &amp; supplements</p>
-              <p className="mt-0.5 text-sm font-semibold text-ink-primary">
-                {Array.isArray(selectedMember.medications_supplements) && selectedMember.medications_supplements.length > 0
-                  ? selectedMember.medications_supplements
-                      .map((m) => (isRecord(m) ? textValue(m.name, '') : String(m)))
-                      .filter(Boolean)
-                      .join(', ')
-                  : 'None reported'}
-              </p>
-            </div>
-          </div>
-        )}
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -1070,7 +966,7 @@ function SettingsPanel() {
 
   return (
     <div className="space-y-5">
-      <Card title="Clinician profile" description="Your care account and role details.">
+      <Card title="Specialist profile" description="Your care account and role details.">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
             <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Name</p>
@@ -1082,7 +978,9 @@ function SettingsPanel() {
           </div>
           <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
             <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Role</p>
-            <p className="mt-0.5 text-sm font-semibold text-ink-primary uppercase">{textValue(user.role, 'clinician')}</p>
+            <p className="mt-0.5 text-sm font-semibold text-ink-primary uppercase">
+              {textValue(user.role, 'clinician') === 'clinician' ? 'Specialist' : textValue(user.role, 'specialist')}
+            </p>
           </div>
           <div className="rounded-[4px] border border-border bg-card px-3.5 py-2.5">
             <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">Availability</p>
