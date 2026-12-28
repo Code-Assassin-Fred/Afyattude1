@@ -11,6 +11,7 @@ export const CLINICIAN_NAV: NavItem[] = [
   { href: '/clinician/triage', label: 'Triage Inbox', icon: 'triage' },
   { href: '/clinician/messages', label: 'Messages', icon: 'messages' },
   { href: '/clinician/members', label: 'Members', icon: 'users' },
+  { href: '/clinician/reports', label: 'Reports', icon: 'reports' },
   { href: '/clinician/approvals', label: 'Approvals', icon: 'approvals' },
   { href: '/clinician/labs', label: 'Lab Follow-ups', icon: 'labs' },
   { href: '/clinician/settings', label: 'Settings', icon: 'settings' },

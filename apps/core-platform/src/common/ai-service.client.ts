@@ -72,9 +72,28 @@ export interface AiSnapResult {
   clarifying_prompts: Array<{ id: string; question: string; options: string[] }>;
 }
 
+export interface AiSpecialistAskRequest {
+  tenant_id: string;
+  member_id?: string | null;
+  question: string;
+  member_context?: Record<string, unknown> | null;
+  provider_config?: {
+    provider_id: string;
+    model_name: string;
+    base_url?: string | null;
+  };
+}
+
+export interface AiSpecialistAskResponse {
+  answer: string;
+  model_id: string;
+  generated_at: string;
+}
+
 /**
- * HTTP client for `apps/ai-service` with `X-Internal-Service-Secret` header
- * and safe deterministic fallback when running without the Python AI service locally.
+ * HTTP client for `apps/ai-service` with `X-Internal-Service-Secret` header,
+ * direct DeepSeek fallback when `DEEPSEEK_API_KEY` is configured, and safe
+ * deterministic fallback when running offline.
  */
 @Injectable()
 export class AiServiceClient {
@@ -111,10 +130,75 @@ export class AiServiceClient {
     }
   }
 
+  private async callDeepSeek(
+    systemPrompt: string,
+    userPrompt: string,
+    model = 'deepseek-chat',
+  ): Promise<{ content: string; model: string } | null> {
+    const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+    if (!apiKey) {
+      return null;
+    }
+    const baseUrl = (process.env.DEEPSEEK_BASE_URL?.trim() || 'https://api.deepseek.com').replace(/\/$/, '');
+    try {
+      const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: model.startsWith('deepseek') ? model : 'deepseek-chat',
+          temperature: 0.2,
+          max_tokens: 900,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) {
+        return null;
+      }
+      const data = (await res.json()) as {
+        model?: string;
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const content = data.choices?.[0]?.message?.content?.trim();
+      if (!content) {
+        return null;
+      }
+      return { content, model: data.model ?? 'deepseek-chat' };
+    } catch {
+      return null;
+    }
+  }
+
   async draftTriage(req: AiTriageDraftRequest): Promise<AiTriageDraftResponse> {
     const remote = await this.postJson<AiTriageDraftResponse>('/internal/v1/triage/draft', req);
     if (remote) {
       return remote;
+    }
+
+    const deepseek = await this.callDeepSeek(
+      'You are Afyattude metabolic triage AI assisting a licensed specialist. Provide a concise symptom assessment and lifestyle/monitoring recommendations. NEVER issue a medication prescription; if medication review is needed, note that the specialist must review and decide.',
+      JSON.stringify({
+        symptoms: req.symptoms_text,
+        vitals: req.structured_vitals,
+        is_urgent_red_flag: req.is_urgent_red_flag,
+        red_flag_reasons: req.red_flag_reasons,
+      }),
+      req.provider_config?.model_name,
+    );
+    if (deepseek) {
+      return {
+        ai_draft_assessment: deepseek.content,
+        ai_draft_recommendations:
+          'Drafted for specialist review. No prescription issued; specialist approval required before releasing to member.',
+        ai_draft_proposed_prescription: null,
+        ai_model_id: `deepseek:${deepseek.model}`,
+      };
     }
 
     const modelName = req.provider_config?.model_name ?? 'gpt-4o-mini';
@@ -163,10 +247,60 @@ export class AiServiceClient {
       return remote.narrative;
     }
 
+    const deepseek = await this.callDeepSeek(
+      'You are Afyattude clinical reporting AI. Write a clear, factual progress report summary for a specialist to review and release to the member. Use only the provided computed metrics. Do not invent numbers and do not prescribe medications.',
+      JSON.stringify({
+        report_period: req.report_period,
+        computed_metrics: req.computed_metrics,
+      }),
+      req.provider_config?.model_name,
+    );
+    if (deepseek) {
+      return deepseek.content;
+    }
+
     const avgCarbs = req.computed_metrics.avg_daily_net_carbs_g ?? 'N/A';
     const avgGlucose = req.computed_metrics.avg_fasting_glucose_mmol ?? 'N/A';
     const fastingCount = req.computed_metrics.completed_fasts_count ?? 0;
-    return `During this ${req.report_period} period, average daily net carbs were ${avgCarbs} g, average fasting glucose was ${avgGlucose} mmol/L, and ${fastingCount} fasting session(s) were completed. Pending clinician review and guidance.`;
+    return `During this ${req.report_period} period, average daily net carbs were ${avgCarbs} g, average fasting glucose was ${avgGlucose} mmol/L, and ${fastingCount} fasting session(s) were completed. Pending specialist review and guidance.`;
+  }
+
+  async askSpecialistQuestion(req: AiSpecialistAskRequest): Promise<AiSpecialistAskResponse> {
+    const deepseek = await this.callDeepSeek(
+      'You are Afyattude Specialist Copilot. Answer the specialist concisely using the provided member baseline, daily logs, and meal context. Cite observed values, flag any missing data, and never prescribe medications directly.',
+      JSON.stringify({
+        question: req.question,
+        member_context: req.member_context ?? null,
+      }),
+      req.provider_config?.model_name,
+    );
+    if (deepseek) {
+      return {
+        answer: deepseek.content,
+        model_id: `deepseek:${deepseek.model}`,
+        generated_at: new Date().toISOString(),
+      };
+    }
+
+    const ctx = req.member_context as {
+      profile?: Record<string, unknown> | null;
+      recent_logs?: Array<Record<string, unknown>>;
+    } | null;
+    const logsCount = ctx?.recent_logs?.length ?? 0;
+    const latest = ctx?.recent_logs?.[0];
+    const summary = req.member_id
+      ? `Reviewed member ${req.member_id}: ${logsCount} recent daily log(s) found${
+          latest
+            ? ` (latest ${String(latest.log_date ?? '')}: weight ${String(latest.weight_kg ?? '—')} kg, fasting glucose ${String(latest.fasting_glucose_mmol ?? '—')} mmol/L)`
+            : ''
+        }. Question: "${req.question}". Add DEEPSEEK_API_KEY in apps/core-platform/.env.local for live DeepSeek analysis.`
+      : `Clinical query received: "${req.question}". Add DEEPSEEK_API_KEY in apps/core-platform/.env.local for live DeepSeek analysis.`;
+
+    return {
+      answer: summary,
+      model_id: `${req.provider_config?.provider_id ?? 'deepseek'}:local-fallback`,
+      generated_at: new Date().toISOString(),
+    };
   }
 
   private normalizeSnapResult(raw: {

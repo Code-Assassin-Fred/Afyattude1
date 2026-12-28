@@ -69,6 +69,15 @@ export class AiController {
     return this.triage.clinicianReview(req.actor!, triageId, body);
   }
 
+  @Post('clinician/ask')
+  @HttpCode(200)
+  askSpecialist(
+    @Req() req: RequestWithActor,
+    @Body() body: { member_id?: string | null; question: string },
+  ) {
+    return this.coaching.askSpecialist(req.actor!, body);
+  }
+
   @Post('coaching/drafts/generate')
   @HttpCode(201)
   generateCoachingDraft(

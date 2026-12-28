@@ -406,6 +406,57 @@ export class CoachingService {
     );
   }
 
+  async askSpecialist(
+    actor: AuthenticatedActor,
+    input: { member_id?: string | null; question: string },
+  ) {
+    assertRoles(actor.role, ['clinician', 'coach', 'admin'], actor.traceId);
+    if (!input.question?.trim()) {
+      throw validationFailed('A question is required.', actor.traceId);
+    }
+
+    let memberContext: Record<string, unknown> | null = null;
+    if (input.member_id) {
+      memberContext = await this.db.withActorContext(
+        { tenantId: actor.tenantId, actorId: actor.actorId, actorRole: actor.role },
+        async (exec) => {
+          const profileRes = await exec.query<Record<string, unknown>>(
+            `SELECT mp.age, mp.biological_sex, mp.height_cm, mp.baseline_weight_kg, mp.baseline_waist_cm,
+                    mp.medical_conditions, mp.medications_supplements, mp.selected_track_code,
+                    u.full_name, u.email
+             FROM clinical.member_profiles mp
+             JOIN identity.users u ON u.id = mp.user_id
+             WHERE mp.user_id = $1 AND mp.tenant_id = $2`,
+            [input.member_id, actor.tenantId],
+          );
+          const logsRes = await exec.query<Record<string, unknown>>(
+            `SELECT log_date::text, weight_kg, waist_cm, fasting_glucose_mmol, movement_minutes, steps_count, sleep_hours
+             FROM journal.daily_logs
+             WHERE member_id = $1 AND tenant_id = $2
+             ORDER BY log_date DESC LIMIT 14`,
+            [input.member_id, actor.tenantId],
+          );
+          return {
+            profile: profileRes.rows[0] ?? null,
+            recent_logs: logsRes.rows,
+          };
+        },
+      );
+    }
+
+    const providerConfig = await this.aiResolver.resolveEffectiveConfig(
+      actor.tenantId,
+      'admin_copilot',
+    );
+    return this.aiClient.askSpecialistQuestion({
+      tenant_id: actor.tenantId,
+      member_id: input.member_id ?? null,
+      question: input.question.trim(),
+      member_context: memberContext,
+      provider_config: providerConfig,
+    });
+  }
+
   async approveSend(
     actor: AuthenticatedActor,
     draftId: string,

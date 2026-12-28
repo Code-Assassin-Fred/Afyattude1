@@ -444,6 +444,13 @@ function SettingsPanel() {
   const [notifyAlerts, setNotifyAlerts] = useState(true);
   const [enforceMfa, setEnforceMfa] = useState(false);
 
+  const [selectedScope, setSelectedScope] = useState<(typeof SCOPES)[number]>('global');
+  const [selectedProviderByScope, setSelectedProviderByScope] = useState<Record<string, string>>({
+    global: 'deepseek',
+    client_triage: 'deepseek',
+    admin_copilot: 'deepseek',
+    reports: 'deepseek',
+  });
   const [settings, setSettings] = useState<Record<string, ProviderSetting>>(() => {
     const initial: Record<string, ProviderSetting> = {};
     for (const scope of SCOPES) {
@@ -536,93 +543,120 @@ function SettingsPanel() {
         Only environment-variable references are shown here. Provider credentials remain in the AI service environment and are never sent to or returned by this UI.
       </Alert>
 
-      <Card title="Independent AI workload settings" description="Configure each provider per workload scope. Scope overrides can fall back to the global default.">
+      <Card title="AI provider & model routing" description="Select a workload scope and choose which Frontier AI provider and model handles it.">
         <PortalState loading={configs.loading} error={configs.error} data={configs.data} label="AI provider settings" retry={configs.reload}>
-          {() => (
-            <div className="space-y-6">
-              {SCOPES.map((scope) => (
-                <section key={scope} aria-labelledby={`scope-${scope}`}>
-                  <h3 id={`scope-${scope}`} className="mb-3 text-base font-semibold capitalize text-ink-primary">
-                    {scope.replaceAll('_', ' ')}
-                  </h3>
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                    {PROVIDERS.map((provider) => {
-                      const key = `${scope}.${provider.id}`;
-                      const value = settings[key] ?? { model: provider.model, enabled: true, useGlobal: scope !== 'global' };
-                      return (
-                        <article key={key} className="rounded-[4px] border border-border bg-card p-4" data-config-key={key}>
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="font-semibold">{provider.label}</h4>
-                            <Badge>{scope}</Badge>
-                          </div>
-                          <div className="mt-3">
-                            <Field label="Model" htmlFor={`model-${key}`}>
-                              <TextInput id={`model-${key}`} value={value.model} onChange={(e) => update(key, { model: e.target.value })} />
-                            </Field>
-                          </div>
-                          <div className="mt-3">
-                            <Field label="API key environment variable" htmlFor={`env-${key}`}>
-                              <TextInput id={`env-${key}`} value={provider.env} readOnly aria-readonly="true" />
-                            </Field>
-                          </div>
-                          <label className="mt-3 flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={value.enabled} onChange={(e) => update(key, { enabled: e.target.checked })} />
-                            Enabled
-                          </label>
-                          {scope !== 'global' ? (
-                            <label className="mt-2 flex items-center gap-2 text-sm">
-                              <input type="checkbox" checked={value.useGlobal} onChange={(e) => update(key, { useGlobal: e.target.checked })} />
-                              Use global default
-                            </label>
-                          ) : null}
-                          <label className="mt-2 flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={zeroRetention} onChange={(e) => setZeroRetention(e.target.checked)} />
-                            Zero-retention verified
-                          </label>
-                          <Button
-                            className="mt-3 w-full"
-                            size="sm"
-                            actionId="admin.ai_provider_config_upsert"
-                            loading={action.busy === 'admin.ai_provider_config_upsert'}
-                            onClick={() =>
-                              action.submit(
-                                'admin.ai_provider_config_upsert',
-                                {
-                                  provider_id: provider.id,
-                                  workload_scope: scope,
-                                  model_name: value.model,
-                                  is_enabled: value.enabled,
-                                  use_global_default: scope === 'global' ? false : value.useGlobal,
-                                  zero_retention_verified: zeroRetention,
-                                },
-                                `${provider.label} settings saved for ${scope}.`,
-                                configs.reload,
-                              )
-                            }
-                          >
-                            Save settings
-                          </Button>
-                          <Button
-                            className="mt-2 w-full"
-                            size="sm"
-                            variant="secondary"
-                            actionId="admin.ai_provider_config_test"
-                            disabled={!value.configId}
-                            onClick={() =>
-                              action.submit('admin.ai_provider_config_test', { config_id: value.configId }, `Connection test completed for ${provider.label}.`)
-                            }
-                          >
-                            Test connection
-                          </Button>
-                          <p className="mt-2 text-xs text-ink-muted">No key value is stored or exposed in this screen.</p>
-                        </article>
-                      );
-                    })}
+          {() => {
+            const activeProviderId = selectedProviderByScope[selectedScope] ?? 'deepseek';
+            const provider = PROVIDERS.find((p) => p.id === activeProviderId) ?? PROVIDERS[0]!;
+            const key = `${selectedScope}.${provider.id}`;
+            const value = settings[key] ?? { model: provider.model, enabled: true, useGlobal: selectedScope !== 'global' };
+
+            return (
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field label="Workload scope" htmlFor="ai-scope-select">
+                    <Select
+                      id="ai-scope-select"
+                      value={selectedScope}
+                      onChange={(e) => setSelectedScope(e.target.value as (typeof SCOPES)[number])}
+                    >
+                      {SCOPES.map((scope) => (
+                        <option key={scope} value={scope}>
+                          {scope.replaceAll('_', ' ')}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+
+                  <Field label="Frontier AI provider" htmlFor="ai-provider-select">
+                    <Select
+                      id="ai-provider-select"
+                      value={activeProviderId}
+                      onChange={(e) =>
+                        setSelectedProviderByScope((prev) => ({
+                          ...prev,
+                          [selectedScope]: e.target.value,
+                        }))
+                      }
+                    >
+                      {PROVIDERS.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label} ({p.model})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+
+                  <Field label="Model" htmlFor={`model-${key}`}>
+                    <TextInput
+                      id={`model-${key}`}
+                      value={value.model}
+                      onChange={(e) => update(key, { model: e.target.value })}
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 items-end">
+                  <Field label="API key environment variable" htmlFor={`env-${key}`}>
+                    <TextInput id={`env-${key}`} value={provider.env} readOnly aria-readonly="true" />
+                  </Field>
+                  <div className="flex flex-wrap items-center gap-4 pb-2">
+                    <label className="flex items-center gap-2 text-sm text-ink-primary">
+                      <input type="checkbox" checked={value.enabled} onChange={(e) => update(key, { enabled: e.target.checked })} />
+                      Enabled
+                    </label>
+                    {selectedScope !== 'global' ? (
+                      <label className="flex items-center gap-2 text-sm text-ink-primary">
+                        <input type="checkbox" checked={value.useGlobal} onChange={(e) => update(key, { useGlobal: e.target.checked })} />
+                        Use global default
+                      </label>
+                    ) : null}
+                    <label className="flex items-center gap-2 text-sm text-ink-primary">
+                      <input type="checkbox" checked={zeroRetention} onChange={(e) => setZeroRetention(e.target.checked)} />
+                      Zero-retention verified
+                    </label>
                   </div>
-                </section>
-              ))}
-            </div>
-          )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    actionId="admin.ai_provider_config_upsert"
+                    loading={action.busy === 'admin.ai_provider_config_upsert'}
+                    onClick={() =>
+                      action.submit(
+                        'admin.ai_provider_config_upsert',
+                        {
+                          provider_id: provider.id,
+                          workload_scope: selectedScope,
+                          model_name: value.model,
+                          is_enabled: value.enabled,
+                          use_global_default: selectedScope === 'global' ? false : value.useGlobal,
+                          zero_retention_verified: zeroRetention,
+                        },
+                        `${provider.label} settings saved for ${selectedScope}.`,
+                        configs.reload,
+                      )
+                    }
+                  >
+                    Save settings
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    actionId="admin.ai_provider_config_test"
+                    disabled={!value.configId}
+                    onClick={() =>
+                      action.submit('admin.ai_provider_config_test', { config_id: value.configId }, `Connection test completed for ${provider.label}.`)
+                    }
+                  >
+                    Test connection
+                  </Button>
+                </div>
+                <p className="text-xs text-ink-muted">No key value is stored or exposed in this screen.</p>
+              </div>
+            );
+          }}
         </PortalState>
         <Feedback action={action} />
       </Card>

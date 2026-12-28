@@ -19,6 +19,7 @@ export const MOBILE_CLINICIAN_NAV: MobileNavItem[] = [
   { id: 'triage', label: 'Triage Inbox' },
   { id: 'messages', label: 'Messages' },
   { id: 'members', label: 'Members' },
+  { id: 'reports', label: 'Reports' },
   { id: 'approvals', label: 'Approvals' },
   { id: 'labs', label: 'Lab Follow-ups' },
   { id: 'settings', label: 'Settings' },
@@ -46,7 +47,9 @@ export function MobileClinicianPortal({ section }: { section: string }) {
   const [reports, setReports] = useState<AnyRow[]>([]);
   const [drafts, setDrafts] = useState<AnyRow[]>([]);
   const [dashboardTab, setDashboardTab] = useState<'flagged' | 'queue'>('flagged');
-  const [approvalsTab, setApprovalsTab] = useState<'reports' | 'drafts'>('reports');
+  const [aiQuestion, setAiQuestion] = useState('');
+  const [aiMessages, setAiMessages] = useState<Array<{ id: string; role: 'user' | 'assistant'; text: string }>>([]);
+  const [aiLoading, setAiLoading] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [selectedMemberWellness, setSelectedMemberWellness] = useState<AnyRow[]>([]);
   const [triageResponse, setTriageResponse] = useState<Record<string, string>>({});
@@ -166,7 +169,48 @@ export function MobileClinicianPortal({ section }: { section: string }) {
       ) : null}
 
       {section === 'triage' ? (
-        <Card>
+        <>
+          <Card>
+            <SectionTitle title="Specialist AI Assistant" subtitle="Ask clinical questions or query a member's baseline and logs." />
+            {aiMessages.map((m) => (
+              <View
+                key={m.id}
+                style={[
+                  styles.item,
+                  { backgroundColor: m.role === 'user' ? '#144D36' : '#F4F5F4', padding: 10, borderRadius: 4 },
+                ]}
+              >
+                <Text style={{ color: m.role === 'user' ? '#FFFFFF' : '#17211C', fontSize: 13 }}>{m.text}</Text>
+              </View>
+            ))}
+            <TextField label="Ask AI" value={aiQuestion} onChangeText={setAiQuestion} placeholder="Ask about a member or clinical care..." />
+            <ActionButton
+              actionId="coach_draft.generate"
+              label="Send"
+              loading={aiLoading}
+              onPress={async () => {
+                const q = aiQuestion.trim();
+                if (!q) return;
+                setAiMessages((prev) => [...prev, { id: `${Date.now()}-u`, role: 'user', text: q }]);
+                setAiQuestion('');
+                setAiLoading(true);
+                try {
+                  const res = await mobileApiClient.request<{ answer?: string }>('POST', '/v1/ai/clinician/ask', {
+                    body: {
+                      member_id: selectedMemberId || null,
+                      question: q,
+                    },
+                  });
+                  setAiMessages((prev) => [...prev, { id: `${Date.now()}-a`, role: 'assistant', text: res.answer ?? 'No response.' }]);
+                } catch {
+                  setAiMessages((prev) => [...prev, { id: `${Date.now()}-a`, role: 'assistant', text: 'Unable to reach AI service.' }]);
+                } finally {
+                  setAiLoading(false);
+                }
+              }}
+            />
+          </Card>
+          <Card>
           <SectionTitle title="Triage Inbox" subtitle="Confirm, edit or reject AI recommendations." />
           {triage.length === 0 ? <Text style={styles.body}>Triage inbox is clear.</Text> : null}
           {triage.map((item, idx) => {
@@ -200,7 +244,9 @@ export function MobileClinicianPortal({ section }: { section: string }) {
               </View>
             );
           })}
+          {triage.length === 0 ? <Text style={styles.body}>Triage inbox is clear.</Text> : null}
         </Card>
+        </>
       ) : null}
 
       {section === 'messages' ? (
@@ -297,69 +343,61 @@ export function MobileClinicianPortal({ section }: { section: string }) {
         </Card>
       ) : null}
 
-      {section === 'approvals' ? (
-        <>
-          <View style={styles.underlineTabBar}>
-            {[
-              { id: 'reports' as const, label: 'Report approvals' },
-              { id: 'drafts' as const, label: 'AI coaching drafts' },
-            ].map((tabItem) => {
-              const active = approvalsTab === tabItem.id;
-              return (
-                <TouchableOpacity
-                  key={tabItem.id}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setApprovalsTab(tabItem.id)}
-                  style={[styles.underlineTab, active && styles.underlineTabActive]}
-                >
-                  <Text style={[styles.underlineTabText, active && styles.underlineTabTextActive]}>
-                    {tabItem.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+      {section === 'reports' ? (
+        <Card>
+          <SectionTitle title="AI Progress Reports" subtitle="Generate weekly or monthly reports for any member and approve before release." />
+          {cohort.length > 0 ? (
+            <ActionButton
+              actionId="report.generate_weekly"
+              label={`Generate weekly report (${str(cohort[0]?.full_name, 'Member')})`}
+              loading={isSubmitting}
+              onPress={() => {
+                const today = new Date().toISOString().slice(0, 10);
+                const weekAgo = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+                return submit(
+                  'report.generate_weekly',
+                  { member_id: str(cohort[0]?.member_id, ''), period_start: weekAgo, period_end: today },
+                  refresh,
+                );
+              }}
+            />
+          ) : null}
+          {reports.length === 0 ? <Text style={styles.body}>No reports awaiting review.</Text> : null}
+          {reports.map((r, idx) => {
+            const id = str(r.id ?? r.report_id, String(idx));
+            return (
+              <View key={id} style={styles.item}>
+                <Text style={styles.heading}>{str(r.report_period)} report</Text>
+                <Text style={styles.body}>{str(r.ai_narrative_draft)}</Text>
+                <ActionButton
+                  actionId="report.clinician_approve_release"
+                  label="Approve & release"
+                  onPress={() => submit('report.clinician_approve_release', { report_id: id, decision: 'approved_released', final_narrative: str(r.ai_narrative_draft) }, refresh)}
+                />
+              </View>
+            );
+          })}
+        </Card>
+      ) : null}
 
-          {approvalsTab === 'reports' ? (
-          <Card>
-            <SectionTitle title="Report approvals" subtitle="Review and release weekly/monthly reports." />
-            {reports.length === 0 ? <Text style={styles.body}>No reports awaiting review.</Text> : null}
-            {reports.map((r, idx) => {
-              const id = str(r.id ?? r.report_id, String(idx));
-              return (
-                <View key={id} style={styles.item}>
-                  <Text style={styles.heading}>{str(r.report_period)} report</Text>
-                  <Text style={styles.body}>{str(r.ai_narrative_draft)}</Text>
-                  <ActionButton
-                    actionId="report.clinician_approve_release"
-                    label="Approve & release"
-                    onPress={() => submit('report.clinician_approve_release', { report_id: id, decision: 'approved_released', final_narrative: str(r.ai_narrative_draft) }, refresh)}
-                  />
-                </View>
-              );
-            })}
-          </Card>
-          ) : (
-          <Card>
-            <SectionTitle title="AI coaching drafts" />
-            {drafts.length === 0 ? <Text style={styles.body}>No coaching drafts pending.</Text> : null}
-            {drafts.map((d, idx) => {
-              const id = str(d.id ?? d.draft_id, String(idx));
-              return (
-                <View key={id} style={styles.item}>
-                  <Text style={styles.body}>{str(d.ai_draft_text)}</Text>
-                  <ActionButton
-                    actionId="coach_draft.approve_send"
-                    label="Verify & send"
-                    onPress={() => submit('coach_draft.approve_send', { draft_id: id, action: 'approve_send', final_sent_text: str(d.ai_draft_text) }, refresh)}
-                  />
-                </View>
-              );
-            })}
-          </Card>
-          )}
-        </>
+      {section === 'approvals' ? (
+        <Card>
+          <SectionTitle title="AI coaching drafts" />
+          {drafts.length === 0 ? <Text style={styles.body}>No coaching drafts pending.</Text> : null}
+          {drafts.map((d, idx) => {
+            const id = str(d.id ?? d.draft_id, String(idx));
+            return (
+              <View key={id} style={styles.item}>
+                <Text style={styles.body}>{str(d.ai_draft_text)}</Text>
+                <ActionButton
+                  actionId="coach_draft.approve_send"
+                  label="Verify & send"
+                  onPress={() => submit('coach_draft.approve_send', { draft_id: id, action: 'approve_send', final_sent_text: str(d.ai_draft_text) }, refresh)}
+                />
+              </View>
+            );
+          })}
+        </Card>
       ) : null}
 
       {section === 'labs' ? (

@@ -18,23 +18,24 @@ import {
 import { PortalState, RecordList, TrendChart } from '@/components/PortalStates';
 import { errorMessage, isRecord, PortalRecord, readPortalData, rowsFrom, runPortalAction, textValue, todayIso } from '@/lib/portal';
 import { useResource } from '@/components/clinician/shared';
-import { bffAuth } from '@/lib/api';
+import { bffAuth, requestJson } from '@/lib/api';
 
-type Section = 'dashboard' | 'triage' | 'messages' | 'members' | 'approvals' | 'labs' | 'settings' | 'cohort' | 'coaching' | 'reports';
+type Section = 'dashboard' | 'triage' | 'messages' | 'members' | 'reports' | 'approvals' | 'labs' | 'settings' | 'cohort' | 'coaching';
 
 const ROUTES = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'triage', label: 'Triage Inbox' },
   { id: 'messages', label: 'Messages' },
   { id: 'members', label: 'Members' },
+  { id: 'reports', label: 'Reports' },
   { id: 'approvals', label: 'Approvals' },
   { id: 'labs', label: 'Lab Follow-ups' },
   { id: 'settings', label: 'Settings' },
 ] as const;
 
-function normalizeSection(section: Section): 'dashboard' | 'triage' | 'messages' | 'members' | 'approvals' | 'labs' | 'settings' {
+function normalizeSection(section: Section): 'dashboard' | 'triage' | 'messages' | 'members' | 'reports' | 'approvals' | 'labs' | 'settings' {
   if (section === 'cohort') return 'dashboard';
-  if (section === 'coaching' || section === 'reports') return 'approvals';
+  if (section === 'coaching') return 'approvals';
   return section;
 }
 
@@ -90,6 +91,7 @@ export default function ClinicianWorkspace({ section = 'dashboard' }: { section?
       {activeSection === 'triage' ? <TriagePanel /> : null}
       {activeSection === 'messages' ? <MessagesPanel /> : null}
       {activeSection === 'members' ? <MembersPanel /> : null}
+      {activeSection === 'reports' ? <ReportsPanel /> : null}
       {activeSection === 'approvals' ? <ApprovalsPanel /> : null}
       {activeSection === 'labs' ? <LabFollowupsPanel /> : null}
       {activeSection === 'settings' ? <SettingsPanel /> : null}
@@ -231,15 +233,269 @@ function DashboardPanel() {
   );
 }
 
+type AiChatMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  modelId?: string;
+  createdAt: string;
+};
+
+type AiChatThread = {
+  id: string;
+  title: string;
+  memberId: string;
+  messages: AiChatMessage[];
+  updatedAt: string;
+};
+
+const SPECIALIST_CHAT_STORAGE_KEY = 'afyattude_specialist_ai_threads_v1';
+
+function loadSavedThreads(): AiChatThread[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SPECIALIST_CHAT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AiChatThread[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function SpecialistAskAiCard({
+  cohortData,
+  defaultMemberId = '',
+}: {
+  cohortData: unknown;
+  defaultMemberId?: string;
+}) {
+  const [threads, setThreads] = useState<AiChatThread[]>(() => {
+    const saved = loadSavedThreads();
+    if (saved.length > 0) return saved;
+    return [
+      {
+        id: 'thread-initial',
+        title: 'New consultation',
+        memberId: defaultMemberId,
+        messages: [],
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+  });
+  const [activeThreadId, setActiveThreadId] = useState<string>(() => threads[0]?.id ?? 'thread-initial');
+  const [question, setQuestion] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+
+  const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0]!;
+
+  function persistThreads(next: AiChatThread[]) {
+    setThreads(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(SPECIALIST_CHAT_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }
+
+  function startNewChat() {
+    const id = `thread-${Date.now()}`;
+    const nextThread: AiChatThread = {
+      id,
+      title: 'New consultation',
+      memberId: activeThread?.memberId ?? defaultMemberId,
+      messages: [],
+      updatedAt: new Date().toISOString(),
+    };
+    persistThreads([nextThread, ...threads]);
+    setActiveThreadId(id);
+    setAskError(null);
+  }
+
+  function setThreadMember(nextMemberId: string) {
+    persistThreads(
+      threads.map((t) => (t.id === activeThread.id ? { ...t, memberId: nextMemberId } : t)),
+    );
+  }
+
+  async function handleAsk(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = question.trim();
+    if (!trimmed || asking) return;
+
+    const userMsg: AiChatMessage = {
+      id: `msg-${Date.now()}-u`,
+      role: 'user',
+      content: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+
+    const updatedWithUser = threads.map((t) =>
+      t.id === activeThread.id
+        ? {
+            ...t,
+            title: t.messages.length === 0 ? trimmed.slice(0, 42) : t.title,
+            messages: [...t.messages, userMsg],
+            updatedAt: new Date().toISOString(),
+          }
+        : t,
+    );
+    persistThreads(updatedWithUser);
+    setQuestion('');
+    setAsking(true);
+    setAskError(null);
+
+    try {
+      const res = await requestJson<{ answer: string; model_id: string }>('/api/proxy/v1/ai/clinician/ask', {
+        method: 'POST',
+        body: JSON.stringify({
+          member_id: activeThread.memberId || null,
+          question: trimmed,
+        }),
+      });
+      const aiMsg: AiChatMessage = {
+        id: `msg-${Date.now()}-a`,
+        role: 'assistant',
+        content: res.answer,
+        modelId: res.model_id,
+        createdAt: new Date().toISOString(),
+      };
+      persistThreads(
+        updatedWithUser.map((t) =>
+          t.id === activeThread.id
+            ? { ...t, messages: [...t.messages, aiMsg], updatedAt: new Date().toISOString() }
+            : t,
+        ),
+      );
+    } catch (err) {
+      setAskError(errorMessage(err));
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Specialist AI Assistant"
+      description="Saved consultation threads powered by DeepSeek. Ask about any member's baseline, logs, or triage."
+      actions={
+        <Button size="sm" variant="secondary" onClick={startNewChat}>
+          + New chat
+        </Button>
+      }
+    >
+      <div className="grid gap-4 lg:grid-cols-12">
+        <aside className="lg:col-span-4 space-y-2 border-b lg:border-b-0 lg:border-r border-border pb-3 lg:pb-0 lg:pr-3">
+          <Field label="Member context" htmlFor="specialist-ai-member">
+            <Select
+              id="specialist-ai-member"
+              value={activeThread.memberId}
+              onChange={(e) => setThreadMember(e.target.value)}
+            >
+              <option value="">General clinical question</option>
+              {rowsFrom(cohortData).map((member) => (
+                <option
+                  key={textValue(member.member_id ?? member.id)}
+                  value={textValue(member.member_id ?? member.id)}
+                >
+                  {textValue(member.full_name ?? member.name)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <p className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+            Saved threads ({threads.length})
+          </p>
+          <div className="max-h-56 overflow-y-auto space-y-1.5">
+            {threads.map((t) => {
+              const active = t.id === activeThread.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveThreadId(t.id)}
+                  className={`w-full rounded-[4px] border px-3 py-2 text-left text-xs transition-colors ${
+                    active
+                      ? 'border-primary bg-card font-semibold text-primary'
+                      : 'border-border bg-card text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <p className="truncate">{t.title}</p>
+                  <p className="mt-0.5 text-[11px] text-ink-muted">{t.messages.length} message(s)</p>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        <div className="lg:col-span-8 flex flex-col justify-between min-w-0">
+          <div className="h-80 overflow-y-auto rounded-[4px] border border-border bg-card p-3 space-y-3">
+            {activeThread.messages.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-center px-4">
+                <p className="text-xs text-ink-muted">
+                  Ask a clinical question or select a member on the left to analyze their baseline, fasting, and glucose logs.
+                </p>
+              </div>
+            ) : (
+              activeThread.messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`rounded-[4px] border p-3 text-sm break-words ${
+                    msg.role === 'user'
+                      ? 'ml-auto max-w-[85%] border-primary bg-[#144D36] text-[#FFFFFF]'
+                      : 'mr-auto max-w-[92%] border-border bg-[#F4F5F4] text-[#17211C]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-[11px] font-semibold uppercase">
+                      {msg.role === 'user' ? 'Specialist' : `AI${msg.modelId ? ` · ${msg.modelId}` : ''}`}
+                    </span>
+                  </div>
+                  <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                </div>
+              ))
+            )}
+          </div>
+
+          {askError ? (
+            <p className="mt-2 text-xs font-medium text-danger">{askError}</p>
+          ) : null}
+
+          <form onSubmit={handleAsk} className="mt-3 flex items-center gap-2 rounded-[4px] border border-border-strong bg-card p-1.5">
+            <input
+              id="specialist-ai-question"
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask anything about this member or metabolic care…"
+              className="flex-1 min-w-0 bg-card px-2.5 py-1.5 text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
+            />
+            <Button type="submit" size="sm" loading={asking} disabled={!question.trim()}>
+              Send
+            </Button>
+          </form>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /* ---------------------------------------------------------- 2. Triage Inbox */
 function TriagePanel() {
   const inbox = useResource<unknown>(() => readPortalData('/v1/ai/triage/clinician-inbox'));
+  const cohort = useResource<unknown>(() => readPortalData('/v1/clinician/risk-flagged-cohort'));
   const action = useAction();
   const [responses, setResponses] = useState<Record<string, string>>({});
+  const [expandedDrafts, setExpandedDrafts] = useState<Record<string, boolean>>({});
   const items = rowsFrom(inbox.data);
   const urgentCount = items.filter((item) => item.is_urgent_red_flag === true).length;
   return (
     <div className="space-y-5">
+      <SpecialistAskAiCard cohortData={cohort.data} />
       {urgentCount ? (
         <Alert tone="danger" title={`${urgentCount} urgent triage request(s)`} role="alert">
           Review urgent flags promptly. Deterministic red-flag screening runs before any AI draft.
@@ -269,20 +525,15 @@ function TriagePanel() {
                     <p className="mt-3 text-sm">
                       <strong>Member symptoms:</strong> {textValue(item.symptoms_text)}
                     </p>
-                    {item.ai_draft_assessment ? (
-                      <div className="mt-3 rounded-md border border-warning-border bg-warning-surface p-3">
-                        <p className="text-xs font-semibold uppercase text-warning">Held AI draft — clinician only</p>
-                        <p className="mt-1 text-sm">{textValue(item.ai_draft_assessment)}</p>
-                        <p className="mt-1 text-sm">{textValue(item.ai_draft_recommendations)}</p>
-                      </div>
-                    ) : null}
-                    <Field label="Final response for member" htmlFor={`triage-response-${id}`}>
+                    <div className="mt-3">
+                      <Field label="Final response for member" htmlFor={`triage-response-${id}`}>
                       <TextArea
                         id={`triage-response-${id}`}
                         value={responses[id] ?? textValue(item.ai_draft_assessment, '')}
                         onChange={(e) => setResponses({ ...responses, [id]: e.target.value })}
                       />
                     </Field>
+                    </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button
                         actionId="triage.clinician_review"
@@ -338,6 +589,28 @@ function TriagePanel() {
                         Reject
                       </Button>
                     </div>
+                    {item.ai_draft_assessment ? (
+                      <div className="mt-3 border-t border-border pt-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedDrafts((prev) => ({ ...prev, [id]: !prev[id] }))
+                          }
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          {expandedDrafts[id] ? 'Hide AI draft' : 'Show AI draft'}
+                        </button>
+                        {expandedDrafts[id] ? (
+                          <div className="mt-2 rounded-[4px] border border-border bg-card p-3">
+                            <p className="text-xs font-semibold uppercase text-ink-muted">Held AI draft — specialist only</p>
+                            <p className="mt-1 text-sm text-ink-primary">{textValue(item.ai_draft_assessment)}</p>
+                            {item.ai_draft_recommendations ? (
+                              <p className="mt-1 text-sm text-ink-secondary">{textValue(item.ai_draft_recommendations)}</p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </article>
                 );
               }}
@@ -667,15 +940,12 @@ function MembersPanel() {
   );
 }
 
-/* ------------------------------------------------------------- 5. Approvals */
-function ApprovalsPanel() {
-  const drafts = useResource<unknown>(() => readPortalData('/v1/ai/coaching/drafts'));
+/* -------------------------------------------------------------- 5. Reports */
+function ReportsPanel() {
   const reports = useResource<unknown>(() => readPortalData('/v1/ai/reports/clinician-queue'));
   const cohort = useResource<unknown>(() => readPortalData('/v1/clinician/risk-flagged-cohort'));
   const action = useAction();
   const [memberId, setMemberId] = useState('');
-  const [draftType, setDraftType] = useState('weekly_feedback');
-  const [finalText, setFinalText] = useState<Record<string, string>>({});
   const [period, setPeriod] = useState('weekly');
   const [start, setStart] = useState(todayIso());
   const [end, setEnd] = useState(todayIso());
@@ -683,7 +953,10 @@ function ApprovalsPanel() {
 
   return (
     <div className="space-y-5">
-      <Card title="Report review & release" description="Approve a verified narrative or reject it. Unreleased reports remain invisible to members.">
+      <Card
+        title="AI progress reports"
+        description="Generate weekly, monthly, Day-90, or Month-6 reports for any member and review AI narratives before release."
+      >
         <div className="mb-4 grid gap-3 md:grid-cols-4">
           <Field label="Member" htmlFor="report-member">
             <Select id="report-member" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
@@ -714,6 +987,7 @@ function ApprovalsPanel() {
           className="mb-4"
           actionId={period === 'weekly' ? 'report.generate_weekly' : 'report.generate_monthly'}
           disabled={!memberId}
+          loading={action.busy === 'report.generate_weekly' || action.busy === 'report.generate_monthly'}
           onClick={() =>
             action.submit(
               period === 'weekly' ? 'report.generate_weekly' : 'report.generate_monthly',
@@ -731,31 +1005,45 @@ function ApprovalsPanel() {
             <RecordList
               rows={rowsFrom(data)}
               emptyTitle="No reports awaiting review"
-              emptyDescription="New generated reports will appear here."
+              emptyDescription="Generate a report above or wait for periodic reports."
               renderRow={(report) => {
                 const id = textValue(report.id ?? report.report_id);
                 const metrics = isRecord(report.computed_metrics) ? report.computed_metrics : {};
                 return (
-                  <article className="rounded-[4px] border border-border bg-card p-4">
+                  <article className="rounded-[4px] border border-border bg-card p-4 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone="warning">Held · clinician review required</Badge>
+                      <Badge tone="warning">Held · specialist review required</Badge>
                       <strong>{textValue(report.report_period)} report</strong>
                       <span className="text-xs text-ink-muted">
                         {textValue(report.period_start)} – {textValue(report.period_end)}
                       </span>
                     </div>
-                    <div className="mt-3 rounded-md border border-border bg-card p-3">
-                      <p className="text-xs font-semibold uppercase text-ink-muted">Locked computed metrics</p>
-                      <pre className="mt-2 overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(metrics, null, 2)}</pre>
+                    <div className="grid gap-2 sm:grid-cols-4">
+                      <div className="rounded-[4px] border border-border bg-card px-3 py-2">
+                        <p className="text-[11px] uppercase text-ink-muted">Days logged</p>
+                        <p className="text-sm font-semibold text-ink-primary">{textValue(metrics.days_logged, '0')}</p>
+                      </div>
+                      <div className="rounded-[4px] border border-border bg-card px-3 py-2">
+                        <p className="text-[11px] uppercase text-ink-muted">Avg weight</p>
+                        <p className="text-sm font-semibold text-ink-primary">{textValue(metrics.avg_weight_kg)} kg</p>
+                      </div>
+                      <div className="rounded-[4px] border border-border bg-card px-3 py-2">
+                        <p className="text-[11px] uppercase text-ink-muted">Avg glucose</p>
+                        <p className="text-sm font-semibold text-ink-primary">{textValue(metrics.avg_fasting_glucose_mmol)} mmol/L</p>
+                      </div>
+                      <div className="rounded-[4px] border border-border bg-card px-3 py-2">
+                        <p className="text-[11px] uppercase text-ink-muted">Fasts completed</p>
+                        <p className="text-sm font-semibold text-ink-primary">{textValue(metrics.completed_fasts_count, '0')}</p>
+                      </div>
                     </div>
-                    <Field label="Final narrative" htmlFor={`report-final-${id}`}>
+                    <Field label="AI narrative (editable before release)" htmlFor={`report-final-${id}`}>
                       <TextArea
                         id={`report-final-${id}`}
                         value={edits[id] ?? textValue(report.ai_narrative_draft, '')}
                         onChange={(e) => setEdits({ ...edits, [id]: e.target.value })}
                       />
                     </Field>
-                    <div className="mt-3 flex gap-2">
+                    <div className="flex gap-2">
                       <Button
                         actionId="report.clinician_approve_release"
                         onClick={() =>
@@ -767,7 +1055,7 @@ function ApprovalsPanel() {
                           )
                         }
                       >
-                        Approve & release
+                        Approve &amp; release
                       </Button>
                       <Button
                         actionId="report.clinician_approve_release"
@@ -784,6 +1072,22 @@ function ApprovalsPanel() {
           )}
         </PortalState>
       </Card>
+      <Feedback action={action} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- 6. Approvals */
+function ApprovalsPanel() {
+  const drafts = useResource<unknown>(() => readPortalData('/v1/ai/coaching/drafts'));
+  const cohort = useResource<unknown>(() => readPortalData('/v1/clinician/risk-flagged-cohort'));
+  const action = useAction();
+  const [memberId, setMemberId] = useState('');
+  const [draftType, setDraftType] = useState('weekly_feedback');
+  const [finalText, setFinalText] = useState<Record<string, string>>({});
+
+  return (
+    <div className="space-y-5">
 
       <Card title="AI coaching drafts & verification diff" description="Compare claims with the cited member records; edit or discard before sending.">
         <div className="mb-4 grid gap-3 sm:grid-cols-3">

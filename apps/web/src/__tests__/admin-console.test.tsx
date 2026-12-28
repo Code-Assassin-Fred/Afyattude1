@@ -88,19 +88,15 @@ describe('admin console', () => {
     expect(overviewLink).toHaveAttribute('aria-current', 'page');
   });
 
-  it('has four independent provider slots for each of the four workloads and never asks for secrets', async () => {
+  it('has a dropdown for each workload and frontier provider and never asks for secrets', async () => {
     render(<AdminConsole />);
     openPanel('ai');
-    expect(await screen.findByText('Independent AI workload settings')).toBeInTheDocument();
-    expect(document.querySelectorAll('[data-config-key]')).toHaveLength(16);
-    expect(screen.getAllByRole('button', { name: 'Save settings' })).toHaveLength(16);
-    expect(screen.getAllByLabelText('API key environment variable')).toHaveLength(16);
+    expect(await screen.findByText('AI provider & model routing')).toBeInTheDocument();
+    expect(screen.getByLabelText('Workload scope')).toBeInTheDocument();
+    expect(screen.getByLabelText('Frontier AI provider')).toBeInTheDocument();
+    expect(screen.getByLabelText('API key environment variable')).toHaveValue('DEEPSEEK_API_KEY');
     expect(screen.queryByLabelText(/API key$/i)).not.toBeInTheDocument();
-    expect(screen.getAllByDisplayValue('OPENAI_API_KEY')).toHaveLength(4);
-    expect(screen.getAllByDisplayValue('DEEPSEEK_API_KEY')).toHaveLength(4);
-    expect(screen.getAllByDisplayValue('ANTHROPIC_API_KEY')).toHaveLength(4);
-    expect(screen.getAllByDisplayValue('GOOGLE_AI_API_KEY')).toHaveLength(4);
-    expect(screen.getAllByRole('button', { name: 'Save settings' })[0]).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Save settings' })).toHaveAttribute(
       'data-action',
       'admin.ai_provider_config_upsert',
     );
