@@ -217,10 +217,20 @@ export default function Navbar() {
           ))}
 
           <div>
-            <a href={`${APP_URL}/login`} className={menuItem("/login")}>
+            <a
+              href={`${APP_URL}/login`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={menuItem("/login")}
+            >
               Log in
             </a>
-            <a href={`${APP_URL}/signup`} className={menuItem("/signup")}>
+            <a
+              href={`${APP_URL}/signup`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={menuItem("/signup")}
+            >
               Sign up
             </a>
           </div>

@@ -50,7 +50,12 @@ export default function Download() {
             <span className={`${outline} opacity-60`}>Google Play: coming soon</span>
           )}
 
-          <a href={LOGIN_URL} className={`${outline} hover:bg-[#00D47A] hover:text-black`}>
+          <a
+            href={LOGIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${outline} hover:bg-[#00D47A] hover:text-black`}
+          >
             Log in to web app
           </a>
         </div>

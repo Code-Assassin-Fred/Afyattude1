@@ -69,6 +69,8 @@ export default function Hero() {
           </Link>
           <a
             href={LOGIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             className={`w-full rounded-sm border-2 border-white px-7 py-3.5 text-center text-sm font-bold uppercase transition-colors hover:bg-white hover:text-black sm:w-auto ${focusRing}`}
           >
             Log in to web app

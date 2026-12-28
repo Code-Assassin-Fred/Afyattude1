@@ -252,6 +252,8 @@ export default function OurApproach() {
         <div className="mt-10 flex flex-row justify-center gap-2.5 sm:mt-12 sm:gap-3">
           <a
             href={SIGNUP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             className="whitespace-nowrap rounded-sm bg-[#C62828] px-4 py-3 text-center text-xs font-bold uppercase text-white hover:bg-[#A91F1F] sm:px-7 sm:py-4 sm:text-sm"
           >
             Get started
