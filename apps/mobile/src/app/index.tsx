@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     marginTop: 8,
-    borderRadius: 10,
+    borderRadius: 4,
     backgroundColor: afyattudeColors.primary,
     paddingHorizontal: 20,
     paddingVertical: 11,
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     marginTop: 4,
-    borderRadius: 10,
+    borderRadius: 4,
     borderWidth: 1,
     borderColor: afyattudeColors.border,
     paddingHorizontal: 20,
