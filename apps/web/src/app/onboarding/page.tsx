@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, ChevronRight } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Loader2 } from 'lucide-react';
 import type { BiologicalSex } from '@afyattude/clinical-math';
 import type { CoreSchemas } from '@afyattude/api-client';
 import {
@@ -267,8 +267,8 @@ export default function OnboardingPage() {
 
   if (loadingSession) {
     return (
-      <main className="min-h-screen bg-white px-4 py-12 text-slate-900 flex items-center justify-center">
-        <p className="text-sm text-slate-500">Loading your secure onboarding session…</p>
+      <main className="min-h-screen bg-white flex items-center justify-center px-4 py-12" role="status" aria-label="Loading onboarding">
+        <Loader2 className="h-6 w-6 animate-spin text-[#144D36]" aria-hidden="true" />
       </main>
     );
   }

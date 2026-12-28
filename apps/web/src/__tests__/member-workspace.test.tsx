@@ -22,6 +22,8 @@ vi.mock('@/lib/api', () => ({
   extractErrorMessage: (error: unknown) => error instanceof Error ? error.message : 'request failed',
   homeRouteFor: (session: { user: { role: string } }) =>
     session.user.role === 'admin' ? '/admin' : '/clinician',
+  isApiError: (error: unknown, status: number) =>
+    (error as { status?: number } | null)?.status === status,
 }));
 vi.mock('@/lib/portal', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/portal')>();
@@ -102,7 +104,7 @@ describe('member workspace', () => {
     const progressLink = await screen.findByRole('link', { name: 'Progress' });
     fireEvent.click(progressLink);
 
-    expect(await screen.findByText(/Progress charts/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Progress charts' })).toBeInTheDocument();
     expect(progressLink).toHaveAttribute('aria-current', 'page');
     expect(window.location.hash).toBe('#progress');
   });
@@ -143,13 +145,15 @@ describe('member workspace', () => {
     expect(await screen.findByText('Barcode scan or lookup')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Look up barcode' })).toHaveAttribute('data-action', 'food.lookup_barcode');
     expect(screen.getByRole('button', { name: 'Log meal' })).toHaveAttribute('data-action', 'meal_log.create_manual');
+    fireEvent.click(screen.getByRole('tab', { name: 'Weekly plan & recipes' }));
     expect(screen.getByRole('button', { name: 'Add to weekly plan' })).toHaveAttribute('data-action', 'weekly_plan.upsert');
     openMemberSection('goals');
-    expect(await screen.findByText('Weekly check-in')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Weekly check-in' })).toBeInTheDocument();
     expect(screen.queryByText('12-week learning themes')).not.toBeInTheDocument();
     openMemberSection('progress');
-    expect(await screen.findByText(/Progress charts/)).toBeInTheDocument();
-    expect(screen.getByText('Health calculators')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Progress charts' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Health calculators' }));
+    expect(screen.getByRole('heading', { name: 'Health calculators' })).toBeInTheDocument();
     expect(screen.queryByText('Risk scorecard')).not.toBeInTheDocument();
     openMemberSection('reports');
     expect(await screen.findByText('Approved weekly & monthly reports')).toBeInTheDocument();
@@ -178,5 +182,12 @@ describe('member workspace', () => {
     openMemberSection('goals');
     expect(await screen.findByText('Could not load weekly check-in prefill')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('redirects to /login when unauthenticated instead of showing an error screen', async () => {
+    mocks.me.mockRejectedValue(new Error('Not authenticated'));
+    render(<MemberWorkspace />);
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/login'));
+    expect(screen.queryByText('Could not load member workspace')).not.toBeInTheDocument();
   });
 });

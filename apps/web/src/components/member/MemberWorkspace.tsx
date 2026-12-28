@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import {
   computeBmi,
   computeHomaIrFromMmol,
@@ -20,11 +21,12 @@ import {
   Field,
   Select,
   StatTile,
+  Tabs,
   TextArea,
   TextInput,
 } from '@/components/ui';
 import { PortalState, RecordList, TrendChart } from '@/components/PortalStates';
-import { bffAuth, extractErrorMessage, homeRouteFor, webApiClient } from '@/lib/api';
+import { bffAuth, extractErrorMessage, homeRouteFor, isApiError, webApiClient } from '@/lib/api';
 import {
   errorMessage,
   isRecord,
@@ -119,11 +121,35 @@ export default function MemberWorkspace() {
   const router = useRouter();
   const [session, setSession] = useState<Awaited<ReturnType<typeof bffAuth.me>>>();
   const [authError, setAuthError] = useState<string | null>(null);
+  const [redirectingToAuth, setRedirectingToAuth] = useState(false);
   const [tab, setTab] = useState<MemberTab>('home');
 
   useEffect(() => {
-    bffAuth.me().then(setSession).catch((cause: unknown) => setAuthError(extractErrorMessage(cause)));
-  }, []);
+    bffAuth
+      .me()
+      .then((me) => {
+        if (me.user.role === 'member' && me.enrollment_status === 'onboarding_incomplete') {
+          setRedirectingToAuth(true);
+          router.replace('/onboarding');
+          return;
+        }
+        setSession(me);
+      })
+      .catch((cause: unknown) => {
+        const msg = extractErrorMessage(cause);
+        const status = (cause as { status?: number } | null)?.status;
+        if (
+          status === 401 ||
+          (typeof isApiError === 'function' && isApiError(cause, 401)) ||
+          /not authenticated|authentication required|session expired/i.test(msg)
+        ) {
+          setRedirectingToAuth(true);
+          router.replace('/login');
+          return;
+        }
+        setAuthError(msg);
+      });
+  }, [router]);
 
   useEffect(() => {
     if (session && session.user.role !== 'member') {
@@ -141,10 +167,10 @@ export default function MemberWorkspace() {
     return () => window.removeEventListener('hashchange', syncTabToHash);
   }, []);
 
-  if (!session && !authError) {
+  if (redirectingToAuth || (!session && !authError)) {
     return (
-      <main className="min-h-screen bg-surface p-8 text-center text-ink-secondary" role="status">
-        Loading your member workspace…
+      <main className="min-h-screen bg-[#F4F5F4] flex items-center justify-center p-8" role="status" aria-label="Loading member workspace">
+        <Loader2 className="h-6 w-6 animate-spin text-[#144D36]" aria-hidden="true" />
       </main>
     );
   }
@@ -484,7 +510,7 @@ function HomePanel() {
                 />
               </div>
 
-              <div className="sm:col-span-4 rounded-[3px] border border-border bg-surface p-4 space-y-2">
+              <div className="sm:col-span-4 rounded-[3px] border border-border bg-card p-4 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Risk status</p>
                 <p className={`text-sm font-bold ${riskColor}`}>{riskBand}</p>
                 <p className="text-xs text-ink-secondary">
@@ -500,9 +526,38 @@ function HomePanel() {
             </div>
           </Card>
 
+          <Card title="Quick actions" description="Jump straight to your daily tools.">
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="/member#meals"
+                className="inline-flex items-center px-3.5 py-2 rounded-[4px] bg-[#144D36] text-[#FFFFFF] text-xs font-semibold hover:bg-[#0E3928]"
+              >
+                Log a meal
+              </a>
+              <a
+                href="/member#journal"
+                className="inline-flex items-center px-3.5 py-2 rounded-[4px] border border-[#B5BBB8] bg-card text-[#17211C] text-xs font-semibold hover:bg-[#EAECEB]"
+              >
+                Daily journal
+              </a>
+              <a
+                href="/member#goals"
+                className="inline-flex items-center px-3.5 py-2 rounded-[4px] border border-[#B5BBB8] bg-card text-[#17211C] text-xs font-semibold hover:bg-[#EAECEB]"
+              >
+                Goals &amp; check-ins
+              </a>
+              <a
+                href="/member#triage"
+                className="inline-flex items-center px-3.5 py-2 rounded-[4px] border border-[#B5BBB8] bg-card text-[#17211C] text-xs font-semibold hover:bg-[#EAECEB]"
+              >
+                Ask / Triage
+              </a>
+            </div>
+          </Card>
+
           <Card title="Today's tasks" description="Your core daily actions and planned meals for today.">
             <div className="space-y-3">
-              <div className="rounded-[3px] border border-border bg-surface p-3 flex items-center justify-between gap-3">
+              <div className="rounded-[3px] border border-border bg-card p-3 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-ink-primary">Daily Journal Check-in</p>
                   <p className="text-xs text-ink-secondary">Log fasting, glucose, movement, hydration, sleep, mood and symptoms.</p>
@@ -675,7 +730,7 @@ function DailyJournalPanel() {
                 emptyTitle="No daily logs yet"
                 emptyDescription="Your recent daily journal entries will appear here."
                 renderRow={(entry) => (
-                  <div className="rounded-[3px] border border-border bg-surface p-3 text-xs text-ink-secondary">
+                  <div className="rounded-[3px] border border-border bg-card p-3 text-xs text-ink-secondary">
                     <span className="font-semibold text-ink-primary">{textValue(entry.log_date)}</span> · Glucose{' '}
                     {textValue(entry.fasting_glucose_mmol)} · Sleep {textValue(entry.sleep_hours)}h · Hydration{' '}
                     {textValue(entry.hydration_cups)} cups · Steps {textValue(entry.steps_count)}
@@ -718,7 +773,7 @@ function PlannedMeal({ meal, refresh }: { meal: PortalRecord; refresh: () => voi
   const slotId = textValue(meal.weekly_slot_id ?? meal.slot_id ?? meal.id, '');
   const logDate = textValue(meal.log_date, todayIso());
   return (
-    <article className="rounded-[3px] border border-border bg-surface p-3">
+    <article className="rounded-[3px] border border-border bg-card p-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-semibold text-ink-primary">
@@ -781,6 +836,7 @@ function MealsPanel() {
   const todayPlan = usePortalResource<unknown>('/v1/meal-plans/weekly-schedules/today');
   const savedMeals = usePortalResource<unknown>('/v1/nutrition/saved-meals');
   const action = useActionFeedback();
+  const [mealsSectionTab, setMealsSectionTab] = useState<'log' | 'plan' | 'history'>('log');
   const [foodError, setFoodError] = useState<string | null>(null);
   const [barcode, setBarcode] = useState('');
   const [barcodeResult, setBarcodeResult] = useState<PortalRecord | null>(null);
@@ -1111,10 +1167,22 @@ function MealsPanel() {
 
   return (
     <div className="space-y-5">
+      <Tabs
+        label="Meals sections"
+        value={mealsSectionTab}
+        onChange={setMealsSectionTab}
+        tabs={[
+          { id: 'log', label: 'Log a meal' },
+          { id: 'plan', label: 'Weekly plan & recipes' },
+          { id: 'history', label: 'Meal history' },
+        ]}
+      />
+
+      {mealsSectionTab === 'log' ? (
       <Card title="Log a meal" description="Enter a meal manually, scan a barcode, upload a photo for AI estimation, or fill from your saved recipes and weekly plan.">
         {foodError ? <Alert tone="danger" title="Meal action issue">{foodError}</Alert> : null}
 
-        <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[3px] border border-border bg-surface p-3">
+        <div className="mb-4 flex flex-wrap items-end gap-3 rounded-[3px] border border-border bg-card p-3">
           <Field label="Quick-fill from saved recipe" htmlFor="quick-fill-recipe">
             <Select
               id="quick-fill-recipe"
@@ -1166,7 +1234,7 @@ function MealsPanel() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-3 rounded-[3px] border border-border bg-surface p-4">
+          <div className="space-y-3 rounded-[3px] border border-border bg-card p-4">
             <h3 className="text-sm font-semibold text-ink-primary">Barcode scan or lookup</h3>
             <div className="flex flex-wrap items-end gap-2">
               <Field label="Barcode number" htmlFor="food-barcode">
@@ -1193,13 +1261,13 @@ function MealsPanel() {
               <div className="rounded-[3px] border border-border bg-card p-2.5 text-xs text-ink-secondary">
                 <p className="font-semibold text-ink-primary">{textValue(barcodeResult.name)}</p>
                 <p className="mt-0.5">
-                  {textValue(barcodeResult.kcal_per_100g)} kcal/100g · {textValue(barcodeResult.net_carbs_g_per_100g)}g net carbs · {textValue(barcodeResult.protein_g_per_100g)}g protein · Serving {textValue(barcodeResult.serving_grams, '100')}g
+                  {textValue(barcodeResult.kcal_per_100g)} kcal · {textValue(barcodeResult.net_carbs_g_per_100g)}g net carbs · {textValue(barcodeResult.protein_g_per_100g)}g protein
                 </p>
               </div>
             ) : null}
           </div>
 
-          <div className="space-y-3 rounded-[3px] border border-border bg-surface p-4">
+          <div className="space-y-3 rounded-[3px] border border-border bg-card p-4">
             <h3 className="text-sm font-semibold text-ink-primary">Take or upload a meal photo (AI)</h3>
             <Field label="Meal photo" htmlFor="meal-photo-upload">
               <input
@@ -1219,7 +1287,7 @@ function MealsPanel() {
             ) : null}
             {snapCandidates.length > 0 ? (
               <div className="space-y-2 rounded-[3px] border border-border bg-card p-3">
-                <p className="text-xs font-semibold text-ink-primary">AI food & portion estimate (editable)</p>
+                <p className="text-xs font-semibold text-ink-primary">AI food estimate</p>
                 {snapCandidates.map((cand, idx) => (
                   <div key={`${cand.food_name}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
@@ -1229,19 +1297,6 @@ function MealsPanel() {
                         <span className="text-ink-secondary"> · ~{cand.estimated_kcal} kcal / {cand.estimated_net_carbs_g ?? 0}g net carbs</span>
                       ) : null}
                     </div>
-                    <TextInput
-                      aria-label={`Grams for ${cand.food_name}`}
-                      type="number"
-                      min="1"
-                      className="w-24"
-                      value={String(cand.estimated_grams)}
-                      onChange={(e) => {
-                        const val = Number(e.target.value) || 0;
-                        setSnapCandidates((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, estimated_grams: val } : item)),
-                        );
-                      }}
-                    />
                   </div>
                 ))}
                 {clarifyingPrompts.map((prompt) => (
@@ -1305,13 +1360,13 @@ function MealsPanel() {
                     setGrams(String(Number(food.serving_grams) || 100));
                   }}
                 >
-                  {textValue(food.name)} ({textValue(food.serving_grams, '100')}g)
+                  {textValue(food.name)}
                 </Button>
               ))}
             </div>
           ) : null}
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Field label="Meal name" htmlFor="manual-meal-title">
               <TextInput id="manual-meal-title" value={mealName} onChange={(e) => setMealName(e.target.value)} placeholder="e.g. Eggs and sukuma wiki" />
             </Field>
@@ -1323,9 +1378,6 @@ function MealsPanel() {
                 <option value="snack_1">Snack 1</option>
                 <option value="snack_2">Snack 2</option>
               </Select>
-            </Field>
-            <Field label="Portion (grams)" htmlFor="manual-grams">
-              <TextInput id="manual-grams" type="number" min="1" value={grams} onChange={(e) => setGrams(e.target.value)} />
             </Field>
           </div>
           <Button
@@ -1377,7 +1429,9 @@ function MealsPanel() {
         </div>
         <Feedback action={action} />
       </Card>
+      ) : null}
 
+      {mealsSectionTab === 'history' ? (
       <Card title="Today's scheduled meals" description="Tick off your planned meals for today.">
         <PortalState loading={todayPlan.loading} error={todayPlan.error} data={todayPlan.data} label="today's planned meals" retry={todayPlan.reload}>
           {(data) => {
@@ -1386,14 +1440,16 @@ function MealsPanel() {
               <RecordList
                 rows={todayRows}
                 emptyTitle="No meals scheduled for today"
-                emptyDescription="Add meals to your weekly meal plan below to tick them off each day."
+                emptyDescription="Add meals to your weekly meal plan to tick them off each day."
                 renderRow={(meal) => <PlannedMeal key={textValue(meal.weekly_slot_id ?? meal.id)} meal={meal} refresh={todayPlan.reload} />}
               />
             );
           }}
         </PortalState>
       </Card>
+      ) : null}
 
+      {mealsSectionTab === 'plan' ? (
       <Card
         title="Weekly meal plans & saved recipes"
         description="Switch between your recurring weekly meal schedule and reusable saved recipes."
@@ -1484,25 +1540,14 @@ function MealsPanel() {
                   </Field>
                 </>
               ) : (
-                <>
-                  <Field label="Meal / recipe title" htmlFor="schedule-title">
-                    <TextInput
-                      id="schedule-title"
-                      value={scheduleTitle}
-                      onChange={(e) => setScheduleTitle(e.target.value)}
-                      placeholder="e.g. Grilled tilapia & greens"
-                    />
-                  </Field>
-                  <Field label="Amount (grams)" htmlFor="schedule-grams">
-                    <TextInput
-                      id="schedule-grams"
-                      type="number"
-                      min="1"
-                      value={scheduleGrams}
-                      onChange={(e) => setScheduleGrams(e.target.value)}
-                    />
-                  </Field>
-                </>
+                <Field label="Meal / recipe title" htmlFor="schedule-title">
+                  <TextInput
+                    id="schedule-title"
+                    value={scheduleTitle}
+                    onChange={(e) => setScheduleTitle(e.target.value)}
+                    placeholder="e.g. Grilled tilapia & greens"
+                  />
+                </Field>
               )}
             </div>
 
@@ -1572,21 +1617,18 @@ function MealsPanel() {
                 <RecordList
                   rows={weeklySlotRows}
                   emptyTitle="No weekly meal slots configured"
-                  emptyDescription="Write a meal with its amount above or fill from your saved recipes."
+                  emptyDescription="Write a meal above or fill from your saved recipes."
                   renderRow={(slot) => {
                     const slotId = textValue(slot.id, '');
                     const dayLabel = WEEKDAY_NAMES[String(slot.day_of_week)] ?? `Day ${textValue(slot.day_of_week)}`;
-                    const amountText = slot.grams != null
-                      ? `${textValue(slot.grams)}g`
-                      : `${textValue(slot.portion_multiplier, '1')} serving(s)`;
                     return (
-                      <div key={slotId || `${textValue(slot.day_of_week)}-${textValue(slot.meal_slot)}`} className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-border bg-surface p-3">
+                      <div key={slotId || `${textValue(slot.day_of_week)}-${textValue(slot.meal_slot)}`} className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-border bg-card p-3">
                         <div>
                           <p className="font-semibold text-ink-primary">
                             {textValue(slot.planned_title ?? slot.saved_meal_name ?? slot.food_name ?? slot.meal_slot)}
                           </p>
                           <p className="text-xs text-ink-secondary">
-                            {dayLabel} · {textValue(slot.meal_slot)} · {amountText}
+                            {dayLabel} · {textValue(slot.meal_slot)}
                             {slot.notes ? ` · ${textValue(slot.notes)}` : ''}
                           </p>
                         </div>
@@ -1604,22 +1646,13 @@ function MealsPanel() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="New recipe title" htmlFor="saved-recipe-title">
                 <TextInput
                   id="saved-recipe-title"
                   value={recipeTitle}
                   onChange={(e) => setRecipeTitle(e.target.value)}
                   placeholder="e.g. Sukuma & Grilled Tilapia"
-                />
-              </Field>
-              <Field label="Amount (grams)" htmlFor="saved-recipe-grams">
-                <TextInput
-                  id="saved-recipe-grams"
-                  type="number"
-                  min="1"
-                  value={recipeGrams}
-                  onChange={(e) => setRecipeGrams(e.target.value)}
                 />
               </Field>
               <div className="flex items-end">
@@ -1655,9 +1688,9 @@ function MealsPanel() {
                 <RecordList
                   rows={savedRecipeRows}
                   emptyTitle="No saved recipes yet"
-                  emptyDescription="Enter a recipe title and amount above to save it for quick reuse."
+                  emptyDescription="Enter a recipe title above to save it for quick reuse."
                   renderRow={(recipe) => (
-                    <div key={textValue(recipe.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-border bg-surface p-3">
+                    <div key={textValue(recipe.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-border bg-card p-3">
                       <div>
                         <p className="font-semibold text-ink-primary">{textValue(recipe.name)}</p>
                         <p className="text-xs text-ink-secondary">
@@ -1691,12 +1724,14 @@ function MealsPanel() {
           </div>
         )}
       </Card>
+      ) : null}
     </div>
   );
 }
 
 /* ----------------------------------------------------- 4. Goals & Check-ins */
 function GoalsCheckinsPanel() {
+  const [goalsTab, setGoalsTab] = useState<'checkin' | 'smart'>('checkin');
   const [week, setWeek] = useState(1);
   const prefill = usePortalResource<unknown>(`/v1/journal/weekly-checkins/prefill?week_number=${week}`);
   const action = useActionFeedback();
@@ -1721,6 +1756,17 @@ function GoalsCheckinsPanel() {
 
   return (
     <div className="space-y-5">
+      <Tabs
+        label="Goals and check-ins"
+        value={goalsTab}
+        onChange={setGoalsTab}
+        tabs={[
+          { id: 'checkin', label: 'Weekly check-in' },
+          { id: 'smart', label: 'SMART goals' },
+        ]}
+      />
+
+      {goalsTab === 'smart' ? (
       <Card title="Weekly SMART goals" description="Set Specific, Measurable, Achievable, Relevant, Time-bound targets for this week.">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Specific goal" htmlFor="smart-specific">
@@ -1751,7 +1797,7 @@ function GoalsCheckinsPanel() {
         {savedGoals.length ? (
           <div className="mt-3 space-y-2">
             {savedGoals.map((g) => (
-              <div key={g.id} className="rounded-[3px] border border-border bg-surface p-3 flex items-center justify-between gap-2">
+              <div key={g.id} className="rounded-[3px] border border-border bg-card p-3 flex items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-ink-primary">{g.goal}</p>
                   <p className="text-xs text-ink-secondary">{g.measure} · {g.due}</p>
@@ -1762,7 +1808,10 @@ function GoalsCheckinsPanel() {
           </div>
         ) : null}
       </Card>
+      ) : null}
 
+      {goalsTab === 'checkin' ? (
+      <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {summaryFields.map(({ key, label, unit }) => {
           const val = textValue(pre[`prefilled_${key}`] ?? pre[key]);
@@ -1843,18 +1892,31 @@ function GoalsCheckinsPanel() {
         </PortalState>
         <Feedback action={action} />
       </Card>
+      </>
+      ) : null}
     </div>
   );
 }
 
 /* -------------------------------------------------------------- 5. Progress */
 function ProgressPanel() {
+  const [progressTab, setProgressTab] = useState<'charts' | 'calculators'>('charts');
   const charts = usePortalResource<unknown>('/v1/journal/progress-charts?days=90');
   const chartRows = rowsFrom(charts.data);
 
   return (
     <div className="space-y-5">
-      <CalculatorsPanel />
+      <Tabs
+        label="Progress sections"
+        value={progressTab}
+        onChange={setProgressTab}
+        tabs={[
+          { id: 'charts', label: 'Progress charts' },
+          { id: 'calculators', label: 'Health calculators' },
+        ]}
+      />
+      {progressTab === 'calculators' ? <CalculatorsPanel /> : null}
+      {progressTab === 'charts' ? (
       <Card title="Progress charts" description="Longitudinal trends for glucose, WHtR, BMI, HOMA-IR and daily net carbohydrates.">
         <PortalState loading={charts.loading} error={charts.error} data={charts.data} label="progress charts" retry={charts.reload}>
           {() =>
@@ -1900,6 +1962,7 @@ function ProgressPanel() {
           }
         </PortalState>
       </Card>
+      ) : null}
     </div>
   );
 }
@@ -1970,7 +2033,7 @@ function ReportsPanel() {
               emptyTitle="No released reports yet"
               emptyDescription="Reports stay private until your clinician reviews and releases them."
               renderRow={(report) => (
-                <article className="rounded-[3px] border border-border bg-surface p-3">
+                <article className="rounded-[3px] border border-border bg-card p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-success">Released</span>
                     <span className="font-semibold">{textValue(report.report_period)} report</span>
@@ -2054,7 +2117,7 @@ function AskTriagePanel() {
               renderRow={(item) => {
                 const reviewed = item.clinician_status === 'confirmed' || item.clinician_status === 'edited_confirmed';
                 return (
-                  <div className="rounded-[3px] border border-border bg-surface p-3">
+                  <div className="rounded-[3px] border border-border bg-card p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`text-xs font-semibold ${item.is_urgent_red_flag === true ? 'text-danger' : 'text-ink-secondary'}`}>
                         {item.is_urgent_red_flag === true ? 'Urgent' : textValue(item.clinician_status, 'Pending review')}
@@ -2099,7 +2162,7 @@ function MessagesPanel({ userName }: { userName: string }) {
               emptyTitle="No clinician messages yet"
               emptyDescription="Send a message below to reach your assigned clinician."
               renderRow={(msg) => (
-                <div className="rounded-[3px] border border-border bg-surface p-3 space-y-2">
+                <div className="rounded-[3px] border border-border bg-card p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-success">Clinician verified</span>
                     <span className="text-xs text-ink-muted">{textValue(msg.created_at)}</span>

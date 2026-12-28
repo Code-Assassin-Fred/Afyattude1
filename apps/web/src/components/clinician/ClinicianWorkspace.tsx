@@ -138,7 +138,7 @@ function DashboardPanel() {
                       ? `${textValue(daysSince)} day(s) since last log`
                       : 'No logs yet';
                   return (
-                    <div className="rounded-md border border-border bg-surface p-3">
+                    <div className="rounded-[4px] border border-border bg-card p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold">{textValue(member.full_name ?? member.name)}</span>
                         <Badge tone={Number(member.urgent_triage_count) > 0 ? 'danger' : Number(member.highest_risk_count) > 0 ? 'warning' : 'neutral'}>
@@ -166,7 +166,7 @@ function DashboardPanel() {
                 emptyTitle="Enrollment queue is clear"
                 emptyDescription="New baseline submissions will appear here."
                 renderRow={(member) => (
-                  <article className="rounded-md border border-border bg-surface p-3">
+                  <article className="rounded-[4px] border border-border bg-card p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="font-semibold">{textValue(member.full_name ?? member.name, 'Member')}</p>
@@ -258,7 +258,7 @@ function TriagePanel() {
               renderRow={(item) => {
                 const id = textValue(item.id ?? item.triage_id, '');
                 return (
-                  <article className="rounded-md border border-border bg-surface p-4">
+                  <article className="rounded-[4px] border border-border bg-card p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={item.is_urgent_red_flag === true ? 'danger' : 'warning'}>
                         {item.is_urgent_red_flag === true ? 'Urgent red flag' : 'Clinician review'}
@@ -430,7 +430,7 @@ function MessagesPanel() {
             <div className="mt-4 space-y-2 border-t border-border pt-4">
               <h3 className="text-sm font-semibold text-ink-primary">Recent dispatches</h3>
               {sentLog.map((entry) => (
-                <div key={entry.id} className="rounded-md border border-border bg-surface p-3">
+                <div key={entry.id} className="rounded-[4px] border border-border bg-card p-3">
                   <div className="flex items-center justify-between">
                     <Badge tone="success">{entry.target}</Badge>
                     <span className="text-xs text-ink-muted">{entry.at}</span>
@@ -482,7 +482,7 @@ function MembersPanel() {
                 return (
                   <div
                     className={`flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 ${
-                      isSelected ? 'border-primary bg-surface-subtle' : 'border-border bg-surface'
+                      isSelected ? 'border-primary bg-card' : 'border-border bg-card'
                     }`}
                   >
                     <button
@@ -594,7 +594,7 @@ function MembersPanel() {
                   emptyTitle="No logged meals"
                   emptyDescription="Confirmed and manually logged meals appear here."
                   renderRow={(entry) => (
-                    <div className="rounded-md border border-border bg-surface p-3">
+                    <div className="rounded-[4px] border border-border bg-card p-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold">{textValue(entry.title ?? entry.meal_name)}</span>
                         <Badge tone={entry.afyattude_group === 'approved' ? 'success' : 'warning'}>
@@ -736,7 +736,7 @@ function ApprovalsPanel() {
                 const id = textValue(report.id ?? report.report_id);
                 const metrics = isRecord(report.computed_metrics) ? report.computed_metrics : {};
                 return (
-                  <article className="rounded-md border border-border bg-surface p-4">
+                  <article className="rounded-[4px] border border-border bg-card p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone="warning">Held · clinician review required</Badge>
                       <strong>{textValue(report.report_period)} report</strong>
@@ -825,7 +825,7 @@ function ApprovalsPanel() {
                 const id = textValue(draft.id ?? draft.draft_id);
                 const evidence = Array.isArray(draft.evidence_refs) ? draft.evidence_refs.filter(isRecord) : [];
                 return (
-                  <article className="rounded-md border border-border bg-surface p-4">
+                  <article className="rounded-[4px] border border-border bg-card p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone="warning">{textValue(draft.status, 'pending_review')}</Badge>
                       <strong>{textValue(draft.draft_type)}</strong>

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { bffAuth, extractErrorMessage, homeRouteFor, isApiError } from '@/lib/api';
 import {
   firebaseAuthErrorMessage,
@@ -46,6 +46,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +62,7 @@ export default function RegisterPage() {
       full_name: name.trim() || undefined,
       create_account: true,
     });
+    setRedirecting(true);
     router.replace('/onboarding');
   }
 
@@ -158,10 +160,19 @@ export default function RegisterPage() {
         await completeRegistration(firebaseUser);
       }
     } catch (err) {
+      setRedirecting(false);
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
+  }
+
+  if (redirecting) {
+    return (
+      <main className="min-h-screen bg-[#F4F5F4] flex items-center justify-center p-6" role="status" aria-label="Opening onboarding">
+        <Loader2 className="h-6 w-6 animate-spin text-[#144D36]" aria-hidden="true" />
+      </main>
+    );
   }
 
   return (

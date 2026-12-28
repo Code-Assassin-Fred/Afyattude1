@@ -387,7 +387,7 @@ function ConsentRecordsPanel() {
             emptyTitle="No consent records"
             emptyDescription="New consent records will be available here."
             renderRow={(row) => (
-              <div className="rounded-md border border-border bg-surface p-3">
+              <div className="rounded-[4px] border border-border bg-card p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">{textValue(row.consent_type)}</span>
                   <Badge tone={row.granted === true ? 'success' : 'warning'}>{row.granted === true ? 'Granted' : 'Not granted'}</Badge>
@@ -416,7 +416,7 @@ function AuditLogPanel() {
             emptyTitle="No audit records"
             emptyDescription="Governed actions will be recorded here."
             renderRow={(row) => (
-              <div className="rounded-md border border-border bg-surface p-3">
+              <div className="rounded-[4px] border border-border bg-card p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold">{textValue(row.action_id)}</span>
                   <Badge tone={row.decision === 'allow' ? 'success' : 'warning'}>{textValue(row.decision)}</Badge>
@@ -544,7 +544,7 @@ function SettingsPanel() {
                       const key = `${scope}.${provider.id}`;
                       const value = settings[key] ?? { model: provider.model, enabled: true, useGlobal: scope !== 'global' };
                       return (
-                        <article key={key} className="rounded-lg border border-border bg-surface p-4" data-config-key={key}>
+                        <article key={key} className="rounded-[4px] border border-border bg-card p-4" data-config-key={key}>
                           <div className="flex items-center justify-between gap-2">
                             <h4 className="font-semibold">{provider.label}</h4>
                             <Badge>{scope}</Badge>

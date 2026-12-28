@@ -44,7 +44,7 @@ export default function PortalHomeScreen() {
       ) : isClinician ? (
         <MobileClinicianPortal section={currentSection} />
       ) : (
-        <MobileMemberPortal section={currentSection} />
+        <MobileMemberPortal section={currentSection} onNavigate={setActiveSection} />
       )}
     </PortalDrawerShell>
   );

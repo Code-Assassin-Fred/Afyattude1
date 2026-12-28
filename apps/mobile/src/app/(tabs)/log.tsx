@@ -293,18 +293,10 @@ export default function MealLogScreen({ embedded = false }: { embedded?: boolean
         )}
         {snapCandidates.length > 0 ? (
           <View style={styles.candidates}>
-            <Badge label="Review suggested breakdown" tone="warning" />
+            <Badge label="Review suggested foods" tone="warning" />
             {snapCandidates.map((item, index) => (
               <View key={`${item.food_id}-${index}`} style={styles.candidate}>
                 <Text style={styles.body}>{mealTitle.split(', ')[index] ?? 'Suggested food'}</Text>
-                <TextField
-                  label="Confirm or adjust portion (g)"
-                  value={String(item.grams)}
-                  onChangeText={(value) => setSnapCandidates((current) => current.map((candidate, candidateIndex) => (
-                    candidateIndex === index ? { ...candidate, grams: Number(value) || 0 } : candidate
-                  )))}
-                  keyboardType="decimal-pad"
-                />
               </View>
             ))}
           </View>
@@ -338,7 +330,6 @@ export default function MealLogScreen({ embedded = false }: { embedded?: boolean
       <Card>
         <SectionTitle title="Confirm meal log" subtitle="You control what gets saved to your journal." />
         <TextField label="Meal title" value={mealTitle} onChangeText={setMealTitle} />
-        {!snapCandidates.length ? <TextField label="Portion size (g)" value={grams} onChangeText={setGrams} keyboardType="numeric" /> : null}
         <View style={styles.slotRow}>
           {mealSlots.map((mealSlot) => (
             <Text key={mealSlot} onPress={() => setSlot(mealSlot)} style={[styles.slot, slot === mealSlot && styles.selected]}>{mealSlot}</Text>

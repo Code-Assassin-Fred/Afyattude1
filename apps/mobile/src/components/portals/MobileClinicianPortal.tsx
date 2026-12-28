@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useActionMutation } from '../../hooks/useActionMutation';
 import { useAuthSession } from '../../services/app-providers';
 import { mobileApiClient } from '../../services/mobile-api';
@@ -45,6 +45,8 @@ export function MobileClinicianPortal({ section }: { section: string }) {
   const [triage, setTriage] = useState<AnyRow[]>([]);
   const [reports, setReports] = useState<AnyRow[]>([]);
   const [drafts, setDrafts] = useState<AnyRow[]>([]);
+  const [dashboardTab, setDashboardTab] = useState<'flagged' | 'queue'>('flagged');
+  const [approvalsTab, setApprovalsTab] = useState<'reports' | 'drafts'>('reports');
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [triageResponse, setTriageResponse] = useState<Record<string, string>>({});
   const [audience, setAudience] = useState<'one' | 'group' | 'everyone'>('one');
@@ -99,6 +101,30 @@ export function MobileClinicianPortal({ section }: { section: string }) {
                     <Badge label={`Triage open: ${triage.length}`} tone="info" />
                   </View>
                 </Card>
+
+                <View style={styles.underlineTabBar}>
+                  {[
+                    { id: 'flagged' as const, label: 'Flagged members' },
+                    { id: 'queue' as const, label: 'Enrollment queue' },
+                  ].map((tabItem) => {
+                    const active = dashboardTab === tabItem.id;
+                    return (
+                      <TouchableOpacity
+                        key={tabItem.id}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => setDashboardTab(tabItem.id)}
+                        style={[styles.underlineTab, active && styles.underlineTabActive]}
+                      >
+                        <Text style={[styles.underlineTabText, active && styles.underlineTabTextActive]}>
+                          {tabItem.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {dashboardTab === 'flagged' ? (
                 <Card>
                   <SectionTitle title="Flagged members" />
                   {flagged.length === 0 ? <Text style={styles.body}>No flagged members right now.</Text> : null}
@@ -112,27 +138,29 @@ export function MobileClinicianPortal({ section }: { section: string }) {
                     </View>
                   ))}
                 </Card>
+                ) : (
+                <Card>
+                  <SectionTitle title="Enrollment queue" />
+                  {pending.length === 0 ? <Text style={styles.body}>Enrollment queue is clear.</Text> : null}
+                  {pending.map((m, idx) => {
+                    const id = str(m.member_id ?? m.id, String(idx));
+                    return (
+                      <View key={id} style={styles.item}>
+                        <Text style={styles.heading}>{str(m.full_name ?? m.name, 'Member')}</Text>
+                        <ActionButton
+                          actionId="enrollment.approve"
+                          label="Approve enrollment"
+                          loading={isSubmitting}
+                          onPress={() => submit('enrollment.approve', { member_id: id, selected_track_code: 'moderate' }, refresh)}
+                        />
+                      </View>
+                    );
+                  })}
+                </Card>
+                )}
               </>
             );
           })()}
-          <Card>
-            <SectionTitle title="Enrollment queue" />
-            {pending.length === 0 ? <Text style={styles.body}>Enrollment queue is clear.</Text> : null}
-            {pending.map((m, idx) => {
-              const id = str(m.member_id ?? m.id, String(idx));
-              return (
-                <View key={id} style={styles.item}>
-                  <Text style={styles.heading}>{str(m.full_name ?? m.name, 'Member')}</Text>
-                  <ActionButton
-                    actionId="enrollment.approve"
-                    label="Approve enrollment"
-                    loading={isSubmitting}
-                    onPress={() => submit('enrollment.approve', { member_id: id, selected_track_code: 'moderate' }, refresh)}
-                  />
-                </View>
-              );
-            })}
-          </Card>
         </>
       ) : null}
 
@@ -238,6 +266,29 @@ export function MobileClinicianPortal({ section }: { section: string }) {
 
       {section === 'approvals' ? (
         <>
+          <View style={styles.underlineTabBar}>
+            {[
+              { id: 'reports' as const, label: 'Report approvals' },
+              { id: 'drafts' as const, label: 'AI coaching drafts' },
+            ].map((tabItem) => {
+              const active = approvalsTab === tabItem.id;
+              return (
+                <TouchableOpacity
+                  key={tabItem.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setApprovalsTab(tabItem.id)}
+                  style={[styles.underlineTab, active && styles.underlineTabActive]}
+                >
+                  <Text style={[styles.underlineTabText, active && styles.underlineTabTextActive]}>
+                    {tabItem.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {approvalsTab === 'reports' ? (
           <Card>
             <SectionTitle title="Report approvals" subtitle="Review and release weekly/monthly reports." />
             {reports.length === 0 ? <Text style={styles.body}>No reports awaiting review.</Text> : null}
@@ -256,6 +307,7 @@ export function MobileClinicianPortal({ section }: { section: string }) {
               );
             })}
           </Card>
+          ) : (
           <Card>
             <SectionTitle title="AI coaching drafts" />
             {drafts.length === 0 ? <Text style={styles.body}>No coaching drafts pending.</Text> : null}
@@ -273,6 +325,7 @@ export function MobileClinicianPortal({ section }: { section: string }) {
               );
             })}
           </Card>
+          )}
         </>
       ) : null}
 
@@ -320,6 +373,30 @@ export function MobileClinicianPortal({ section }: { section: string }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  underlineTabBar: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#D2D6D4',
+    gap: 16,
+    marginBottom: 4,
+  },
+  underlineTab: {
+    paddingVertical: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: '#F4F5F4',
+  },
+  underlineTabActive: {
+    borderBottomColor: '#144D36',
+  },
+  underlineTabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#47544D',
+  },
+  underlineTabTextActive: {
+    color: '#144D36',
+    fontWeight: '700',
+  },
   body: { color: '#3F5149', fontSize: 14, lineHeight: 20 },
   heading: { color: '#18372C', fontWeight: '700', fontSize: 14 },
   item: { gap: 6, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#D5DED8' },

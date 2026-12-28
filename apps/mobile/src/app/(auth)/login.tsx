@@ -39,6 +39,7 @@ export default function LoginScreen() {
   const [resetMode, setResetMode] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
@@ -57,8 +58,10 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const next = await login(email.trim(), password);
+      setRedirecting(true);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
     } catch (err) {
+      setRedirecting(false);
       if (err instanceof EmailVerificationRequiredError) {
         setNeedsVerification(true);
         setInfoMsg(err.message);
@@ -76,8 +79,10 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const next = await authSessionService.completeEmailVerification(false);
+      setRedirecting(true);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
     } catch (err) {
+      setRedirecting(false);
       if (err instanceof EmailVerificationRequiredError) {
         setInfoMsg('Email is not verified yet. Open the link in your inbox, then tap Continue.');
       } else {
@@ -107,8 +112,10 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const next = await loginWithGoogleIdToken(idToken);
+      setRedirecting(true);
       router.replace(getPostAuthRoute(next.isAuthenticated, next.enrollmentStatus));
     } catch (err) {
+      setRedirecting(false);
       setErrorMsg(firebaseAuthErrorMessage(err));
     } finally {
       setLoading(false);
@@ -130,6 +137,14 @@ export default function LoginScreen() {
   };
 
   const busy = loading || authLoading;
+
+  if (redirecting) {
+    return (
+      <View style={styles.redirectingPage}>
+        <ActivityIndicator size="small" color="#144D36" />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -291,6 +306,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F4F5F4',
     paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 28) + 12 : 44,
+  },
+  redirectingPage: {
+    flex: 1,
+    backgroundColor: '#F4F5F4',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scrollContent: {
     flexGrow: 1,

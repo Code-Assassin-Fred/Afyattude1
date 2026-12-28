@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 import { bffAuth, homeRouteFor } from '@/lib/api';
 
 export default function HomePage() {
@@ -23,8 +24,8 @@ export default function HomePage() {
   }, [router]);
 
   return (
-    <main className="min-h-screen bg-[#F4F5F4] text-[#17211C] flex items-center justify-center p-6">
-      <p className="text-sm font-medium text-[#47544D]">Checking your session…</p>
+    <main className="min-h-screen bg-[#F4F5F4] flex items-center justify-center p-6" role="status" aria-label="Checking session">
+      <Loader2 className="h-6 w-6 animate-spin text-[#144D36]" aria-hidden="true" />
     </main>
   );
 }

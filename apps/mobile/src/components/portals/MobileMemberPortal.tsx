@@ -6,7 +6,7 @@ import {
   glucoseMmolToMgDl,
 } from '@afyattude/clinical-math';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useActionMutation } from '../../hooks/useActionMutation';
 import { useAuthSession, useOfflineSync } from '../../services/app-providers';
 import { mobileApiClient } from '../../services/mobile-api';
@@ -42,7 +42,13 @@ const weekStart = () => {
   return date.toISOString().slice(0, 10);
 };
 
-export function MobileMemberPortal({ section }: { section: string }) {
+export function MobileMemberPortal({
+  section,
+  onNavigate,
+}: {
+  section: string;
+  onNavigate?: (sectionId: string) => void;
+}) {
   const { user, profile } = useAuthSession();
   const { store } = useOfflineSync();
   const { submit, isSubmitting, message, setMessage } = useActionMutation();
@@ -73,6 +79,9 @@ export function MobileMemberPortal({ section }: { section: string }) {
   const [adjustments, setAdjustments] = useState('');
 
   // Weekly meal schedule & saved recipes
+  const [mealsSectionTab, setMealsSectionTab] = useState<'log' | 'plan'>('log');
+  const [goalsSectionTab, setGoalsSectionTab] = useState<'checkin' | 'smart'>('checkin');
+  const [progressSectionTab, setProgressSectionTab] = useState<'calculators' | 'charts'>('calculators');
   const [mealCardTab, setMealCardTab] = useState<'weekly' | 'recipes'>('weekly');
   const [weeklySchedule, setWeeklySchedule] = useState<NutritionSchemas['WeeklySchedule'] | null>(null);
   const [scheduleMode, setScheduleMode] = useState<'direct' | 'recipe'>('direct');
@@ -185,6 +194,31 @@ export function MobileMemberPortal({ section }: { section: string }) {
     return (
       <ScreenContainer>
         {message ? <StatusBanner title="Meals" message={message} tone="info" /> : null}
+        <View style={styles.underlineTabBar}>
+          {[
+            { id: 'log' as const, label: 'Log a meal' },
+            { id: 'plan' as const, label: 'Weekly plan & recipes' },
+          ].map((tabItem) => {
+            const active = mealsSectionTab === tabItem.id;
+            return (
+              <TouchableOpacity
+                key={tabItem.id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => setMealsSectionTab(tabItem.id)}
+                style={[styles.underlineTab, active && styles.underlineTabActive]}
+              >
+                <Text style={[styles.underlineTabText, active && styles.underlineTabTextActive]}>
+                  {tabItem.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {mealsSectionTab === 'log' ? (
+          <MealLogScreen embedded />
+        ) : (
         <Card>
           <SectionTitle title="Weekly meal plans & saved recipes" subtitle="Switch between your weekly meal schedule and saved recipes." />
           <View style={styles.row}>
@@ -247,10 +281,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
                   <TextField label="Servings / multiplier" value={scheduleMultiplier} onChangeText={setScheduleMultiplier} keyboardType="decimal-pad" />
                 </>
               ) : (
-                <>
-                  <TextField label="Planned meal / recipe title" value={scheduleTitle} onChangeText={setScheduleTitle} placeholder="e.g. Grilled tilapia & greens" />
-                  <TextField label="Amount (grams)" value={scheduleGrams} onChangeText={setScheduleGrams} keyboardType="numeric" />
-                </>
+                <TextField label="Planned meal / recipe title" value={scheduleTitle} onChangeText={setScheduleTitle} placeholder="e.g. Grilled tilapia & greens" />
               )}
               <TextField label="Notes (optional)" value={scheduleNotes} onChangeText={setScheduleNotes} placeholder="e.g. 2 eggs + 1.5 cups sukuma" />
               <ActionButton
@@ -289,7 +320,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
                 weeklySlots.map((slot, idx) => (
                   <View key={slot.id ?? String(idx)} style={styles.slotRowItem}>
                     <Text style={styles.body}>
-                      {dayNames[slot.day_of_week] ?? `Day ${slot.day_of_week}`} · {slot.meal_slot}: {slot.planned_title ?? slot.saved_meal_name ?? slot.food_name ?? 'Meal'} ({slot.grams ? `${slot.grams}g` : `${slot.portion_multiplier}x`})
+                      {dayNames[slot.day_of_week] ?? `Day ${slot.day_of_week}`} · {slot.meal_slot}: {slot.planned_title ?? slot.saved_meal_name ?? slot.food_name ?? 'Meal'}
                     </Text>
                     {slot.id ? (
                       <ActionButton
@@ -315,7 +346,6 @@ export function MobileMemberPortal({ section }: { section: string }) {
           ) : (
             <>
               <TextField label="New recipe title" value={recipeTitle} onChangeText={setRecipeTitle} placeholder="e.g. Sukuma & Grilled Tilapia" />
-              <TextField label="Amount (grams)" value={recipeGrams} onChangeText={setRecipeGrams} keyboardType="numeric" />
               <ActionButton
                 actionId="saved_meal.create"
                 label="Save recipe"
@@ -374,7 +404,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
             </>
           )}
         </Card>
-        <MealLogScreen embedded />
+        )}
       </ScreenContainer>
     );
   }
@@ -456,6 +486,18 @@ export function MobileMemberPortal({ section }: { section: string }) {
               Status: {profile?.enrollment_status?.replace(/_/g, ' ') ?? 'approved active'}
             </Text>
           </Card>
+
+          {onNavigate ? (
+            <Card>
+              <SectionTitle title="Quick actions" subtitle="Jump straight to your daily tools." />
+              <View style={styles.row}>
+                <ActionButton actionId="meal_log.create_manual" label="Log a meal" onPress={() => onNavigate('meals')} />
+                <ActionButton actionId="journal.log_daily" label="Daily journal" variant="secondary" onPress={() => onNavigate('journal')} />
+                <ActionButton actionId="checkin.submit_weekly" label="Goals & check-ins" variant="secondary" onPress={() => onNavigate('goals')} />
+                <ActionButton actionId="triage.submit_request" label="Ask / Triage" variant="secondary" onPress={() => onNavigate('triage')} />
+              </View>
+            </Card>
+          ) : null}
         </>
       ) : null}
 
@@ -491,6 +533,29 @@ export function MobileMemberPortal({ section }: { section: string }) {
 
       {section === 'goals' ? (
         <>
+          <View style={styles.underlineTabBar}>
+            {[
+              { id: 'checkin' as const, label: 'Weekly check-in' },
+              { id: 'smart' as const, label: 'SMART goals' },
+            ].map((tabItem) => {
+              const active = goalsSectionTab === tabItem.id;
+              return (
+                <TouchableOpacity
+                  key={tabItem.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setGoalsSectionTab(tabItem.id)}
+                  style={[styles.underlineTab, active && styles.underlineTabActive]}
+                >
+                  <Text style={[styles.underlineTabText, active && styles.underlineTabTextActive]}>
+                    {tabItem.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {goalsSectionTab === 'smart' ? (
           <Card>
             <SectionTitle title="Weekly SMART goals" subtitle="Set Specific, Measurable targets for this week." />
             <TextField label="Specific goal" value={smartGoal} onChangeText={setSmartGoal} placeholder="e.g. Walk 30 min after dinner" />
@@ -512,7 +577,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
               </View>
             ))}
           </Card>
-
+          ) : (
           <Card>
             <SectionTitle title={`Week ${prefill?.week_number ?? 1} check-in`} />
             <TextField label="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" />
@@ -537,11 +602,35 @@ export function MobileMemberPortal({ section }: { section: string }) {
               }
             />
           </Card>
+          )}
         </>
       ) : null}
 
       {section === 'progress' ? (
         <>
+          <View style={styles.underlineTabBar}>
+            {[
+              { id: 'calculators' as const, label: 'Health calculators' },
+              { id: 'charts' as const, label: 'Progress charts' },
+            ].map((tabItem) => {
+              const active = progressSectionTab === tabItem.id;
+              return (
+                <TouchableOpacity
+                  key={tabItem.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setProgressSectionTab(tabItem.id)}
+                  style={[styles.underlineTab, active && styles.underlineTabActive]}
+                >
+                  <Text style={[styles.underlineTabText, active && styles.underlineTabTextActive]}>
+                    {tabItem.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {progressSectionTab === 'calculators' ? (
           <Card>
             <SectionTitle title="Health calculators" subtitle="Deterministic BMI, WHtR, HOMA-IR & glucose conversions." />
             <TextField label="Height (cm)" value={calcHeight} onChangeText={setCalcHeight} keyboardType="decimal-pad" />
@@ -556,6 +645,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
               <Badge label={`mg/dL: ${calcResults.mgDl ?? '—'}`} />
             </View>
           </Card>
+          ) : (
           <Card>
             <SectionTitle title="Progress charts" />
             <Text style={styles.body}>Recorded series points: {charts?.series.length ?? 0}</Text>
@@ -565,6 +655,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
               </Text>
             ))}
           </Card>
+          )}
         </>
       ) : null}
 
@@ -698,6 +789,30 @@ export function MobileMemberPortal({ section }: { section: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  underlineTabBar: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#D2D6D4',
+    gap: 16,
+    marginBottom: 4,
+  },
+  underlineTab: {
+    paddingVertical: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: '#F4F5F4',
+  },
+  underlineTabActive: {
+    borderBottomColor: '#144D36',
+  },
+  underlineTabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#47544D',
+  },
+  underlineTabTextActive: {
+    color: '#144D36',
+    fontWeight: '700',
+  },
   slotRowItem: { gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#E1E5E3' },
   metricBox: {
     flex: 1,

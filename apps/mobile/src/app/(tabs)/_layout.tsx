@@ -8,9 +8,8 @@ export default function MemberTabsLayout() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-        <ActivityIndicator />
-        <Text>Checking your secure session…</Text>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F5F4' }}>
+        <ActivityIndicator size="small" color="#144D36" />
       </View>
     );
   }
