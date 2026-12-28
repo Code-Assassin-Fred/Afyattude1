@@ -6,7 +6,7 @@
   "main": "./dist/main.js",
   "types": "./dist/main.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').cpSync('src/db/migrations','dist/db/migrations',{recursive:true})\"",
     "dev": "node --env-file=.env.local --import tsx --watch src/main.ts",
     "start": "node dist/main.js",
     "worker": "tsx src/worker.ts",
