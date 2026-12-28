@@ -543,7 +543,7 @@ export function MobileMemberPortal({ section }: { section: string }) {
       {section === 'progress' ? (
         <>
           <Card>
-            <SectionTitle title="Clinical calculators" subtitle="Deterministic BMI, WHtR, HOMA-IR & glucose conversions." />
+            <SectionTitle title="Health calculators" subtitle="Deterministic BMI, WHtR, HOMA-IR & glucose conversions." />
             <TextField label="Height (cm)" value={calcHeight} onChangeText={setCalcHeight} keyboardType="decimal-pad" />
             <TextField label="Weight (kg)" value={calcWeight} onChangeText={setCalcWeight} keyboardType="decimal-pad" />
             <TextField label="Waist (cm)" value={calcWaist} onChangeText={setCalcWaist} keyboardType="decimal-pad" />

@@ -1,12 +1,13 @@
 import { afyattudeColors } from '@afyattude/ui-tokens';
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuthSession } from '../services/app-providers';
 import { getPostAuthRoute } from '../services/auth-session';
 
 export default function IndexGateScreen() {
-  const { isLoading, isAuthenticated, enrollmentStatus, user, sessionError, refreshSession } =
+  const router = useRouter();
+  const { isLoading, isAuthenticated, enrollmentStatus, user, sessionError, refreshSession, logout } =
     useAuthSession();
   const [retryError, setRetryError] = useState<string | null>(null);
 
@@ -21,12 +22,21 @@ export default function IndexGateScreen() {
     }
   }
 
+  async function switchToSignIn() {
+    try {
+      await logout();
+    } catch {
+      // Proceed to login even if local sign-out had nothing to revoke.
+    }
+    router.replace('/(auth)/login');
+  }
+
   if (isLoading) {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="large" color={afyattudeColors.primary} />
         <Text style={styles.title}>Afyattude</Text>
-        <Text style={styles.subtitle}>Checking your clinical session...</Text>
+        <Text style={styles.subtitle}>Checking your session...</Text>
       </View>
     );
   }
@@ -42,6 +52,13 @@ export default function IndexGateScreen() {
           style={styles.retryButton}
         >
           <Text style={styles.retryText}>Retry</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => void switchToSignIn()}
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryText}>Sign in</Text>
         </TouchableOpacity>
       </View>
     );
@@ -79,5 +96,18 @@ const styles = StyleSheet.create({
     color: afyattudeColors.card,
     fontSize: 14,
     fontWeight: '700',
+  },
+  secondaryButton: {
+    marginTop: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: afyattudeColors.border,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+  },
+  secondaryText: {
+    color: afyattudeColors.inkPrimary,
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

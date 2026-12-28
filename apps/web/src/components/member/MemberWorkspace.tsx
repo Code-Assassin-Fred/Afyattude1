@@ -178,7 +178,7 @@ export default function MemberWorkspace() {
       >
         <section className="mx-auto max-w-2xl space-y-4" aria-labelledby="approval-heading">
           <Alert tone="warning" title="Approval pending" role="status">
-            Your enrollment is awaiting clinician approval. Daily logging and clinical features remain unavailable until approval.
+            Your enrollment is awaiting clinician approval. Daily logging and care features remain unavailable until approval.
           </Alert>
           <Card title="Enrollment status" description="A clinician will review your baseline and selected care track.">
             <p id="approval-heading" className="font-semibold text-ink-primary">
@@ -1927,7 +1927,7 @@ function CalculatorsPanel() {
   }, [heightCm, weightKg, waistCm, glucoseMmol, insulin]);
 
   return (
-    <Card title="Clinical calculators" description="Deterministic BMI, WHtR, HOMA-IR and glucose unit conversions.">
+    <Card title="Health calculators" description="Deterministic BMI, WHtR, HOMA-IR and glucose unit conversions.">
       <div className="grid gap-3 sm:grid-cols-5">
         <Field label="Height (cm)" htmlFor="calc-height">
           <TextInput id="calc-height" type="number" value={heightCm} onChange={(e) => setHeightCm(e.target.value)} />

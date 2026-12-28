@@ -124,11 +124,11 @@ export default function HomePage() {
               <span>Kenya DPA 2019 · Clinician-Governed AI · KFCT 2018 Grounded</span>
             </span>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-              Clinical metabolic care built for Kenyan plates and family tables.
+              Metabolic care built for Kenyan plates and family tables.
             </h1>
             <p className="text-sm sm:text-base text-[#E3EFEA] leading-relaxed">
               From deterministic 7-marker risk scorecards and 12-week fasting protocols to
-              clinician-approved AI triage and multi-provider routing—every high-risk clinical
+              clinician-approved AI triage and multi-provider routing—every high-risk care
               action is governed by a licensed clinician.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">

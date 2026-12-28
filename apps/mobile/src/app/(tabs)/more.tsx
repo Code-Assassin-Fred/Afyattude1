@@ -85,7 +85,7 @@ export default function MoreScreen() {
 
   return (
     <ScreenContainer>
-      <SectionTitle title="Care, reports & privacy" subtitle="Your care team controls clinical guidance and report release." />
+      <SectionTitle title="Care, reports & privacy" subtitle="Your care team controls care guidance and report release." />
 
       <Card>
         <SectionTitle title="Symptom triage" subtitle="Your request goes to the care team. AI drafts are never shown here." />

@@ -347,8 +347,8 @@ export default function OnboardingPage() {
                     {
                       checked: tosConsent,
                       toggle: () => setTosConsent((v) => !v),
-                      title: 'Terms & Clinical Safety',
-                      desc: 'Accept the Afyattude Terms of Service and Clinical Safety Notice.',
+                      title: 'Terms & Safety',
+                      desc: 'Accept the Afyattude Terms of Service and Safety Notice.',
                     },
                   ].map((item) => (
                     <button

@@ -149,7 +149,7 @@ describe('member workspace', () => {
     expect(screen.queryByText('12-week learning themes')).not.toBeInTheDocument();
     openMemberSection('progress');
     expect(await screen.findByText(/Progress charts/)).toBeInTheDocument();
-    expect(screen.getByText('Clinical calculators')).toBeInTheDocument();
+    expect(screen.getByText('Health calculators')).toBeInTheDocument();
     expect(screen.queryByText('Risk scorecard')).not.toBeInTheDocument();
     openMemberSection('reports');
     expect(await screen.findByText('Approved weekly & monthly reports')).toBeInTheDocument();

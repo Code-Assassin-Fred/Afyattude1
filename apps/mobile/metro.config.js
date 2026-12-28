@@ -12,6 +12,22 @@ const workspacePackageEntrypoints = new Map([
 ]);
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (
+    moduleName === 'react' ||
+    moduleName.startsWith('react/') ||
+    moduleName === 'react-native' ||
+    moduleName.startsWith('react-native/')
+  ) {
+    const mobileOrigin = path.join(__dirname, 'package.json');
+    if (context.originModulePath !== mobileOrigin) {
+      return context.resolveRequest(
+        { ...context, originModulePath: mobileOrigin },
+        moduleName,
+        platform,
+      );
+    }
+  }
+
   const packageName = workspacePackageEntrypoints.get(moduleName);
   if (packageName) {
     return {

@@ -416,7 +416,7 @@ function MessagesPanel() {
             ) : null}
           </div>
           <Field label="Clinician message" htmlFor="msg-body">
-            <TextArea id="msg-body" rows={4} value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Write your clinical check-in or announcement..." />
+            <TextArea id="msg-body" rows={4} value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Write your care check-in or announcement..." />
           </Field>
           <Button
             actionId="coach_draft.generate"
@@ -966,7 +966,7 @@ function SettingsPanel() {
 
   return (
     <div className="space-y-5">
-      <Card title="Clinician profile" description="Your clinical account and role details.">
+      <Card title="Clinician profile" description="Your care account and role details.">
         <div className="grid gap-3 sm:grid-cols-2">
           <StatTile label="Name" value={textValue(user.full_name)} />
           <StatTile label="Email" value={textValue(user.email)} />

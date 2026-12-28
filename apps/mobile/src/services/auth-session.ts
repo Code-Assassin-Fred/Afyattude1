@@ -69,6 +69,16 @@ function isUnauthorized(error: unknown): boolean {
   return error instanceof AfyattudeApiError && error.status === 401;
 }
 
+function unauthenticatedState(): AuthSessionState {
+  return {
+    isAuthenticated: false,
+    user: null,
+    enrollmentStatus: null,
+    profile: null,
+    glucoseUnit: 'mmol_l',
+  };
+}
+
 function sessionFromMe(me: CoreSchemas['UserMeResponse']): AuthSessionState {
   return {
     isAuthenticated: true,
@@ -112,19 +122,41 @@ export class AuthSessionService {
     await this.storage.deleteItem(REFRESH_TOKEN_KEY);
   }
 
+  private async restoreFromFirebaseOrSignOut(): Promise<AuthSessionState> {
+    const currentUser = firebaseAuth.currentUser;
+    if (!currentUser?.emailVerified) {
+      return unauthenticatedState();
+    }
+    try {
+      return await this.exchangeFirebaseUser(currentUser, {}, false);
+    } catch (error) {
+      if (
+        error instanceof AfyattudeApiError &&
+        (error.status === 404 || error.status === 401)
+      ) {
+        await this.clearSessionTokens();
+        await signOut(firebaseAuth);
+        return unauthenticatedState();
+      }
+      throw error;
+    }
+  }
+
+  private async exchangeExistingOrProvision(user: User): Promise<AuthSessionState> {
+    try {
+      return await this.exchangeFirebaseUser(user, {}, false);
+    } catch (error) {
+      if (error instanceof AfyattudeApiError && error.status === 404) {
+        return this.exchangeFirebaseUser(user, {}, true);
+      }
+      throw error;
+    }
+  }
+
   async restoreSession(): Promise<AuthSessionState> {
     const token = await this.storage.getItem(ACCESS_TOKEN_KEY);
     if (!token) {
-      if (firebaseAuth.currentUser?.emailVerified) {
-        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
-      }
-      return {
-        isAuthenticated: false,
-        user: null,
-        enrollmentStatus: null,
-        profile: null,
-        glucoseUnit: 'mmol_l',
-      };
+      return this.restoreFromFirebaseOrSignOut();
     }
 
     try {
@@ -138,16 +170,7 @@ export class AuthSessionService {
     const refreshToken = await this.storage.getItem(REFRESH_TOKEN_KEY);
     if (!refreshToken) {
       await this.clearSessionTokens();
-      if (firebaseAuth.currentUser?.emailVerified) {
-        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
-      }
-      return {
-        isAuthenticated: false,
-        user: null,
-        enrollmentStatus: null,
-        profile: null,
-        glucoseUnit: 'mmol_l',
-      };
+      return this.restoreFromFirebaseOrSignOut();
     }
 
     let refreshed: CoreSchemas['AuthSessionResponse'];
@@ -158,16 +181,7 @@ export class AuthSessionService {
         throw error;
       }
       await this.clearSessionTokens();
-      if (firebaseAuth.currentUser?.emailVerified) {
-        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
-      }
-      return {
-        isAuthenticated: false,
-        user: null,
-        enrollmentStatus: null,
-        profile: null,
-        glucoseUnit: 'mmol_l',
-      };
+      return this.restoreFromFirebaseOrSignOut();
     }
 
     await this.persistSessionTokens(refreshed);
@@ -178,28 +192,19 @@ export class AuthSessionService {
         throw error;
       }
       await this.clearSessionTokens();
-      if (firebaseAuth.currentUser?.emailVerified) {
-        return this.exchangeFirebaseUser(firebaseAuth.currentUser, {}, false);
-      }
-      return {
-        isAuthenticated: false,
-        user: null,
-        enrollmentStatus: null,
-        profile: null,
-        glucoseUnit: 'mmol_l',
-      };
+      return this.restoreFromFirebaseOrSignOut();
     }
   }
 
   async login(input: CoreSchemas['LoginRequest']): Promise<AuthSessionState> {
     const result = await signInWithEmailAndPassword(firebaseAuth, input.email.trim(), input.password);
-    return this.exchangeFirebaseUser(result.user, {}, false);
+    return this.exchangeExistingOrProvision(result.user);
   }
 
   async loginWithGoogleIdToken(idToken: string): Promise<AuthSessionState> {
     const credential = GoogleAuthProvider.credential(idToken);
     const result = await signInWithCredential(firebaseAuth, credential);
-    return this.exchangeFirebaseUser(result.user, {}, false);
+    return this.exchangeExistingOrProvision(result.user);
   }
 
   async registerWithEmail(
@@ -267,13 +272,17 @@ export class AuthSessionService {
     });
     const payload = (await response.json()) as
       | CoreSchemas['AuthSessionResponse']
-      | { error?: { message?: string } };
+      | { error?: { code?: string; message?: string; trace_id?: string; details?: Record<string, unknown> } };
     if (!response.ok || !('access_token' in payload)) {
-      throw new Error(
-        'error' in payload
-          ? payload.error?.message ?? 'Could not link Firebase account to Afyattude.'
-          : 'Could not link Firebase account to Afyattude.',
-      );
+      const errorPayload = 'error' in payload ? payload.error : undefined;
+      throw new AfyattudeApiError(response.status, {
+        error: {
+          code: (errorPayload?.code as CoreSchemas['ErrorEnvelope']['error']['code']) ?? 'validation_failed',
+          message: errorPayload?.message ?? 'Could not link Firebase account to Afyattude.',
+          trace_id: errorPayload?.trace_id ?? '',
+          details: errorPayload?.details,
+        },
+      });
     }
     await this.persistSessionTokens(payload);
     const me = await this.apiClient.auth.me();

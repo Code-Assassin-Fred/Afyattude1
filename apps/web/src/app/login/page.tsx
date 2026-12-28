@@ -49,16 +49,35 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  async function exchangeFirebaseOrProvision(firebaseUser: {
+    getIdToken: (forceRefresh?: boolean) => Promise<string>;
+    displayName?: string | null;
+  }) {
+    const idToken = await firebaseUser.getIdToken(true);
+    try {
+      await bffAuth.exchangeFirebase({
+        id_token: idToken,
+        create_account: false,
+      });
+    } catch (err) {
+      if (!isApiError(err, 404)) {
+        throw err;
+      }
+      await bffAuth.exchangeFirebase({
+        id_token: idToken,
+        full_name: firebaseUser.displayName?.trim() || undefined,
+        create_account: true,
+      });
+    }
+  }
+
   useEffect(() => {
     let active = true;
     redirectResult.current ??= consumeGoogleRedirect();
     redirectResult.current
       .then(async (firebaseUser) => {
         if (firebaseUser) {
-          await bffAuth.exchangeFirebase({
-            id_token: await firebaseUser.getIdToken(),
-            create_account: false,
-          });
+          await exchangeFirebaseOrProvision(firebaseUser);
         }
         if (active) router.replace(homeRouteFor(await bffAuth.me()));
       })
@@ -91,10 +110,7 @@ export default function LoginPage() {
         );
         return;
       }
-      await bffAuth.exchangeFirebase({
-        id_token: await firebaseUser.getIdToken(true),
-        create_account: false,
-      });
+      await exchangeFirebaseOrProvision(firebaseUser);
       const me = await bffAuth.me();
       router.replace(homeRouteFor(me));
     } catch (err) {
@@ -114,10 +130,7 @@ export default function LoginPage() {
         setInfo('Email is not verified yet. Open the link in your inbox, then click Continue.');
         return;
       }
-      await bffAuth.exchangeFirebase({
-        id_token: await firebaseUser.getIdToken(true),
-        create_account: false,
-      });
+      await exchangeFirebaseOrProvision(firebaseUser);
       router.replace(homeRouteFor(await bffAuth.me()));
     } catch (err) {
       setError(firebaseAuthErrorMessage(err) || extractErrorMessage(err));
@@ -147,10 +160,7 @@ export default function LoginPage() {
     try {
       const firebaseUser = await signInWithGoogle();
       if (firebaseUser) {
-        await bffAuth.exchangeFirebase({
-          id_token: await firebaseUser.getIdToken(),
-          create_account: false,
-        });
+        await exchangeFirebaseOrProvision(firebaseUser);
         router.replace(homeRouteFor(await bffAuth.me()));
       }
     } catch (err) {
