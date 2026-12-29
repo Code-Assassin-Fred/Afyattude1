@@ -10,7 +10,8 @@
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eas-build-pre-install": "node -e \"require('node:fs').writeFileSync('../../.npmrc', 'node-linker=hoisted\\n')\""
   },
   "dependencies": {
     "@afyattude/api-client": "workspace:*",
