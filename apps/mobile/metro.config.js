@@ -30,9 +30,11 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 
   const packageName = workspacePackageEntrypoints.get(moduleName);
   if (packageName) {
+    const distPath = path.join(workspacePackagesPath, packageName, 'dist/index.js');
+    const srcPath = path.join(workspacePackagesPath, packageName, 'src/index.ts');
     return {
       type: 'sourceFile',
-      filePath: path.join(workspacePackagesPath, packageName, 'dist/index.js'),
+      filePath: fs.existsSync(distPath) ? distPath : srcPath,
     };
   }
 

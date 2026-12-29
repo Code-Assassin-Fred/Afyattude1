@@ -1,8 +1,8 @@
 node_modules/
 .pnpm-store/
-.next/
-dist/
-build/
+apps/*/.next/
+apps/*/dist/
+apps/*/build/
 .turbo/
 .expo/
 *.tsbuildinfo
