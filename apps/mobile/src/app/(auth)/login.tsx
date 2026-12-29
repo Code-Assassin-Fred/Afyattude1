@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { AnimatedLogo } from '../../components/AnimatedLogo';
 import { GoogleAuthButton } from '../../components/GoogleAuthButton';
 import { StatusBanner } from '../../components/ThemeComponents';
 import { useAuthSession } from '../../services/app-providers';
@@ -141,7 +142,7 @@ export default function LoginScreen() {
   if (redirecting) {
     return (
       <View style={styles.redirectingPage}>
-        <ActivityIndicator size="small" color="#144D36" />
+        <AnimatedLogo />
       </View>
     );
   }

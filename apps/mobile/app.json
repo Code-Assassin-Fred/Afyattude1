@@ -7,7 +7,7 @@
     "scheme": "afyattude",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "backgroundColor": "#FAF7F2",
+    "backgroundColor": "#F4F5F4",
     "primaryColor": "#144D36",
     "ios": {
       "supportsTablet": true,

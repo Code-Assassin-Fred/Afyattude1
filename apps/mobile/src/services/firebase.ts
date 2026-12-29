@@ -1,11 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FirebaseError, getApp, getApps, initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  getReactNativePersistence,
-  initializeAuth,
-  type Auth,
-} from 'firebase/auth';
+import * as firebaseAuthModule from 'firebase/auth';
+import type { Auth } from 'firebase/auth';
 
 const config = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -29,14 +25,26 @@ const app = getApps().length
 
 function createFirebaseAuth(): Auth {
   try {
-    return initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage),
-    });
+    const getRnPersistence = (
+      firebaseAuthModule as unknown as {
+        getReactNativePersistence?: (storage: typeof AsyncStorage) => unknown;
+      }
+    ).getReactNativePersistence;
+    if (typeof getRnPersistence === 'function') {
+      return firebaseAuthModule.initializeAuth(app, {
+        persistence: getRnPersistence(AsyncStorage) as never,
+      });
+    }
+    return firebaseAuthModule.getAuth(app);
   } catch (error) {
     if (error instanceof FirebaseError && error.code === 'auth/already-initialized') {
-      return getAuth(app);
+      return firebaseAuthModule.getAuth(app);
     }
-    throw error;
+    try {
+      return firebaseAuthModule.getAuth(app);
+    } catch {
+      return firebaseAuthModule.initializeAuth(app);
+    }
   }
 }
 

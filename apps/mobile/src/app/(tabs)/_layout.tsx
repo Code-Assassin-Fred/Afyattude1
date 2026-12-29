@@ -1,5 +1,6 @@
 import { Redirect, Tabs } from 'expo-router';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { AnimatedLogo } from '../../components/AnimatedLogo';
 import { useAuthSession } from '../../services/app-providers';
 import { isEnrollmentApproved } from '../../services/auth-session';
 
@@ -9,7 +10,7 @@ export default function MemberTabsLayout() {
   if (isLoading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F5F4' }}>
-        <ActivityIndicator size="small" color="#144D36" />
+        <AnimatedLogo />
       </View>
     );
   }

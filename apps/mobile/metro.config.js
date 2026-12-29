@@ -3,6 +3,8 @@ const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
+config.resolver.sourceExts = [...(config.resolver.sourceExts ?? []), 'cjs'];
+config.resolver.unstable_enablePackageExports = false;
 const workspacePackagesPath = path.resolve(__dirname, '../../packages');
 const workspacePackageEntrypoints = new Map([
   ['@afyattude/api-client', 'api-client'],

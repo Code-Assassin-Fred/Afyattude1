@@ -1,7 +1,8 @@
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AnimatedLogo } from '../components/AnimatedLogo';
 import { useAuthSession } from '../services/app-providers';
 import { getPostAuthRoute } from '../services/auth-session';
 
@@ -9,7 +10,13 @@ export default function IndexGateScreen() {
   const router = useRouter();
   const { isLoading, isAuthenticated, enrollmentStatus, user, sessionError, refreshSession, logout } =
     useAuthSession();
+  const [introDone, setIntroDone] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroDone(true), 1100);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function retrySessionCheck() {
     setRetryError(null);
@@ -31,12 +38,10 @@ export default function IndexGateScreen() {
     router.replace('/(auth)/login');
   }
 
-  if (isLoading) {
+  if (isLoading || !introDone) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator size="large" color={afyattudeColors.primary} />
-        <Text style={styles.title}>Afyattude</Text>
-        <Text style={styles.subtitle}>Checking your session...</Text>
+        <AnimatedLogo />
       </View>
     );
   }
@@ -77,13 +82,14 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   title: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '700',
     color: afyattudeColors.primary,
   },
   subtitle: {
     fontSize: 14,
     color: afyattudeColors.inkSecondary,
+    textAlign: 'center',
   },
   retryButton: {
     marginTop: 8,
