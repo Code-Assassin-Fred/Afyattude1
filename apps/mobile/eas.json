@@ -17,7 +17,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://app.afyattude.org/api"
+        "EXPO_PUBLIC_API_URL": "https://afyattude-core-platform.onrender.com"
       }
     },
     "production-aab": {
@@ -27,7 +27,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://app.afyattude.org/api"
+        "EXPO_PUBLIC_API_URL": "https://afyattude-core-platform.onrender.com"
       }
     },
     "production-apk": {
@@ -37,7 +37,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://app.afyattude.org/api"
+        "EXPO_PUBLIC_API_URL": "https://afyattude-core-platform.onrender.com"
       }
     }
   },
