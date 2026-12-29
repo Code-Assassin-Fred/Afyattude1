@@ -30,8 +30,7 @@ export function createMemoryTokenStorage(): TokenStorage {
 }
 
 export function resolveMobileApiBaseUrl(): string {
-  const envUrl =
-    typeof process !== 'undefined' ? process.env?.EXPO_PUBLIC_API_URL : undefined;
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
   return (envUrl && envUrl.trim().length > 0 ? envUrl : 'http://localhost:4000').replace(
     /\/+$/,
     '',

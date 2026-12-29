@@ -1,7 +1,7 @@
 import { afyattudeColors } from '@afyattude/ui-tokens';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AnimatedLogo } from '../components/AnimatedLogo';
 import { useAuthSession } from '../services/app-providers';
 import { getPostAuthRoute } from '../services/auth-session';
@@ -11,21 +11,25 @@ export default function IndexGateScreen() {
   const { isLoading, isAuthenticated, enrollmentStatus, user, sessionError, refreshSession, logout } =
     useAuthSession();
   const [introDone, setIntroDone] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIntroDone(true), 1100);
+    const timer = setTimeout(() => setIntroDone(true), 4500);
     return () => clearTimeout(timer);
   }, []);
 
   async function retrySessionCheck() {
     setRetryError(null);
+    setRetrying(true);
     try {
       await refreshSession();
     } catch (error) {
       setRetryError(
         error instanceof Error ? error.message : 'Unable to verify your Afyattude session.',
       );
+    } finally {
+      setRetrying(false);
     }
   }
 
@@ -38,17 +42,29 @@ export default function IndexGateScreen() {
     router.replace('/(auth)/login');
   }
 
-  if (isLoading || !introDone) {
+  if (isLoading || !introDone || retrying) {
     return (
       <View style={styles.container}>
-        <AnimatedLogo />
+        <AnimatedLogo
+          subtitle={retrying ? 'Reconnecting to Afyattude...' : 'Your Path to Better Health'}
+        />
       </View>
     );
   }
 
   if (sessionError) {
     return (
-      <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={retrying}
+            onRefresh={() => void retrySessionCheck()}
+            tintColor={afyattudeColors.primary}
+            colors={[afyattudeColors.primary]}
+          />
+        }
+      >
         <Text style={styles.title}>Session check unavailable</Text>
         <Text style={styles.subtitle}>{retryError ?? sessionError}</Text>
         <TouchableOpacity
@@ -65,7 +81,7 @@ export default function IndexGateScreen() {
         >
           <Text style={styles.secondaryText}>Sign in</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     );
   }
 
